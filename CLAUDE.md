@@ -24,7 +24,6 @@ plugins/
     skills/                # Skills (SKILL.md + references/ + scripts/ + agents/)
     hooks/                 # Event hooks (hooks.json)
     scripts/               # Shell scripts for automation
-    .mcp.json              # MCP server configuration
 ```
 
 Components that exist in the plugin spec but are unused here: `workflows/` (Workflow scripts), `output-styles/` (the chat register comes from Claude Code's built-in `Concise` style, selected through `outputStyle` in `settings.json`), `monitors/`, `themes/`, `.lsp.json`, and `dependencies`. Add them only when there is a concrete need.
@@ -207,10 +206,7 @@ The `base` plugin (`plugins/base/`) is the only plugin in this marketplace, and 
 
 **Hooks** (`plugins/base/hooks/hooks.json`): one `Stop` hook, `scripts/cleanup-merged-branches.sh`. It deletes local branches that are ancestors of `main` or `origin/main`, or whose upstream is `[gone]` — the only signal a squash merge leaves — when `gh` confirms the local tip headed a merged PR; a gone branch with later local commits is kept and reported. The `[gone]` half relies on `fetch.prune = true` in `dotfiles/.config/nix/home-manager/programs/git.nix`; the script never fetches. It runs synchronously (tens of milliseconds) and reports deletions through `systemMessage` — keep it that way, an async hook's output is never shown. Notification sounds are Orca's job, not a hook's.
 
-**MCP Servers** (`plugins/base/.mcp.json`):
-- `serena` - Symbol-level code navigation and editing via `uvx`, pinned to a Serena release tag: the server runs with the user's permissions, so the ref moves only on purpose, with a plugin version bump
-
-The plugin ships only servers that every session needs. Documentation lookup and browser automation (context7, playwright, chrome-devtools) belong to the projects that use them — their own `.mcp.json` or the official plugins — so they are not declared here; a plugin-level copy would start them twice.
+**MCP Servers**: none. The plugin would ship only a server that every session needs, in `plugins/base/.mcp.json`. Documentation lookup and browser automation (context7, playwright, chrome-devtools) belong to the projects that use them — their own `.mcp.json` or the official plugins — so they are not declared here; a plugin-level copy would start them twice.
 
 Adding or renaming a server changes its tool names (`mcp__plugin_base_<server>__*`), so update the permission entries in `dotfiles/.config/claude/settings.json` in the same change.
 
