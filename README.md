@@ -6,7 +6,7 @@
 
 | Plugin | Description |
 |---|---|
-| `base` | Git/PR workflow skills (commit conventions, PR creation, review with a fixed verdict, review-comment handling, PR babysitting, CI diagnosis, conflict resolution, stacked PRs, Renovate PR merging in kkhys-owned repositories, a one-picture explainer placed in a PR description, a PR's manual test recorded on the PR or into its Qase run), Qase test case writing rules, message drafting, Devin automation management through the v3 API, Hex dictation vocabulary mined from typed Claude Code prompts, event hooks, and the serena MCP server config |
+| `base` | Git/PR workflow skills (commit conventions, PR creation, review with a fixed verdict, review-comment handling, PR babysitting, CI diagnosis, conflict resolution, stacked PRs, Renovate PR merging in kkhys-owned repositories, a one-picture explainer placed in a PR description, a PR's manual test recorded on the PR or into its Qase run), Qase test case writing rules, message drafting, Devin automation management through the v3 API, Hex dictation vocabulary mined from typed Claude Code prompts, and event hooks |
 
 ## Installation
 
