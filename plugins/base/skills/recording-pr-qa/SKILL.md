@@ -23,17 +23,7 @@ allowed-tools:
 
 # Recording PR QA
 
-PR の manual test を、レビュアーと同じやり方で headless browser の中で行い、レビュアーが必要とするものを PR に残す。観察を添えた case の一覧と、音が無くても読める証拠だ。observable が state の case は screenshot に撮る。observable が transition の case は、1 本の video の chapter にする。video には次が入る。
-
-- case ごとの chapter card
-- 何をしていて何を期待するかを言う caption card
-- case 全体の progress bar
-- check が page を読むたびに印が付く checklist
-- click のたびにそこへ動く pointer
-- 打った key の keycap
-- 集計を出す closing card
-
-headless はユーザーの画面に何も描かないので、録画中もユーザーは作業を続けられる。
+PR の manual test を、レビュアーと同じやり方で headless browser の中で行い、レビュアーが必要とするものを PR に残す。観察を添えた case の一覧と、音が無くても読める証拠だ。observable が state の case は screenshot に撮る。observable が transition の case は、1 本の video の chapter にする。
 
 ## PR の状況
 

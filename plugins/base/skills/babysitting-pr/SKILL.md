@@ -51,7 +51,7 @@ allowed-tools:
 
 ## watcher
 
-`pr-watch.sh` は PR の状態を 1 つの JSON snapshot にまとめ、`terminal` の判定、`blockers` の一覧、`actions` の一覧を付ける。mergeability を生の field から導き直さず、この導出済みの field を信頼する。上の terminal のルールを実装していて、`scripts/test-pr-watch.sh` が検証している。
+`pr-watch.sh` は PR の状態を 1 つの JSON snapshot にまとめ、`terminal` の判定、`blockers` の一覧、`actions` の一覧を付ける。mergeability を生の field から導き直さず、この導出済みの field を信頼する。
 
 ```bash
 # One snapshot (start here to learn the current state)
@@ -72,7 +72,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/pr-watch.sh" --request-copilot-review
 
 現在の branch 以外の PR を見るときは `--pr <number|url>` を付ける。
 
-`--wait` は 30 秒ごとに poll し、状態の fingerprint が変わるとすぐ返る。変化がなければ 7 分後に `timed_out: true` で返る。**Bash tool の `timeout` を `450000` にして呼ぶ。** 既定の 2 分では long-poll が殺され、待つたびに呼び出しが無駄になる。long-poll のおかげで、1 時間の監視が 100 回ではなく数回の tool 呼び出しで済む。
+`--wait` は 30 秒ごとに poll し、状態の fingerprint が変わるとすぐ返る。変化がなければ 7 分後に `timed_out: true` で返る。**Bash tool の `timeout` を `450000` にして呼ぶ。** 既定の 2 分では long-poll が殺される。
 
 rerun と Copilot の回数の counter は state file に残るので、予算は呼び出しをまたいで保たれる。ユーザーがやり直したいときは `--reset-state` で消す。
 
@@ -108,13 +108,12 @@ snapshot の `reviews.threads` は、`PENDING` の review に付いた comment �
 
 feedback の回ごとに、次の順で進める。
 
-1. `reading-unresolved-pr-comments` を呼んで fix plan を得る。各 comment の奥の意図まで読むので、次の回の review で修正が突き返されにくい
-2. `fixing-review-comments` を呼び、実装、検証、commit、push、各 thread への返信まで進める。push の前に project の test と linter を走らせ、新しい commit を通常の push で載せる
-3. 対応した thread の ID を渡して `resolving-pr-comments` を呼ぶ。必ず ID の一覧を明示し、一括 resolve はしない。未解決の thread をすべて resolve すると、あえて残したものまで閉じてしまう
+1. `fixing-review-comments` を呼び、thread の取得から、実装、検証、commit、push、各 thread への返信まで進める
+2. 対応した thread の ID を渡して `resolving-pr-comments` を呼ぶ。必ず ID の一覧を明示する。一括の resolve は、あえて残した thread まで閉じる
 
-babysitting は対応した thread を resolve する。`fixing-review-comments` の既定のルール「resolve するのはレビュアーの権利」への、意図した例外だ。ユーザーが頼んだのは収束する loop で、対応済みの thread が開いたままでは terminal condition に届かない。
+babysitting は対応した thread を resolve する。`fixing-review-comments` の既定のルール「resolve するのはレビュアー」への、意図した例外だ。対応済みの thread が開いたままでは terminal condition に届かない。
 
-自分では下せない判断を求める comment は、直さず、返信せず、resolve もしない。product や design の判断、方針への異論、あいまいな依頼がそれに当たる。返信の案を添えてユーザーに示し、止まる。推測で進めると、ユーザーが頼んでいない code と、ユーザーをある立場に縛る返信が残る。
+自分では下せない判断を求める comment（product や design の判断、方針への異論、あいまいな依頼）は、直さず、返信せず、resolve もしない。返信の案を添えてユーザーに示し、止まる。
 
 ## Copilot review loop
 
@@ -135,10 +134,6 @@ Copilot の review は 1 回に数分かかるので、ほかに変化のない 
 
 repository で Copilot code review が使えず `--request-copilot-review` が失敗したら、1 回だけそう伝え、Copilot loop なしで babysitting を続ける。
 
-## comment の attribution
-
-comment はユーザー自身の token で投稿され、GitHub ではユーザーのものとして表示される。だから、すべて `[from Claude Code]` で始める。印がなければ、レビュアーは agent の返信をユーザー本人の約束として読む。reply と review のスクリプトは、この印を先頭に付ける。素の `gh pr comment` では自分で付ける。
-
 ## merge conflict と古くなった branch
 
 `update_branch`（`BEHIND`）は安全に対応できる。base branch を head branch に merge して push する。履歴は書き換わらない。
@@ -152,17 +147,17 @@ git fetch origin && git merge "origin/<base_ref>" && git push
 ## git の安全
 
 - PR の head branch だけで作業する
-- 新しい commit を足す。babysitting の間は amend も rebase もしない。review 中のものに `formatting-commit` が定めるルールだ。force-push すると、既存の review comment が行から外れ、レビュアーが feedback の反映を確かめる回ごとの diff が消える
-- message の形式は `formatting-commit` に従う。修正 1 回につき commit 1 つで、その回に直したものだけを入れる
-- 通常の `git push` で push する。reject されたら、ほかの誰かが push している。force せず、fetch して snapshot を取り直し、考え直す
+- commit は `formatting-commit` に従う。review 中なので、修正 1 回につき新しい commit 1 つ。amend も rebase もしない
+- 通常の `git push` で push する。reject されたら、ほかの誰かが push している。fetch して snapshot を取り直し、考え直す
+- 素の `gh pr comment` で投稿するものは `[from Claude Code]` で始める（reply と review のスクリプトは自分で付ける）
 
-loop のほかの部分がどれだけ自律的でも、次は範囲外だ：PR の merge、close と reopen、draft と ready-for-review の切り替え。どれも作業が終わったという宣言で、宣言できるのはユーザーだけだ。terminal state で止まって報告する。
+loop のほかの部分がどれだけ自律的でも、次は範囲外だ：PR の merge、close と reopen、draft と ready-for-review の切り替え。どれも作業が終わったという宣言で、宣言できるのはユーザーだけだ。
 
 ## 報告
 
-監視中は、状態の変化ごとに 1 行。ある SHA で CI が初めて green になったら、1 回だけそう伝える。poll のたびに繰り返すと signal が埋もれる。
+監視中は、状態の変化ごとに 1 行。ある SHA で CI が初めて green になったら、1 回だけそう伝える。
 
-最終 summary（いつもどおり日本語で）：
+最終 summary：
 
 - 終了理由（terminal state か blocker）
 - 最終 SHA と CI 状況
@@ -170,8 +165,3 @@ loop のほかの部分がどれだけ自律的でも、次は範囲外だ：PR 
 - push した修正（commit ごとに 1 行）
 - flaky リトライ回数 / Copilot レビューラウンド数
 - 残った未解決項目と、人間の対応が要ること
-
-## reference
-
-- CI の失敗の分類と、直す / rerun する / 止まるの decision tree：`references/ci-heuristics.md`
-- snapshot の schema、state file の構成、裏で呼ぶ `gh` コマンド：`references/watcher-output.md`

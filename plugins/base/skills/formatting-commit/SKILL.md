@@ -36,14 +36,10 @@ review 中は必ず新しい commit にする。修正 1 回につき 1 つ、�
 <type>(<scope>): <description>
 ```
 
-type は主な意図で選ぶ：`feat` `fix` `refactor` `perf` `test` `docs` `style` `build` `ci` `chore`。test 付きの機能追加は `feat`、ついでの refactoring を含む bug fix は `fix`。
+type は主な意図で選ぶ。
 
 scope は codebase 内の領域。この marketplace では plugin 名（`feat(base): …`、`chore(mcp): …`）。省略するのは root の横断的な変更だけ。ほかの repository では、直近の log から scope の慣習を読む。
 
-subject は命令形、小文字、末尾の period なし、50 文字未満。変更が自明でなければ body に理由を書く（何をしたかは subject が言っている）。type の後ろの `!` は breaking change。
+subject は命令形、小文字、末尾の period なし、50 文字未満。body は、変更が自明でないときに理由を書く。
 
-## 手順
-
-1. 注入された状態を確かめる。branch だけの commit は `git log --oneline origin/main..HEAD` で見る
-2. ファイルを指定して stage する。何を入れるかは選んで決める
-3. commit し、`git log -1 --stat` で確かめる
+stage はファイルを指定して行う。
