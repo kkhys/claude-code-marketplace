@@ -29,39 +29,33 @@ $ARGUMENTS
 - Status: !`git status --short`
 - Recent commits: !`git log --oneline -15`
 
-## title の形式
+## base branch
+
+merge 先は `--base <branch>` で明示する。次の順で決める。
+
+1. 上の依頼された base branch
+2. 現在の branch の作成元
+3. 既定の `main`
+
+## title
 
 ```
 [base-branch] type: description
 ```
 
-角括弧に base branch 名、続けて Conventional Commits の type と、小文字の英語の description。body が何語でも title は英語にする。PR の一覧で、どこ向けのどんな変更かがひと目で分かる。
+角括弧に base branch 名、続けて Conventional Commits の type と、小文字の英語の description（`[develop] fix: resolve null pointer in login handler`）。body が何語でも title は英語にする。
 
-例：
-
-- `[main] feat: add user authentication system`
-- `[develop] fix: resolve null pointer in login handler`
-- `[main] refactor: extract validation logic`
-
-## type の選び方
-
-複数の type にまたがる変更は、主な意図で選ぶ。
+複数の type にまたがる変更は、この順で先に当てはまるものを選ぶ。
 
 feat > fix > perf > refactor > test > docs > style > ci > build > chore
 
-bug fix と test を含む feature branch は `feat`。多少の refactoring を含む bug fix は `fix`。
-
-## PR template
-
-description を書く前に、repository の PR template（`.github/pull_request_template.md` などの標準の場所）を探す。あれば body の構造に使い、実際の変更で各 section を埋める。複数あるなら既定の `pull_request_template.md` を使う。それがなければ、名前が変更の種類に最も合うものを選び、どれを選んだかを出力に書く（fork で動くので質問できない）。
-
 ## body
+
+repository に PR template（`.github/pull_request_template.md` などの標準の場所）があれば、body の構造に使い、実際の変更で各 section を埋める。複数あるなら既定の `pull_request_template.md`、それがなければ名前が変更の種類に最も合うものを選び、どれを選んだかを出力に書く（fork で動くので質問できない）。
 
 言語は repository に従う。PR template があればその言語、なければ直近の merge 済み PR の言語（`gh pr list --state merged --limit 5 --json body --jq '.[].body'`）、履歴がなければ英語。
 
-template がなければ、平らな箇条書きにする。各項目は命令形（"Add"、"Fix"、"Remove"、"Update"）で、具体的な変更を 1 つ述べる。見出し、"Summary" / "Test plan" の section、入れ子は使わない。意味のある変更を 3〜5 項目にまとめ、些細なものは省く。
-
-良い例：
+template がなければ、平らな箇条書きだけにする。各項目は命令形で始め、具体的な変更を 1 つ述べる。意味のある変更を 3〜5 項目。見出しも "Summary" / "Test plan" の section も付けない。
 
 ```
 - Switch image discovery from frontmatter field to directory-based auto-detection
@@ -69,32 +63,10 @@ template がなければ、平らな箇条書きにする。各項目は命令�
 - Remove images field from content schema
 ```
 
-悪い例（冗長で、section がある）：
-
-```
-## Summary
-画像取得をフロントマターの images フィールドによる明示的なリスト指定から、ディレクトリベースの自動検出方式に変更
-
-## Test plan
-- ローカルで pnpm dev を実行し、画像付きメモが正しく表示されることを確認
-```
-
-## base branch
-
-merge 先は `--base <branch>` で明示する。次の順で決める。
-
-1. 上の依頼された base branch（ユーザーの明示的な指示。例：「develop にマージ」）
-2. 現在の branch の作成元
-3. 既定の `main`
-
-base branch 名は title の角括弧にも入る：`[develop] fix: ...`
-
 ## 必須の flag
 
-`gh pr create` には必ず次を付ける。
-
-- `--draft`：どの PR も draft で始める。review を頼む前に、作者が self-review できる
-- `--assignee kkhys`：必ず kkhys に assign する
+- `--draft`：どの PR も draft で始める
+- `--assignee kkhys`
 
 ## 作成したあと
 

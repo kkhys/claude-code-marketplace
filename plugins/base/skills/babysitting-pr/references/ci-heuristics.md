@@ -8,40 +8,19 @@ snapshot に `diagnose_ci_failure` があるときに読む。branch が持ち�
 bash "${CLAUDE_SKILL_DIR}/scripts/pr-watch.sh" --failed-logs
 ```
 
-head SHA で失敗したすべての job について、log の末尾を出力する。ISO の timestamp と job 後の cleanup 部分は取り除いてある。生の Actions の log は、git config と runner の決まり文句が 20 行ほど続いて終わるので、そのままでは失敗の箇所が押し出される。
-
-`gh run view --log-failed` は workflow の run 全体が終わるまで空のままなので、スクリプトは job ごとの log endpoint を使う。15 分かかる run の 30 秒目で失敗した job を、14 分後ではなくすぐ診断できる。
+head SHA で失敗したすべての job について、log の末尾を出力する（timestamp と job 後の cleanup は取り除いてある）。job ごとの log endpoint を使うので、run 全体が終わる前でも読める。`gh run view --log-failed` は run が終わるまで空のままだ。
 
 末尾より多く見たいとき：`gh api repos/<owner>/<repo>/actions/jobs/<job-id>/logs`
 
-check の名前だけで分類しない。「ShellCheck failed」は、branch が触ったファイルの本物の違反かもしれず、shellcheck を install できなかった runner かもしれない。対応は正反対になる。失敗したファイルを `git diff origin/<base>...HEAD --name-only` と突き合わせる。
+check の名前だけで分類しない。「ShellCheck failed」は、branch が触ったファイルの本物の違反かもしれず、shellcheck を install できなかった runner かもしれない。失敗したファイルを `git diff origin/<base>...HEAD --name-only` と突き合わせる。
 
-## code で直す（branch-related）
-
-失敗が、branch の変えたものを指している。
-
-- 触ったファイルの compile / typecheck / lint の error
-- 変更した領域の決定的な test の失敗
-- 意図した output の変更による snapshot の不一致
-- PR の中の build や CI 設定の変更が、決定的に失敗している
-
-## rerun する、patch しない（flaky or unrelated）
-
-証拠が branch の外を指している。
-
-- 依存の取得の timeout
-- runner の provisioning の失敗
-- GitHub Actions の infrastructure の error
-- 外部 service の障害や rate limit
-- branch が触っていない test の非決定性
-
-無関係な失敗を green にするために test、依存の pin、CI 設定、timeout を編集すると、diff が目的と合わない PR になり、ほかの誰かが見るべき問題を埋めてしまう。予算の範囲で rerun するか、止まって報告する。
+- branch-related（失敗が、branch の変えたものを指している）→ code で直す
+- flaky / unrelated（依存の取得、runner、infrastructure、外部 service、branch が触っていない test の非決定性）→ 予算の範囲で rerun するか、止まって報告する。diff は PR の目的だけを運ぶ。無関係な失敗のために test、依存の pin、CI 設定、timeout を編集すると、ほかの誰かが見るべき問題が埋もれる
 
 ## decision tree
 
 1. PR が merge または close された → 止まる
 2. 失敗した check がある：
-   - 何かを決める前に、失敗した job の log を取る
    - ほかの check がまだ pending のうちに job が失敗した → その job をいま診断する
    - branch-related → 直して commit し、push して見張りを続ける
    - flaky / unrelated で、その SHA の check がすべて terminal → `--retry-failed`

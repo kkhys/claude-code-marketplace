@@ -16,8 +16,6 @@ allowed-tools:
 
 # Read Unresolved PR Comments
 
-現在の PR から未解決の review comment を取得し、後続の skill が実行できる fix plan を作る。
-
 ## PR の状況
 
 !`gh pr view --json number,title,url 2>/dev/null || echo "No open PR found for the current branch"`
@@ -28,24 +26,19 @@ allowed-tools:
 bash "${CLAUDE_SKILL_DIR}/scripts/read-unresolved-pr-comments.sh"
 ```
 
-前提：現在の branch に open な PR がある（`gh pr view` が成功する）。
-
-スクリプトは、PR の metadata と未解決の thread すべてを JSON で返す。各 thread は `thread_id`、`path`、`line`、`start_line`、`is_outdated`、comment の全履歴を持つ。
+現在の branch の open な PR について、PR の metadata と未解決の thread すべて（comment の全履歴付き）を JSON で返す。
 
 ## fix plan を作る
 
 未解決の thread がなければ、そう報告して止まる。
 
-各 thread を読み、レビュアーが本当に求めていることをつかむ。表面の comment（「この変数名を変えて」）の奥に、より深い懸念（「値は Y なのに X を連想させるので、この名前は誤解を招く」）があることは多い。具体的な依頼と、奥の意図の両方を書き留める。
+読んで計画するだけで、code の変更、thread の resolve、push はしない。plan は、code に触る前にユーザーや呼び出し元の skill が確かめる checkpoint だ。
 
-plan は次の形にする。
+thread ごとに、具体的な依頼と、その奥にあるレビュアーの懸念の両方をつかむ（「この変数名を変えて」の奥に「値は Y なのに X を連想させる」がある）。
 
-1. 同じファイルや function に関わる comment をまとめる。変更をそろえると conflict が減り、一貫性が保てる
-2. group を依存の順に並べる（土台になる変更が先、それに依存する変更があと）
-3. 修正の項目ごとに、ファイルの path、行、レビュアーの懸念（なぜ）、取る具体的な対応を書く
-4. `is_outdated` の thread は明示する。参照先の code がすでに変わっているかもしれないので、修正を計画する前に現在の状態を確かめる
-5. 各修正は単独で実行できるように設計する。`fixing-review-comments` が subagent で並列に実行することがある
+plan の形：
 
-## 範囲
-
-この skill は読んで計画するだけ。code の変更、thread の resolve、push はしない。fix plan は、code に触る前にユーザーや呼び出し元の skill が確かめる checkpoint だ。
+1. 同じファイルや function に関わる thread を group にまとめ、依存の順に並べる（土台になる変更が先）
+2. 項目ごとに、`thread_id`、comment の `url`、ファイルの path、行、レビュアーの懸念、取る具体的な対応を書く
+3. `is_outdated` の thread は明示し、参照先の code の現在の状態を確かめてから対応を決める
+4. 各修正は単独で実行できる形にする。`fixing-review-comments` が subagent で並列に実行することがある

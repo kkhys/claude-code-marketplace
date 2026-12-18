@@ -74,11 +74,3 @@ REST は action にだけ使う。
 | 4 | Copilot review の依頼を GitHub が拒否した |
 
 exit 3 と 4 は想定された結果で、crash ではない。blocker として報告する。
-
-## test
-
-`scripts/test-pr-watch.sh` は fixture を相手に offline で走り、次を検証する：terminal のルール、check の bucket 分け、pending review の除外、Copilot loop とその bot の識別、変化の検知、予算の永続化、version gate。`snapshot.jq` か `pr-watch.sh` を触ったら走らせる。
-
-```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/test-pr-watch.sh"
-```

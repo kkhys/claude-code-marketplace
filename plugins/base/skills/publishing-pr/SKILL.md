@@ -9,8 +9,6 @@ disable-model-invocation: true
 
 # Publish Workflow
 
-branch の作成から PR の作成までを通しで行う。
-
 ## 現在の変更
 
 - Branch: !`git branch --show-current`
