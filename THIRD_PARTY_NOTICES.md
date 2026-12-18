@@ -8,13 +8,9 @@ their licenses. Each entry lists the upstream source and the derived files here.
 - Source: https://github.com/mattpocock/skills (commit `068b6e0`)
 - License: MIT — Copyright (c) 2026 Matt Pocock
 - Derived files:
-  - `plugins/base/skills/diagnosing-bugs/SKILL.md` — from `skills/engineering/diagnosing-bugs/SKILL.md`
-  - `plugins/base/skills/diagnosing-bugs/scripts/hitl-loop.template.sh` — from `skills/engineering/diagnosing-bugs/scripts/hitl-loop.template.sh`
   - `plugins/base/skills/resolving-merge-conflicts/SKILL.md` — from `skills/engineering/resolving-merge-conflicts/SKILL.md`
-  - `plugins/base/skills/creating-handoff/SKILL.md` — from `skills/productivity/handoff/SKILL.md`
   - `plugins/base/skills/writing-for-agents/SKILL.md` — from `skills/productivity/writing-for-agents/SKILL.md`
   - `plugins/base/skills/writing-for-agents/references/skill-mechanics.md` — from `skills/productivity/writing-for-agents/SKILL-MECHANICS.md`
-  - `plugins/base/skills/digging/SKILL.md` — interview mechanics (design tree, frontier, facts vs decisions, completion gate) adapted from `skills/productivity/grilling/SKILL.md`
 
 ```
 MIT License

@@ -140,7 +140,7 @@ CI (`.github/workflows/validate.yml`) runs manifest validation, ShellCheck, Pyth
 /plugin install base@my-marketplace
 
 # Test a user-invoked skill
-/creating-handoff "continue the skill refactor"
+/eli15 "how the Stop hook cleans up merged branches"
 ```
 
 ### Git Workflow
@@ -218,7 +218,7 @@ When modifying, maintain consistency with existing patterns and update version i
 
 Skills cover both auto-discovery by Claude and explicit `/skill-name` invocation — there is no separate command layer. Choose the invocation mode per skill:
 - Model + user invocable (default): knowledge and conventions Claude should apply when relevant (e.g., `formatting-commit`)
-- `disable-model-invocation: true`: side-effectful or user-timed workflows (e.g., `/creating-handoff`, `/publishing-pr`)
+- `disable-model-invocation: true`: side-effectful or user-timed workflows (e.g., `/publishing-pr`, `/illustrating-pr`)
 - `user-invocable: false`: background knowledge that is not a meaningful user action
 
 ### Skill Description Format
