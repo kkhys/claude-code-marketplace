@@ -1,11 +1,10 @@
 ---
 name: fixing-review-comments
-description: 現在の branch の未解決の review comment に対応する。指摘を読む、直す、検証する、commit する、レビュアーに返信する、までを通しで行う。
+description: 現在の branch の未解決の review comment に対応する。指摘を読み、直し、検証し、commit して、レビュアーに返信するまでを通す。
 when_to_use: >-
-  PR の review の指摘を直す、レビュアーの comment に対応するとき。
+  PR の review の指摘を直すとき、レビュアーの comment に応えるとき。
   "レビューコメント直して"、"review 対応して"、"レビュー指摘を修正"、
-  "fix the review comments"。PR review の feedback loop を閉じるための
-  主な skill。
+  "fix the review comments"。review の feedback loop を閉じる主役の skill。
 argument-hint: "[PR URL or number, or a #discussion_r<id> thread URL]"
 allowed-tools:
   - Bash(gh:*)
@@ -21,7 +20,7 @@ allowed-tools:
 
 # Fix Review Comments
 
-PR review の feedback loop を閉じる。レビュアーが求めたことを読み、変更を実装し、何も壊れていないことを確かめ、何をしたかを知らせる。
+review の feedback loop を閉じる。レビュアーの求めを読み、直し、何も壊していないと確かめ、何をしたかを返す。
 
 ## PR の状況
 
@@ -31,54 +30,55 @@ PR review の feedback loop を閉じる。レビュアーが求めたことを�
 
 $ARGUMENTS
 
-PR の URL か番号。1 つの thread に絞ることもできる（`#discussion_r<id>`。取得した thread の comment の `url` field と突き合わせ、その 1 つだけを扱う）。空なら現在の branch の PR。
+PR の URL か番号。`#discussion_r<id>` 付きなら、その thread 1 つだけを扱う（取得した thread の comment の `url` と突き合わせる）。空なら現在の branch の PR。
 
-すべての step は、PR の head branch を持つ checkout から実行する。スクリプトは現在の branch から PR を特定する。今の checkout が別の branch にあるときは、切り替えも worktree の追加もしない。worktree は Orca で開くものである。head branch の名前と、別の worktree が持っているなら `git worktree list` の path を伝えて止まる。
+どの手順も、PR の head branch を checkout した場所で実行する。スクリプトは現在の branch から PR を特定する。別の branch にいるなら、branch の切り替えも worktree の追加もしない（worktree は Orca で開く）。head branch の名前と、それを持つ worktree があればその path（`git worktree list`）を伝えて止まる。
 
 ## Phase 1: 指摘を理解する
 
-`reading-unresolved-pr-comments` を呼ぶ。未解決のすべての thread を取得し、レビュアーの奥の意図、outdated の flag、group 分けを含む fix plan を返す。
+`reading-unresolved-pr-comments` を呼ぶ。未解決の thread をすべて取得し、レビュアーの真意、outdated の flag、group 分けを含む fix plan が返る。
 
-そのあと、何かを変える前に、各項目を code と突き合わせる。comment は間違っていることも、すでに対応済みのことも、判断の問題であることもある：
+何かを変える前に、各項目を code と突き合わせる。comment は誤りのことも、対応済みのことも、判断の問題のこともある。
 
-- 間違っている、またはすでに対応済み → code は変えない。返信に証拠を書く（すでにそうしている行、その懸念が当てはまらない理由）
-- product や設計の判断 → 返信の案を付けてユーザーに示し、待つ
+- 誤り、または対応済み → code は変えない。返信に証拠を書く（すでにそうなっている行、懸念が当たらない理由）
+- product や設計の判断 → 返信の案を添えてユーザーに示し、待つ
 
-残った項目だけが Phase 2 に進む。
+残った項目だけが Phase 2 へ進む。
 
-## Phase 2: Fix を実装する
+## Phase 2: 直す
 
-fix の task ごとに subagent を起動する。Phase 1 の fix plan が実行の方針を決める：
+修正 1 件ごとに subagent を起動する。進め方は Phase 1 の fix plan で決まる。
 
-- 独立した fix（file が違い、共有する状態がない） → 並列に起動する
-- 関連する fix（同じ file、重なる logic） → conflict を防ぐため順に実行する
-- 各 subagent に必要なもの：review comment、file path、行の範囲、行うべき具体的な変更
+- 独立した修正（ファイルが違い、状態を共有しない） → 並列に起動する
+- 関連する修正（同じファイル、重なる logic） → conflict を避けて順に実行する
+- 各 subagent に渡すもの：review comment、ファイルの path、行の範囲、行う変更
 
-レビュアーが方法を提案しつつ別の方法の余地を残しているときは、codebase にとって最善の判断をする。理由を書き留めておく。Phase 4 の thread への返信に入れる。
+レビュアーが方法を提案しつつ別の方法も認めているなら、codebase に最善のほうを選ぶ。理由は控えておき、Phase 4 の返信に書く。
 
-## Phase 3: 検証して Commit する
+## Phase 3: 検証して commit する
 
-project の test suite と linter を実行し、失敗したものを直してから先へ進む。そのうえで、この round のすべての fix を `formatting-commit` で 1 つの新しい commit にし（レビュー中は決して amend しない）、普通の `git push` で push する。1 round に 1 commit にすると、レビュアーの round ごとの diff が保たれる。
+project の test suite と linter を実行し、失敗を直してから進む。この回の修正はすべて `formatting-commit` で 1 つの新しい commit にまとめ（review 中は amend しない）、通常の `git push` で push する。1 回の対応を 1 commit にすれば、レビュアーは回ごとの diff を追える。
 
-## Phase 4: Loop を閉じる
+## Phase 4: loop を閉じる
 
-扱った thread ごとに、次を返信する：
-1. 何を変えたか。レビュアーが diff を読まずに確認できるくらい具体的に書く。変更が不要だった comment には、その証拠を書く
+扱った thread ごとに、次を返信する。
+
+1. 何を変えたか。レビュアーが diff を読まずに確かめられるほど具体的に書く。変更が不要だった comment には、その証拠を書く
 2. commit があれば、その link
 
-commit の URL を取る：
+commit の URL を取る。
 
 ```bash
 COMMIT_URL="$(gh api "repos/$(gh repo view --json nameWithOwner -q '.nameWithOwner')/commits/$(git rev-parse HEAD)" --jq '.html_url')"
 ```
 
-JSON の payload を作り、すべての返信を一度に投稿する：
+返信をまとめた JSON の payload を作り、一度に投稿する。
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/scripts/reply-to-review-threads.sh" /path/to/replies.json
 ```
 
-payload の形式：
+payload の形式。
 
 ```json
 {
@@ -91,14 +91,14 @@ payload の形式：
 }
 ```
 
-返信は日本語で書く。簡潔に、ただし具体的に。1 返信につき 1 文で、実際に行った変更を述べる。
+返信は日本語で、1 件につき 1 文。行った変更を具体的に述べる。
 
 ### Attribution
 
-スクリプトがすべての返信の先頭に `[from Claude Code]` を付けるので、body はそれなしで書く。レビュアーは、agent の返信とユーザー自身の返信を見分けられる必要がある。印のない返信は、ユーザー個人の約束として読まれる。同じ marker は、素の `gh pr comment` で投稿するものにも必要である。そちらは誰も付けてくれない。
+スクリプトが各返信の先頭に `[from Claude Code]` を付けるので、body には書かない。印のない返信はユーザー本人の約束として読まれる。レビュアーが agent の返信を見分けられるようにするための印だ。素の `gh pr comment` で投稿するものには、この marker を手で付ける。
 
-### Thread の Resolve
+### thread の resolve
 
-thread を自動で resolve しない。resolve はレビュアーの権限で、fix が十分かどうかはレビュアーが決める。ユーザーが thread の resolve を明示的に求めたら、`resolving-pr-comments` skill を呼ぶ。
+thread を自動では resolve しない。修正が十分かを決めるのはレビュアーだ。ユーザーが resolve を明示的に求めたら `resolving-pr-comments` を呼ぶ。
 
-これを上書きする workflow が 1 つある。`babysitting-pr` は、自分が対応した thread を resolve する。その終了条件が「未解決の thread がない」であり、対応済みなのに開いたままの thread があると、いつまでも poll し続けるからである。この上書きはあの skill のものである。この skill は単独では resolve に手を出さない。
+例外は `babysitting-pr` だけ。終了条件が「未解決の thread がない」なので、対応済みの thread が開いたままだと poll が終わらない。そのため、自分が対応した thread を resolve する。これはあの skill の決まりで、この skill は単独では resolve しない。
