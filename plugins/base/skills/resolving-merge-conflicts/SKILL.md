@@ -1,23 +1,10 @@
 ---
 name: resolving-merge-conflicts
-description: >-
-  Resolve an in-progress git merge, rebase, or cherry-pick conflict by intent:
-  trace each side to its primary source (commit, PR, issue), preserve both
-  intents per hunk, run the project's own checks, and carry the operation to a
-  finished commit. A PR into develop that GitHub reports as conflicting is
-  resolved on a branch cut from origin/develop and landed on develop after the
-  user confirms, so develop never flows into a main-bound branch; PRs into any
-  other base resolve on the head branch.
+description: 進行中の git merge、rebase、cherry-pick の conflict を、両側の意図をたどって解消し、check を通して commit まで終える。develop を main 向けの branch に流さない。
 when_to_use: >-
-  Use whenever the tree is mid-merge or mid-rebase with conflict markers —
-  "コンフリクト解消して", "マージコンフリクト", "rebase が止まった",
-  "resolve conflicts", "fix the merge", "CONFLICT (content)" in git output,
-  or `git status` reporting unmerged paths. Also when a PR cannot be merged
-  because of conflicts — "PR がコンフリクトしてマージできない", "This branch
-  has conflicts that must be resolved" — and when a git command the agent
-  itself ran (merge, rebase, pull, cherry-pick, gh stack sync) stopped on
-  conflicts. Also when develop was merged into a main-bound branch —
-  "Update branch を押してしまった", "develop が混ざった".
+  tree が conflict marker 付きで merge や rebase の途中のとき。"コンフリクト解消して"、
+  "rebase が止まった"、"resolve conflicts"、"CONFLICT (content)"。conflict で PR が
+  merge できないとき、develop が main 向けの branch に混ざったときも。
 argument-hint: "[PR URL(s) or the goal of this merge/rebase (optional)]"
 allowed-tools:
   - Bash(git:*)
@@ -30,48 +17,50 @@ allowed-tools:
 
 # Resolving Merge Conflicts
 
-A conflict is two changes made on purpose. Resolve it by intent, not by text:
-`--ours` / `--theirs` only after reading both sides, and only when a whole
-file's intent is one side's.
+conflict は、意図して行われた 2 つの変更である。text ではなく意図で解消
+する。`--ours` / `--theirs` を使うのは、両側を読んだあとで、かつ file 全体の
+意図が片側のものであるときだけ。
 
-## Merge goal
+## Merge の目的
 
 $ARGUMENTS
 
-If blank, infer the goal from the branch names and the commit being applied,
-and state the inference before resolving anything.
+空なら、branch 名と適用中の commit から目的を推測し、何かを解消する前に
+その推測を述べる。
 
-## Current state
+## 現在の状態
 
 - Status: !`git status 2>/dev/null | head -5`
 - Unmerged paths: !`git diff --name-only --diff-filter=U 2>/dev/null`
 - PR: !`gh pr view --json baseRefName,headRefName,mergeStateStatus 2>/dev/null`
 
-## Starting point
+## 出発点
 
-Already mid-merge or mid-rebase (unmerged paths above): go straight to
-Process.
+すでに merge や rebase の途中（上に unmerged paths がある）：そのまま
+Process へ進む。
 
-Clean tree and a PR that GitHub reports as conflicting — named by URL or
-number, or several at once (「一連の stacked pr」 walks the stack from the
-bottom; 「<prefix> で始まる PR 全て」 is `gh pr list --state open --search
-'<prefix> in:title' --json number,headRefName,baseRefName,mergeable`), one
-PR at a time: fetch its head branch first. When the user is working on
-another branch in this checkout, or another worktree has the branch to
-resolve on, neither switch branches nor add a worktree — worktrees are
-opened in Orca: name that branch, and the path from `git worktree list` if
-another worktree has it, and stop.
+tree が clean で、GitHub が conflict していると報告する PR がある場合。URL
+か番号で指定されるか、複数まとめて指定される（「一連の stacked pr」は
+stack を下からたどる。「<prefix> で始まる PR 全て」は `gh pr list --state
+open --search '<prefix> in:title' --json
+number,headRefName,baseRefName,mergeable`）。PR を 1 つずつ扱い、まず head
+branch を fetch する。ユーザーがこの checkout で別の branch で作業している
+とき、または解消に使う branch を別の worktree が持っているときは、branch
+の切り替えも worktree の追加もしない。worktree は Orca で開くものである。
+その branch の名前と、別の worktree が持っているなら `git worktree list`
+の path を伝えて止まる。
 
-The branch to resolve on follows the PR's base
-(`gh pr view --json baseRefName,headRefName`).
+どの branch で解消するかは、PR の base に従う
+（`gh pr view --json baseRefName,headRefName`）。
 
-- Base `develop`: develop is a one-way sink — its commits must never reach
-  main. The head branch of a develop PR is usually main-bound: `main` itself
-  in a main -> develop sync PR, or a feature branch whose PR chain ends at
-  main (`gh pr list --head <head-branch> --state all`). So the merge runs one
-  way only: head into a branch cut from origin/develop, never develop into
-  the head. Cut from origin/develop, not local develop, which is often stale
-  and diverged:
+- base が `develop`：develop は一方通行の行き先である。その commit が main
+  に届いてはならない。develop 向け PR の head branch は、たいてい main
+  向けである。main -> develop の同期 PR なら `main` そのもの、そうで
+  なければ PR の鎖が main で終わる feature branch
+  （`gh pr list --head <head-branch> --state all`）。だから merge は一方向
+  にしか行わない。head を origin/develop から切った branch に入れる。
+  develop を head に入れることは決してしない。local の develop は古くて
+  分岐していることが多いので、origin/develop から切る：
 
   ```sh
   git fetch origin
@@ -79,89 +68,92 @@ The branch to resolve on follows the PR's base
   git merge --no-ff origin/<head-branch>   # stops on conflicts → Process
   ```
 
-  GitHub marks the original PR merged once its head commit is reachable from
-  develop, so the merge button on it is never pressed. The confirmation asked
-  for before landing (step 6) stands in for pressing it. What this buys is a
-  conflict resolved once, by hand and with the checks run, instead of left
-  for whoever merges.
+  GitHub は、head の commit が develop から到達できるようになると、元の PR
+  を merged と表示する。だから元の PR の merge button は押さない。入れる
+  前に取る確認（step 6）が、button を押すことの代わりになる。これで得られる
+  のは、conflict が、merge する誰かに残されるのではなく、手で、check を
+  実行したうえで、一度だけ解消されることである。
 
-- Any other base (`main`, `master`, a stack parent): resolve on the head
-  branch — merge the base into it, or rebase onto it, whichever the repo's
-  history shows — then push the head branch and let the PR merge through
-  GitHub.
+- それ以外の base（`main`、`master`、stack の親）：head branch 上で解消
+  する。base を head に merge するか、base の上に rebase するかは、repo の
+  履歴が示すほうに従う。そのあと head branch を push し、PR は GitHub を
+  通して merge させる。
 
 ## Process
 
-1. See the current state of the merge/rebase. Check git history, and the
-   conflicting files. `git log --oneline --left-right HEAD...MERGE_HEAD --
-   <file>` shows what each side did to a file during a merge; `git log -1
-   REBASE_HEAD` names the commit being replayed during a rebase.
+1. merge/rebase の現在の状態を見る。git の履歴と、conflict している file
+   を確認する。merge 中は `git log --oneline --left-right HEAD...MERGE_HEAD
+   -- <file>` で、それぞれの側がその file に何をしたかが分かる。rebase 中は
+   `git log -1 REBASE_HEAD` が、再適用中の commit を示す。
 
-2. Find the primary sources for each conflict. Understand deeply why each
-   change was made, and what the original intent was. Read the commit
-   messages (`git log -p`), check the PRs (`gh pr list --search <sha>`, `gh pr
-   view`), check original issues/tickets.
+2. conflict ごとに一次情報を探す。それぞれの変更がなぜ行われたか、元の
+   意図は何だったかを深く理解する。commit message を読み（`git log -p`）、
+   PR を確認し（`gh pr list --search <sha>`、`gh pr view`）、元の
+   issue/ticket を確認する。
 
-3. Resolve each hunk. A file git reports as `Resolved ... using previous
-   resolution` (rerere) still shows `UU`: read the replayed result against
-   both sides like any other hunk, then `git add` it. Preserve both intents
-   where possible. Where
-   incompatible, pick the one matching the merge's stated goal and note the
-   trade-off. Do not invent new behaviour.
+3. hunk を 1 つずつ解消する。git が `Resolved ... using previous
+   resolution`（rerere）と報告した file も `UU` のままである。再適用された
+   結果を、ほかの hunk と同じように両側と照らして読み、それから `git add`
+   する。可能なら両方の意図を残す。両立しないなら、merge の目的として
+   述べたものに合うほうを選び、trade-off を書き留める。新しい振る舞いを
+   作り出さない。
 
-   Carry the operation to a finished commit. When a hunk cannot be resolved
-   from the two intents — they contradict and the merge's goal does not pick a
-   side — stop, show both hunks with their sources, and ask the user which
-   intent wins. Whether the merge should happen at all is the user's call to
-   make before invoking; aborting is never the skill's move.
+   操作を commit まで完了させる。2 つの意図からは hunk を解消できないとき、
+   つまり両者が矛盾していて merge の目的もどちらかを選ばないときは、
+   止まって、両方の hunk を出どころと一緒に見せ、どちらの意図が勝つかを
+   ユーザーに聞く。そもそも merge すべきかどうかは、呼び出す前にユーザーが
+   決めることである。abort はこの skill の手ではない。
 
-4. Discover the project's automated checks and run them — typically
-   typecheck, then tests, then format. Look in `package.json` scripts, the
-   Makefile, or the CI workflow. Fix anything the merge broke.
+4. project の自動 check を見つけて実行する。たいてい typecheck、次に
+   test、次に format。`package.json` の scripts、Makefile、CI の workflow
+   を見る。merge が壊したものを直す。
 
-5. Finish the merge/rebase. Stage everything and commit. The Bash tool cannot
-   drive an editor, so keep it non-interactive:
+5. merge/rebase を終える。すべてを stage して commit する。Bash tool は
+   editor を操作できないので、非対話のままにする：
    - merge → `git commit --no-edit`
-   - rebase → `GIT_EDITOR=true git rebase --continue`, then repeat steps 1–4
-     for every further stop until `git status` is clean
+   - rebase → `GIT_EDITOR=true git rebase --continue`。その後も止まる
+     たびに step 1〜4 を繰り返し、`git status` が clean になるまで続ける
    - cherry-pick → `git cherry-pick --continue`
 
-6. Push the branch the resolution landed on, when it has an upstream to push
-   to — a merge that never left this machine has nothing to land. Which push
-   needs the user's word depends on what that push does:
-   - Head branch (any base but develop) — `git push origin <head-branch>`.
-     The PR still merges through GitHub afterwards, so this only updates what
-     reviewers see. Push it as part of finishing the job, no confirmation
-     needed.
-   - develop — show the merge commit (`git show --stat HEAD`, both parents
-     named) and the check results, and land it only after an explicit yes.
-     Read the rules first: `gh api repos/{owner}/{repo}/rules/branches/develop`.
-     With no `pull_request` rule, `git push origin HEAD:develop` is the merge
-     itself. With one, push the merge branch and open a PR into develop that
-     links the original PR; merging it marks the original merged too.
+6. 解消が入った branch に push 先の upstream があれば push する。この
+   machine から出ていない merge には、入れる先がない。どの push に
+   ユーザーの承認が要るかは、その push が何をするかで決まる：
+   - head branch（base が develop 以外）：`git push origin <head-branch>`。
+     PR はそのあとも GitHub を通して merge されるので、これはレビュアーに
+     見えるものを更新するだけである。仕事を終える一部として push する。
+     確認は要らない。
+   - develop：merge commit（`git show --stat HEAD`、両方の親を名指しする）
+     と check の結果を見せ、明示的な yes のあとにだけ入れる。先に rule を
+     読む：`gh api repos/{owner}/{repo}/rules/branches/develop`。
+     `pull_request` の rule がなければ、`git push origin HEAD:develop` が
+     merge そのものである。あれば、merge branch を push し、元の PR に
+     link した develop 向けの PR を開く。それを merge すれば、元の PR も
+     merged と表示される。
 
-## develop leaked into a main-bound branch
+## develop が main 向けの branch に漏れたとき
 
-GitHub's "Update branch" and web "Resolve conflicts" on a develop PR merge
-develop into the head branch. Check with `git merge-base --is-ancestor
-origin/develop origin/<branch>`; when it holds for a main-bound branch, reset
-the branch to the commit before that merge, with the user's yes:
+develop 向け PR での GitHub の "Update branch" と、web の "Resolve
+conflicts" は、develop を head branch に merge する。
+`git merge-base --is-ancestor origin/develop origin/<branch>` で確かめる。
+main 向けの branch でこれが成り立つなら、ユーザーの yes を得て、branch を
+その merge の前の commit に reset する：
 
 ```sh
 git push --force-with-lease=<branch>:<merge-sha> origin <pre-merge-sha>:refs/heads/<branch>
 ```
 
-Reset, not revert: a revert keeps develop's commits as ancestors, so once the
-branch reaches main, git treats those develop features as already merged and
-drops them when their own PRs land. When the force push is denied by the
-permission layer, hand the user the exact command to run with `!`. Afterwards
-verify that main and every open PR head not based on develop contain none of
-`git rev-list origin/develop --not origin/main`.
+revert ではなく reset にする。revert は develop の commit を祖先として残す
+ので、その branch が main に届くと、git はそれらの develop の feature を
+merge 済みと見なし、それぞれの PR が入るときに落としてしまう。force push
+が permission の層で拒否されたときは、`!` で実行する正確な command を
+ユーザーに渡す。そのあと、main と、develop を base にしていない open な
+PR の head すべてに、`git rev-list origin/develop --not origin/main` の
+commit が 1 つも含まれていないことを確かめる。
 
-## Report
+## 報告
 
-Per hunk: what was kept, what was dropped, and why. Name the checks that ran.
-When the operation produced a merge commit, the trade-offs go in its body;
-otherwise they go in the report. On the develop path, name the landed commit
-or PR, and warn that "Update branch" and web "Resolve conflicts" on the
-original PR would carry develop into main.
+hunk ごとに：何を残し、何を落とし、なぜか。実行した check を挙げる。操作が
+merge commit を作ったときは、trade-off はその body に書く。そうでなければ
+報告に書く。develop の経路では、入った commit か PR を挙げ、元の PR での
+"Update branch" と web の "Resolve conflicts" は develop を main に運んで
+しまうと警告する。

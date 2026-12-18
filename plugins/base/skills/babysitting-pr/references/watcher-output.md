@@ -1,54 +1,56 @@
 # Watcher Output Reference
 
-Semantics behind `pr-watch.sh` that the JSON itself does not show, plus the `gh`
-calls underneath. The snapshot's field names are self-explanatory — read this for
-the rules that produced them.
+`pr-watch.sh` の JSON そのものからは見えない意味と、その下で呼んでいる `gh` を
+まとめる。snapshot の field 名は読めば分かる。ここは、その値を生んだルールを
+知りたいときに読む。
 
-## Derived verdicts
+## 導出済みの判定
 
 `terminal`:
 
-| Value | Meaning |
+| 値 | 意味 |
 |---|---|
-| `null` | Keep watching |
-| `"mergeable"` | Ready-for-review PR met every merge precondition |
-| `"draft_review_clean"` | Draft PR is green with no unresolved threads |
-| `"merged"` / `"closed"` | PR left the review cycle |
+| `null` | 見張りを続ける |
+| `"mergeable"` | ready-for-review の PR が merge の前提条件をすべて満たした |
+| `"draft_review_clean"` | draft の PR が green で、未解決の thread が無い |
+| `"merged"` / `"closed"` | PR が review の cycle を離れた |
 
-`"mergeable"` requires `mergeable == MERGEABLE` plus a `merge_state_status` of
-`CLEAN`, `UNSTABLE`, `BLOCKED`, or `HAS_HOOKS`. `BLOCKED` is accepted because,
-with CI green and no open threads, what remains is a human approval.
+`"mergeable"` には、`mergeable == MERGEABLE` と、`merge_state_status` が `CLEAN`、
+`UNSTABLE`、`BLOCKED`、`HAS_HOOKS` のどれかであることが要る。`BLOCKED` を
+受け入れるのは、CI が green で開いた thread が無ければ、残っているのは人間の
+approval だからだ。
 
-`blockers`, each needing the user: `merge_conflict`, `retry_budget_exhausted`,
-`copilot_round_cap`, `copilot_review_stalled`.
+`blockers` はどれもユーザーが必要だ: `merge_conflict`, `retry_budget_exhausted`,
+`copilot_round_cap`, `copilot_review_stalled`。
 
-`actions`, in the order the loop should consider them: `stop_pr_merged`,
+`actions` は loop が検討する順に並ぶ: `stop_pr_merged`,
 `stop_pr_closed`, `process_review_comment`, `diagnose_ci_failure`,
 `retry_failed_checks`, `resolve_merge_conflict`, `update_branch`,
-`request_copilot_review`, `stop_mergeable`, `stop_draft_review_clean`, `wait`.
+`request_copilot_review`, `stop_mergeable`, `stop_draft_review_clean`, `wait`。
 
-## Field semantics worth knowing
+## 知っておく価値のある field の意味
 
-- Check buckets: a `CheckRun` that is not `COMPLETED` is `pending`; `SUCCESS` and
-  `NEUTRAL` are `pass`; `SKIPPED` is `skipped`; everything else — including
-  `CANCELLED`, `TIMED_OUT`, and `ACTION_REQUIRED` — is `fail`. `ci.is_green`
-  therefore means "nothing failed and nothing is still running".
-- `ci.pending_checks` carries names only, and passing checks are not listed at
-  all. Use `ci.failed_checks` and `--failed-logs` for anything failing.
-- `reviews.threads` excludes comments belonging to a `PENDING` review, and drops
-  a thread whose every comment is pending. Pending reviews are unsent drafts.
-- `reviews.submitted` keeps only each reviewer's latest verdict, for the final
-  summary. The loop uses `pr.review_decision` and `copilot.*` instead.
-- `copilot.participant` is true when Copilot is currently requested or has
-  reviewed at least once — the loop never pulls Copilot into a PR that never
-  involved it. Only the review bot counts, not `copilot-swe-agent[bot]`.
-- `copilot.request_age_seconds` is how long the outstanding request has gone
-  unanswered, and is null when nothing is pending or when the state file predates
-  the field — the stall blocker fails open rather than crying wolf.
-- `local.*` describes the working copy the script ran in. When watching another
-  repository's PR via `--pr <url>`, those fields describe the wrong checkout.
-- `new_thread_ids` is relative to every earlier poll in this state file, not just
-  the previous one.
+- check の bucket: `COMPLETED` でない `CheckRun` は `pending`。`SUCCESS` と
+  `NEUTRAL` は `pass`。`SKIPPED` は `skipped`。それ以外はすべて `fail` で、
+  `CANCELLED`、`TIMED_OUT`、`ACTION_REQUIRED` も含む。だから `ci.is_green` は
+  「失敗したものが無く、まだ走っているものも無い」という意味になる。
+- `ci.pending_checks` は名前だけを持ち、通った check はどこにも載らない。
+  失敗しているものは `ci.failed_checks` と `--failed-logs` で見る。
+- `reviews.threads` は `PENDING` の review に属する comment を除き、comment が
+  すべて pending の thread は落とす。pending の review は送っていない下書きだ。
+- `reviews.submitted` は、最終 summary のために、reviewer ごとの最新の判定だけを
+  残す。loop は代わりに `pr.review_decision` と `copilot.*` を使う。
+- `copilot.participant` は、Copilot がいま依頼中か、少なくとも 1 回 review した
+  ことがあるときに true になる。loop は、Copilot が関わったことのない PR に
+  Copilot を引き込まない。数えるのは review bot だけで、
+  `copilot-swe-agent[bot]` は数えない。
+- `copilot.request_age_seconds` は、出したままの依頼が答えられていない時間だ。
+  pending のものが無いときと、state file がこの field より古いときは null になる。
+  stall の blocker は、誤報を出すより fail open する。
+- `local.*` は、script を実行した working copy のことを述べる。`--pr <url>` で
+  別の repository の PR を見張っているときは、違う checkout の話になる。
+- `new_thread_ids` は、直前の poll だけでなく、この state file にあるそれまでの
+  すべての poll と比べたものだ。
 
 ## State file
 
@@ -66,48 +68,48 @@ with CI green and no open threads, what remains is a human approval.
 }
 ```
 
-Every action that spends budget writes its counter in the same step it acts, so
-an interrupted session cannot silently reset a budget. `--reset-state` deletes
-the file; `--state-file` keeps parallel watchers from sharing one.
+予算を使う action はどれも、動くのと同じ step で counter を書く。だから、中断された
+session が予算を黙って reset することはない。`--reset-state` はこのファイルを消す。
+`--state-file` は、並行する watcher が 1 つのファイルを共有しないようにする。
 
-## Underlying gh calls
+## 裏にある gh の呼び出し
 
-One GraphQL query per poll covers PR metadata, review threads, submitted reviews,
-requested reviewers, and the head commit's `statusCheckRollup`. `mergeable` is
-re-queried up to three times when it returns `UNKNOWN`, since GitHub computes
-mergeability lazily on first read.
+poll ごとに GraphQL query 1 つで、PR の metadata、review thread、提出済みの review、
+依頼中の reviewer、head commit の `statusCheckRollup` を取る。`mergeable` が
+`UNKNOWN` で返ったら 3 回まで取り直す。GitHub は mergeability を最初の読み取りで
+遅延して計算するからだ。
 
-REST is used only for actions:
+REST は action にだけ使う:
 
-| Purpose | Call |
+| 目的 | 呼び出し |
 |---|---|
-| Failed jobs for a run | `gh api repos/{o}/{r}/actions/runs/{run_id}/jobs` |
-| Single job log (plain text) | `gh api repos/{o}/{r}/actions/jobs/{job_id}/logs` |
-| Rerun failed jobs only | `gh run rerun {run_id} --failed` |
-| Request Copilot review | `gh pr edit {n} --add-reviewer "@copilot"` |
+| run の失敗した job | `gh api repos/{o}/{r}/actions/runs/{run_id}/jobs` |
+| job 1 つの log (plain text) | `gh api repos/{o}/{r}/actions/jobs/{job_id}/logs` |
+| 失敗した job だけ rerun | `gh run rerun {run_id} --failed` |
+| Copilot review の依頼 | `gh pr edit {n} --add-reviewer "@copilot"` |
 
-`gh pr edit --add-reviewer` re-requests an existing reviewer as well as adding a
-new one, which is what makes the Copilot loop possible from the CLI. It needs
-`gh` 2.88.0 or newer; the script checks and fails with a clear message.
+`gh pr edit --add-reviewer` は、新しい reviewer を足すだけでなく、既存の reviewer への
+再依頼もする。CLI から Copilot loop を回せるのはこのためだ。`gh` 2.88.0 以上が
+必要で、script が確かめ、足りなければ分かりやすい message で失敗する。
 
-## Exit codes
+## Exit code
 
-| Code | Meaning |
+| Code | 意味 |
 |---|---|
-| 0 | Success |
-| 1 | Missing dependency, unresolvable PR, or `gh` too old |
-| 2 | Bad arguments |
-| 3 | Budget exhausted (rerun budget or Copilot round cap) |
-| 4 | Copilot review request rejected by GitHub |
+| 0 | 成功 |
+| 1 | 依存が無い、PR を解決できない、`gh` が古すぎる |
+| 2 | 引数が不正 |
+| 3 | 予算切れ (rerun の予算か Copilot の round 上限) |
+| 4 | Copilot review の依頼を GitHub が拒否した |
 
-Exit 3 and 4 are expected outcomes, not crashes: report them as blockers.
+exit 3 と 4 は想定された結果で、crash ではない。blocker として報告する。
 
 ## Tests
 
-`scripts/test-pr-watch.sh` runs offline against fixtures, covering the terminal
-rules, check bucketing, pending-review filtering, the Copilot loop and its bot
-identity, change detection, budget persistence, and the version gate. Run it
-after touching `snapshot.jq` or `pr-watch.sh`:
+`scripts/test-pr-watch.sh` は fixture を相手に offline で走り、terminal のルール、
+check の bucket 分け、pending review の除外、Copilot loop とその bot の識別、
+変化の検知、予算の永続化、version gate を検証する。`snapshot.jq` か
+`pr-watch.sh` を触ったら走らせる:
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/scripts/test-pr-watch.sh"

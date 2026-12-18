@@ -1,16 +1,10 @@
 ---
 name: reading-unresolved-pr-comments
-description: >-
-  Fetch and analyze unresolved PR review comments using a specialized GraphQL
-  script that extracts thread-level data (thread IDs, resolution status,
-  outdated flags, line ranges) not available through basic gh commands, then
-  produce a fix plan.
+description: 未解決の PR review comment を専用の GraphQL スクリプトで thread 単位（thread ID、outdated、行範囲）に取得し、fix plan を作る。
 when_to_use: >-
-  MUST consult whenever the user wants to check review feedback, see what
-  reviewers said, view unresolved threads, or prepare to address reviewer
-  requests on a PR — "review comments", "レビューコメント", "unresolved
-  threads", "レビュー指摘", "reviewer feedback", "PR feedback". Required
-  first step of the fixing-review-comments workflow.
+  review の指摘を確認する、未解決の thread を見る、指摘への対応を準備する
+  ときは必ず使う。"レビューコメント"、"レビュー指摘"、"unresolved threads"、
+  "PR feedback"。fixing-review-comments の必須の最初の手順。
 context: fork
 agent: Explore
 background: false
@@ -22,36 +16,36 @@ allowed-tools:
 
 # Read Unresolved PR Comments
 
-Fetch unresolved review comments from the current PR and produce a fix plan that downstream skills can act on.
+現在の PR から未解決の review comment を取得し、後続の skill が実行できる fix plan を作る。
 
-## PR Context
+## PR の状況
 
 !`gh pr view --json number,title,url 2>/dev/null || echo "No open PR found for the current branch"`
 
-## Fetch Comments
+## comment を取得する
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/scripts/read-unresolved-pr-comments.sh"
 ```
 
-Prerequisite: the current branch must have an open PR (`gh pr view` must succeed).
+前提：現在の branch に open な PR があること（`gh pr view` が成功すること）。
 
-The script returns JSON with PR metadata and all unresolved threads. Each thread includes `thread_id`, `path`, `line`, `start_line`, `is_outdated`, and the full comment history.
+スクリプトは、PR の metadata と未解決のすべての thread を JSON で返す。各 thread には `thread_id`、`path`、`line`、`start_line`、`is_outdated`、comment の全履歴が入っている。
 
-## Create Fix Plan
+## fix plan を作る
 
-If no unresolved threads exist, report that to the user and stop.
+未解決の thread がなければ、そう報告して止まる。
 
-Analyze each thread to understand what the reviewer is actually asking for. Often the surface-level comment ("rename this variable") reflects a deeper concern ("this name is misleading because it suggests X when the value is Y"). Capture both the specific ask and the underlying intent.
+各 thread を分析し、レビュアーが実際に何を求めているかを理解する。表面の comment（「この変数名を変えて」）が、もっと深い懸念（「値は Y なのに X を連想させるので、この名前は誤解を招く」）を映していることは多い。具体的な依頼と、その奥の意図の両方を書き留める。
 
-Structure the plan as follows:
+plan は次の形にする：
 
-1. Group comments that affect the same file or function — coordinated changes reduce conflicts and maintain consistency
-2. Order groups by dependency (foundational changes first, dependent changes after)
-3. For each fix item, include the file path, line, reviewer's concern (the "why"), and the concrete action to take
-4. Mark `is_outdated` threads explicitly — the referenced code may have already changed, so verify the current state before planning a fix
-5. Design each fix to be independently actionable, since `fixing-review-comments` may execute them in parallel via subagents
+1. 同じ file や function に関わる comment をまとめる。変更をそろえて行うと、conflict が減り、一貫性が保てる
+2. group を依存の順に並べる（土台になる変更が先、それに依存する変更があと）
+3. fix の項目ごとに、file path、行、レビュアーの懸念（なぜ）、取るべき具体的な対応を書く
+4. `is_outdated` の thread は明示する。参照先の code がすでに変わっているかもしれないので、fix を計画する前に現在の状態を確かめる
+5. 各 fix は単独で実行できるように設計する。`fixing-review-comments` が subagent で並列に実行することがあるためである
 
-## Scope
+## 範囲
 
-This skill only reads and plans. It does not modify code, resolve threads, or push changes. The fix plan is a checkpoint for the user or the calling skill to review before any code is touched.
+この skill は読んで計画するだけである。code の変更、thread の resolve、push はしない。fix plan は、code に触る前にユーザーや呼び出し元の skill が確認するための checkpoint である。

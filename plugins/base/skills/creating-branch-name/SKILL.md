@@ -1,41 +1,40 @@
 ---
 name: creating-branch-name
-description: Create a git branch with an appropriate name derived from current changes, following the <type>/<description> convention.
+description: 現在の変更から <type>/<description> 形式の branch 名を決めて作成する
 when_to_use: >-
-  Trigger when the user asks to create a branch, name a branch, make a branch
-  for current work, or move changes to a new branch. Also when changes exist
-  on main/master that should be moved to a feature branch before committing.
+  branch を作る、名前を付ける、変更を新しい branch に移すとき。main/master
+  上の変更を commit 前に feature branch へ移すときも。
 allowed-tools:
   - Bash(git:*)
 ---
 
 # Branch Naming
 
-Derive a branch name from the current changes.
+現在の変更から branch 名を決める。
 
-## Current Git State
+## 現在の Git の状態
 
 - Branch: !`git branch --show-current`
 - Status: !`git status --short`
 - Diff summary: !`git diff HEAD --stat`
 - Recent commits: !`git log --oneline -5`
 
-## Convention
+## 規約
 
-Format: `<type>/<description>`
+形式：`<type>/<description>`
 
-Types, as full words: `feature/`, `fix/`, `refactor/`, `docs/`, `style/`
-(visual or formatting), `chore/` (tooling, config, dependencies, CI).
+type は省略しない単語で書く：`feature/`、`fix/`、`refactor/`、`docs/`、
+`style/`（見た目や整形）、`chore/`（tooling、config、dependencies、CI）。
 
-Description: English, kebab-case, 2–4 words for the main intent. Start with
-a verb when it reads naturally (`feature/add-login-authentication`,
-`refactor/extract-shared-utils`); for `fix/` the problem itself is often
-clearer (`fix/pagination-off-by-one`). Mixed changes are named for the
-dominant intent.
+description は英語の kebab-case で、主な意図を 2〜4 語で表す。自然に読める
+なら動詞で始める（`feature/add-login-authentication`、
+`refactor/extract-shared-utils`）。`fix/` では問題そのものを書くほうが
+分かりやすいことが多い（`fix/pagination-off-by-one`）。変更が混ざっている
+ときは、主な意図で名前を付ける。
 
-## Process
+## 手順
 
-1. Read the injected state; run `git diff` only if it is not enough
-2. Pick the type and description; when the intent is genuinely ambiguous,
-   propose two or three candidates and let the user choose
-3. `git checkout -b <name>`, then state the name and the reasoning in one line
+1. 注入された状態を読む。足りないときだけ `git diff` を実行する
+2. type と description を選ぶ。意図が本当にあいまいなときは、候補を 2〜3 個
+   出してユーザーに選んでもらう
+3. `git checkout -b <name>` を実行し、名前とその理由を 1 行で伝える

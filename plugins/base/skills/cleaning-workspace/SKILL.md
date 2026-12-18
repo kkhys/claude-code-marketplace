@@ -1,6 +1,6 @@
 ---
 name: cleaning-workspace
-description: Delete every local branch of the current repository except the protected ones, after showing the list once
+description: 保護対象以外の local branch を、一覧を一度見せたうえですべて削除する
 argument-hint: "[--keep <branch>...]"
 disable-model-invocation: true
 allowed-tools:
@@ -9,24 +9,26 @@ allowed-tools:
 
 # Cleaning the Workspace
 
-Reset the checkout to trunk only: no extra branches. The Stop hook already
-deletes merged branches; this is for the rest — abandoned experiments and
-stacks whose PRs were squash-merged. Worktrees are Orca's to create and
-remove, so this skill never touches one or the branch it has checked out.
+checkout を trunk だけの状態に戻す。余分な branch を残さない。merge 済みの
+branch は Stop hook がすでに削除している。この skill が扱うのは残りで、放置
+された実験と、PR が squash merge された stack である。worktree の作成と削除は
+Orca の仕事なので、この skill は worktree にも、worktree が checkout している
+branch にも触らない。
 
-## Current state
+## 現在の状態
 
 - Branch: !`git branch --show-current`
-- Branches (with the worktree that has each checked out): !`git branch --format='%(refname:short)%09%(worktreepath)'`
+- Branches（それぞれを checkout している worktree つき）: !`git branch --format='%(refname:short)%09%(worktreepath)'`
 
-## Process
+## 手順
 
-1. Protected: `main`, `master`, `develop`, `staging`, `production`, every
-   branch checked out in a worktree (the current one included), and every
-   name after `--keep` in `$ARGUMENTS`.
-2. List what will go — every other branch — and flag the ones that hold
-   work nowhere else: commits missing from the branch's upstream, or no
-   upstream at all (`git log --oneline <branch>@{upstream}..<branch>`).
-   Ask once; `-D` destroys that work.
-3. On yes: `git branch -D <branch> ...`
-4. Report what was removed and what was kept, one line each.
+1. 保護対象：`main`、`master`、`develop`、`staging`、`production`、worktree
+   で checkout されているすべての branch（現在の branch を含む）、
+   `$ARGUMENTS` の `--keep` に続くすべての名前。
+2. 削除するもの、つまりそれ以外のすべての branch を一覧にする。そのうち、
+   作業がほかのどこにも残っていないものに印を付ける。branch の upstream に
+   ない commit を持つもの、または upstream がないもの
+   （`git log --oneline <branch>@{upstream}..<branch>`）。確認は一度だけ
+   取る。`-D` はその作業を消す。
+3. 承認されたら：`git branch -D <branch> ...`
+4. 削除したものと残したものを、1 行ずつ報告する。

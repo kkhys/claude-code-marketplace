@@ -1,86 +1,80 @@
 ---
 name: writing-qase-cases
-description: >-
-  Rules for what a Qase test case holds: only what lasts as long as the
-  behaviour, variants as parameters (single, group, shared), and where the
-  PR, the ticket, a feature flag and the environment go instead.
+description: Qase の test case に何を書くかの規則。振る舞いと同じだけ長持ちするものだけを書き、variant は parameter に、PR・ticket・feature flag・環境は別の場所に置く。
 when_to_use: >-
-  Always consult before creating or editing a Qase test case, through the
-  API or a Qase MCP tool — "Qase にケースを追加して", "テストケースを直して",
-  "パラメータにして" — and when judging whether an existing case is well
-  written.
+  API や Qase MCP tool で Qase の test case を作成・編集する前に必ず使う。
+  "Qase にケースを追加して"、"テストケースを直して"、"パラメータにして"。
+  既存の case の書き方を評価するときも。
 ---
 
 # Writing Qase Cases
 
-A case outlives the PR that prompted it, so it holds only what is durable:
-what stays true for as long as the behaviour exists. Everything tied to a
-moment has another home.
+case は、それを生んだ PR より長く残る。だから長持ちするものだけを書く。
+その振る舞いが存在するかぎり正しいことである。ある時点に結び付いたものは、
+すべて別の置き場所がある。
 
-| It is about | Home |
+| 内容 | 置き場所 |
 | - | - |
-| The behaviour: an action and what a person then sees | The case |
-| Variants of one behaviour: a display mode, a language, a role, an input with its outcome | The case's parameters |
-| Setup that several cases repeat | A shared step (`GET /shared_step/<CODE>`) |
-| The PR, the ticket, why the case was added | The run: its title, description and tags |
-| A feature flag and its state, the environment, the account, the test data used | The run's description and the result's `comment` |
+| 振る舞い：操作と、そのあと人が目にするもの | case |
+| 1 つの振る舞いの variant：表示モード、言語、role、入力とその結果 | case の parameter |
+| 複数の case が繰り返す準備 | shared step（`GET /shared_step/<CODE>`） |
+| PR、ticket、case を追加した理由 | run：その title、description、tag |
+| feature flag とその状態、環境、account、使った test data | run の description と result の `comment` |
 
-## Fields
+## Field
 
-- `title`: the behaviour — the screen, the action, the outcome — in the
-  words the product shows.
-- `description`: empty.
-- `preconditions`: the settings, permissions and data the behaviour needs,
-  named as the user or the admin sees them.
-- `steps`: one action and one `expected_result` a person can observe per
-  step; `data` is the input that step types or selects.
-- `tags`: the one the project uses to name its automation tool
-  (`Playwright` in MS), once the spec has merged.
+- `title`：振る舞い。画面、操作、結果を、製品が表示する言葉で書く。
+- `description`：空にする。
+- `preconditions`：その振る舞いに必要な設定、権限、data。ユーザーや管理者に
+  見える名前で書く。
+- `steps`：1 step に、操作 1 つと、人が観察できる `expected_result` 1 つ。
+  `data` は、その step で入力または選択するもの。
+- `tags`：project が自動化 tool を表すのに使っているもの（MS では
+  `Playwright`）。spec が merge されてから付ける。
 
-Every word is one a tester reads on the screen or in the admin settings.
-That keeps out component names, API paths, flag keys and ticket IDs, the
-words that go stale first. Take the language and the vocabulary from the
-suite's other cases, and nothing else from them: older cases carry
-tickets and flags.
+すべての言葉は、tester が画面か管理設定で目にする言葉にする。そうすれば、
+component 名、API の path、flag の key、ticket ID が入らない。これらは
+最初に古くなる言葉である。言語と語彙は suite のほかの case から取り、それ
+以外は取らない。古い case には ticket や flag が入っている。
 
-An edit changes what was asked. Noise already in the case — a ticket in
-the title, a flag in the preconditions — is named to the user, who decides
-whether it goes in the same edit.
+編集は、頼まれた部分だけを変える。case にすでにあるノイズ（title の
+ticket、preconditions の flag）はユーザーに伝え、同じ編集で消すかどうかは
+ユーザーが決める。
 
-## Feature flags
+## Feature flag
 
-Write the case for the behaviour with the flag on — the one that remains
-when the flag is gone — and name no flag. Where the flag is on is the
-run's concern: the run's description names the flag and its state, and
-the case joins a run only where it is on. With the flag off, the
-behaviour is the one the existing cases already describe.
+case は、flag が on のときの振る舞いについて書く。flag がなくなったあとに
+残る振る舞いである。flag の名前は書かない。flag がどこで on かは run の
+関心事である。run の description に flag とその状態を書き、case は flag が
+on のところでだけ run に入れる。flag が off のときの振る舞いは、既存の
+case がすでに記述しているものである。
 
-## Parameters
+## Parameter
 
-A parameter is for the same steps judged once per variant: in a run, each
-combination is its own row with its own result. Steps written twice with
-only the `data` changed (compact, then wide) are one step and a
-parameter.
+parameter は、同じ steps を variant ごとに 1 回ずつ判定するためのもので
+ある。run では、組み合わせごとに行ができ、それぞれに結果が付く。`data`
+だけを変えて 2 回書かれた steps（コンパクト、次にワイド）は、1 つの step と
+1 つの parameter である。
 
-- **Single**: an independent axis. Singles multiply.
-- **Group**: values that travel together, one row per combination — an
-  input with its expected outcome, a row of a transition table. Use it
-  when only some combinations of the axes exist.
-- **Shared**: an axis many cases have lives in the workspace
-  (`GET /shared_parameter`) and is attached by its ID; editing it there
-  changes every case. Look there before adding a local one — MS has
-  表示モード (コンパクト / ワイド).
+- **Single**：独立した軸。single どうしは掛け合わされる。
+- **Group**：一緒に動く値で、組み合わせごとに 1 行。入力とその期待結果、
+  遷移表の 1 行など。軸の組み合わせの一部しか存在しないときに使う。
+- **Shared**：多くの case が持つ軸は workspace に置かれ
+  （`GET /shared_parameter`）、ID で付ける。そこで編集すると、すべての
+  case が変わる。local の parameter を足す前にそこを見る。MS には
+  表示モード（コンパクト / ワイド）がある。
 
-In the API's `POST /case/<CODE>`, `parameters` is a list of
-`{"shared_id": "<uuid>"}`, `{"title": …, "values": […]}` for a single, and
-`{"items": [{"title": …, "values": […]}, …]}` for a group, whose `values`
-align by index into rows. A step cites a value as `{{<parameter title>}}`.
-A value is the variant's name alone.
+API の `POST /case/<CODE>` では、`parameters` は list で、中身は
+`{"shared_id": "<uuid>"}`、single の `{"title": …, "values": […]}`、
+group の `{"items": [{"title": …, "values": […]}, …]}` である。group の
+`values` は index で行にそろう。step は値を `{{<parameter title>}}` で
+引用する。値は variant の名前だけにする。
 
-A case takes 1,024 combinations at most. A variant that changes the steps
-themselves is another case, and an input one step uses once is `data`.
+1 つの case が取れる組み合わせは最大 1,024。steps そのものを変える variant
+は別の case であり、1 つの step が 1 回使うだけの入力は `data` である。
 
-A case CI runs gets a row filled per parameter only when the spec declares
-them (`qase.parameters({…})`) and the workflow's report forwards them;
-otherwise CI fills one row and the others stay untested. Say so when
-proposing parameters for an automated case.
+CI が実行する case で parameter ごとに行が埋まるのは、spec が parameter を
+宣言し（`qase.parameters({…})`）、workflow の report がそれを転送する
+ときだけである。そうでなければ CI は 1 行だけを埋め、残りは untested の
+ままになる。自動化された case に parameter を提案するときは、そのことを
+伝える。

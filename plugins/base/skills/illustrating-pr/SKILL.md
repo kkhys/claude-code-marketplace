@@ -1,6 +1,6 @@
 ---
 name: illustrating-pr
-description: Draw a pull request as one eli15 picture for an engineer reader and place it in the PR description (or a comment) with gh --attach
+description: PR を engineer 向けの eli15 の絵 1 枚にして、gh --attach で PR description（または comment）に置く
 argument-hint: "[PR number | PR URL] [--comment]"
 disable-model-invocation: true
 allowed-tools:
@@ -15,34 +15,34 @@ allowed-tools:
 
 # Illustrating a PR
 
-Explain this PR like I'm 15, to an engineer who knows the stack and nothing
-about this change: one big picture, very few words, in Japanese.
+この PR を 15 歳に説明するように説明する。相手は、stack は知っているがこの
+変更は何も知らない engineer。大きな絵 1 枚、言葉はごく少なく、日本語で。
 
-## PR context
+## PR の状況
 
 - Argument: $ARGUMENTS
-- Current branch's PR: !`gh pr view --json number,title,url,headRefOid,baseRefName,changedFiles,additions,deletions 2>/dev/null || echo "none"`
+- 現在の branch の PR: !`gh pr view --json number,title,url,headRefOid,baseRefName,changedFiles,additions,deletions 2>/dev/null || echo "none"`
 
-An argument naming a PR wins over the current branch; fetch the same fields
-for it. `--comment` in the argument selects a comment over the description
-in step 4.
+PR を名指しする argument は、現在の branch より優先する。その PR について
+同じ field を取得する。argument の `--comment` は、手順 4 で description
+ではなく comment を選ぶ。
 
-## Steps
+## 手順
 
-1. Read the change: `gh pr view <pr> --json title,body,files,commits`,
-   `gh pr diff <pr>`, then the touched files — the working tree when the
-   branch is checked out, otherwise `git fetch` and
-   `git show <headRefOid>:<path>`. Done when you can say what behaviour
-   changes, why, and the one thing a reviewer could miss. A diff that reads
-   in a minute (typo, bump, rename) gets no picture: say so and stop.
+1. 変更を読む。`gh pr view <pr> --json title,body,files,commits`、
+   `gh pr diff <pr>`、そして触られた file。branch が checkout されていれば
+   working tree を、そうでなければ `git fetch` して
+   `git show <headRefOid>:<path>` を読む。どの振る舞いが変わるか、なぜか、
+   レビュアーが見落としそうな 1 点は何かを言えたら完了。1 分で読める diff
+   （typo、bump、rename）には絵を描かない。そう伝えて止まる。
 
-2. Draw. Write a self-contained HTML page — inline CSS and SVG, system
-   fonts, nothing fetched — in the scratchpad. The canvas is yours to size;
-   GitHub shows a PR image about 900 px wide, so on a 1600 px canvas body
-   text is 30 px or larger.
+2. 描く。自己完結した HTML page を scratchpad に書く。CSS と SVG は
+   inline、font は system のもの、外部からは何も取得しない。canvas の
+   大きさは自由に決めてよい。GitHub は PR の画像を幅約 900 px で表示する
+   ので、1600 px の canvas なら本文の文字は 30 px 以上にする。
 
-3. Render it with the local Chrome at device scale 2, `--window-size`
-   matching the canvas:
+3. local の Chrome で、device scale 2、`--window-size` を canvas に合わせて
+   render する：
 
    ```bash
    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
@@ -50,27 +50,26 @@ in step 4.
      --screenshot=<dir>/panel.png file://<dir>/panel.html
    ```
 
-   Then Read the PNG. Done when nothing is clipped, labels sit clear of
-   lines and of each other, and the claim reads from the picture before the
-   words.
+   そのあと PNG を Read する。何も切れておらず、label が線にも互いにも
+   重ならず、言葉より先に絵から主張が読み取れたら完了。
 
-4. Place. Write the section below as a file, then run gh (≥ 2.99) from the
-   image directory, naming the PR by URL: gh uploads each `./file` the body
-   references and rewrites the reference to the asset URL.
+4. 置く。下の section を file に書き、画像のディレクトリから gh（≥ 2.99）を
+   実行する。PR は URL で指定する。gh は body が参照する `./file` を
+   それぞれ upload し、参照を asset の URL に書き換える。
 
-   - Description (default): take the current body from
-     `gh pr view <url> --json body --jq .body`; replace its `## In pictures`
-     section if an earlier run left one, otherwise append the section after
-     the author's text; change nothing else; then
-     `gh pr edit <url> --body-file <full body> --attach ./panel.png`.
-   - `--comment`: `gh pr comment <url> --body-file <section> --attach ./panel.png`,
-     without the heading.
+   - Description（既定）：
+     `gh pr view <url> --json body --jq .body` で現在の body を取る。前回の
+     実行が残した `## In pictures` section があれば置き換え、なければ作者の
+     文章のあとに追加する。ほかは何も変えない。そのうえで
+     `gh pr edit <url> --body-file <full body> --attach ./panel.png`。
+   - `--comment`：`gh pr comment <url> --body-file <section> --attach ./panel.png`。
+     見出しは付けない。
 
-   The text is posted as written, with no `[from Claude Code]` marker.
+   text は書いたとおりに投稿する。`[from Claude Code]` の marker は付けない。
 
-5. Report in Japanese: the URL where the picture landed and its headline.
+5. 日本語で報告する。絵が置かれた URL と、その headline。
 
-## Section format
+## Section の形式
 
 ```markdown
 ## In pictures
@@ -78,4 +77,4 @@ in step 4.
 ![<headline>](./panel.png)
 ```
 
-Nothing else: the picture says it all.
+ほかには何も書かない。絵がすべてを語る。

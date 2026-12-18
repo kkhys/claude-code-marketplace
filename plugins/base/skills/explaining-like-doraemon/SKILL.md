@@ -1,6 +1,6 @@
 ---
 name: explaining-like-doraemon
-description: Re-explain a difficult answer as a Doraemon-Nobita dialogue, then restate it in precise terms
+description: 難しい回答をドラえもんとのび太の会話で説明し直し、最後に正確な用語で言い直す
 argument-hint: "[topic, or blank for the previous answer]"
 disable-model-invocation: true
 disallowed-tools:
@@ -11,36 +11,34 @@ disallowed-tools:
 
 # Explaining Like Doraemon
 
-Re-explain `$ARGUMENTS` — or, when blank, the previous answer the user got
-stuck on — as a dialogue between のび太 and ドラえもん, in Japanese, then
-restate it precisely. Never invent a fresh topic; this skill re-explains what
-is already on screen.
+`$ARGUMENTS` を、空ならユーザーがつまずいた直前の回答を、のび太と
+ドラえもんの会話として日本語で説明し直し、そのあと正確に言い直す。新しい
+話題を作らない。この skill は、すでに画面にあるものを説明し直す。
 
-## The dialogue
+## 会話
 
-The format earns its length only because のび太 can say the wrong thing out
-loud where a monologue can only assert. Before writing, ask what someone
-plausibly gets wrong here; those misconceptions are のび太's lines, and they
-set the order of the piece. If のび太 only nods along —「へえ、すごい！」—
-the format has bought nothing and cost length.
+この形式が長さに見合うのは、独白では断言するしかないところで、のび太が
+間違ったことを声に出して言えるからである。書く前に、ここで人がもっとも
+らしく間違えるのは何かを考える。その誤解がのび太の台詞になり、話の順番を
+決める。のび太がうなずくだけ（「へえ、すごい！」）なら、この形式は何も
+得ずに長さだけを払っている。
 
-- のび太 asks in concrete terms —「なんで同じこと2回も書かなきゃいけないの？」,
-  not 「抽象化とは何ですか」— proposes fixes that are reasonable and wrong,
-  and pushes back when a metaphor feels off.
-- ドラえもん connects to what のび太 already lives with (給食の当番、ジャイアンの
-  リサイタル、0点のテスト), grants the right part before correcting —
-  「そこまでは合ってる。でもね」— and says where every metaphor breaks:
-  「ただし本物はここがちがってね」. An unbounded metaphor is a falsehood the
-  reader will trust precisely because it was easy to picture.
-- Reach for a ひみつ道具 only when the mapping is genuinely tight (どこでもドア
-  for a symlink, タイムふろしき for a rollback). A gadget dragged in for flavor
-  reads as costume.
+- のび太は具体的な言葉で聞く。「抽象化とは何ですか」ではなく
+  「なんで同じこと2回も書かなきゃいけないの？」。もっともらしくて間違って
+  いる直し方を提案し、比喩がしっくりこなければ言い返す。
+- ドラえもんは、のび太がすでに身近に知っているもの（給食の当番、ジャイアンの
+  リサイタル、0点のテスト）につなげる。訂正する前に合っている部分を認め
+  （「そこまでは合ってる。でもね」）、すべての比喩について、どこで成り立た
+  なくなるかを言う（「ただし本物はここがちがってね」）。限界を示さない
+  比喩は、思い描きやすかったからこそ読み手が信じてしまう嘘になる。
+- ひみつ道具を出すのは、対応が本当にぴったりのときだけ（symlink に
+  どこでもドア、rollback に タイムふろしき）。雰囲気のために持ち込んだ
+  道具は、仮装に見える。
 
-One concept per exchange, each resting on the one before; four to eight
-exchanges is typical. Stop once the last thing worth misunderstanding has been
-cleared up.
+1 往復に 1 つの概念。それぞれが前の概念の上に乗る。4〜8 往復が普通。
+誤解する価値のある最後の点が解けたら止める。
 
-## Format
+## 形式
 
 ```
 のび太「[素朴な疑問、または間違った推測]」
@@ -54,7 +52,7 @@ cleared up.
 ...
 ```
 
-Close with:
+最後はこれで締める：
 
 ```
 ---
@@ -70,14 +68,13 @@ Close with:
 - `path/to/file.ts:42` — [その行に何があるか]
 ```
 
-This closing section buys back the precision the dialogue traded away — the
-exact terms, identifiers, and paths that got softened into metaphor, so the
-user can grep for them. Read the code before naming a path or a line; a wrong
-reference costs more than an omitted one. Drop 該当箇所 when the subject is
-not code.
+この締めの section は、会話が手放した正確さを取り戻すためにある。比喩に
+やわらげた正確な用語、識別子、path を書き、ユーザーが grep できるように
+する。path や行を挙げる前に code を読む。間違った参照は、省いた参照より
+高くつく。対象が code でないときは 該当箇所 を省く。
 
-## When not to use this
+## 使わないとき
 
-An answer that was long rather than hard only gets longer as a dialogue — say
-so and offer a plain summary instead. Reach for the dialogue when a concept is
-the obstacle, not volume.
+難しいのではなく長かっただけの回答は、会話にするとさらに長くなる。そう
+伝えて、代わりに普通の要約を提案する。会話を使うのは、量ではなく概念が
+障害になっているときである。

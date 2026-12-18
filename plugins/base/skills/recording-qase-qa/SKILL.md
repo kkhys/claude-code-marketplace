@@ -1,6 +1,6 @@
 ---
 name: recording-qase-qa
-description: Run a PR's manual test against its Qase cases — record them into the QA run with a clip per case, create the missing cases, and turn the repeatable ones into a Playwright spec on a stacked PR
+description: PR の manual test を Qase の case に沿って実行し、case ごとの clip を QA run に記録する。足りない case を作り、繰り返せるものは stacked PR で Playwright spec にする
 argument-hint: "[PR number | PR URL] [what to correct in a case]"
 disable-model-invocation: true
 allowed-tools:
@@ -25,12 +25,11 @@ allowed-tools:
 
 # Recording Qase QA
 
-`recording-pr-qa` leaves the evidence of a manual test on the PR, where it
-ends with the PR. This skill runs the same test against Qase so it lasts:
-every case filmed is a Qase case, its result and clip sit in the QA run,
-and a case that can repeat becomes a spec CI runs from then on. The Qase
-case ID is the thread — on the chapter card, in the PR body, on the result,
-in `qase(<id>, …)`.
+`recording-pr-qa` は manual test の証拠を PR に残すが、それは PR とともに終わる。
+この skill は同じ test を Qase に対して行い、あとに残るようにする。撮った case は
+どれも Qase の case で、その result と clip は QA run に入り、繰り返せる case は
+それ以降 CI が走らせる spec になる。全体を貫く糸は Qase の case ID だ。
+chapter card にも、PR body にも、result にも、`qase(<id>, …)` にも出てくる。
 
 ## PR context
 
@@ -38,16 +37,15 @@ in `qase(<id>, …)`.
 - Current branch's PR: !`gh pr view --json number,url,title,state,isDraft,headRefName,headRefOid,baseRefName,author 2>/dev/null || echo "none"`
 - Viewer: !`gh api user --jq .login 2>/dev/null || echo "unknown"`
 
-An argument naming a PR wins over the current branch; fetch the same fields
-for it. Text after the PR is a correction to a case from an earlier run:
-start at [Correcting a case](#correcting-a-case). The PR is the user's own:
-its body carries the run and the cases. For an `author.login` other than
-the viewer, stop and name `/recording-pr-qa --review`.
+引数が PR を指していれば、現在の branch より優先する。その PR について同じ field を
+取る。PR のあとに続く text は、以前の実行の case に対する修正だ。
+[Correcting a case](#correcting-a-case) から始める。PR はユーザー自身のもので、
+その body が run と case を持つ。`author.login` が viewer と違うなら、止まって
+`/recording-pr-qa --review` を案内する。
 
-`allowed-tools` lets `bash` and `gh` run without a prompt, so nothing but
-the three confirmations below stops a write to Qase or GitHub: show what
-will be written, wait for the user's yes, and take that yes for the writes
-shown and no others.
+`allowed-tools` によって `bash` と `gh` は確認なしで走る。だから、Qase や GitHub への
+書き込みを止めるものは、下の 3 つの confirmation だけだ。何を書き込むかを見せ、
+ユーザーの yes を待ち、その yes は見せた書き込みだけに使う。
 
 ## Qase API
 
@@ -56,151 +54,142 @@ bash "${CLAUDE_SKILL_DIR}/scripts/qase-api.sh" [--all] <METHOD> <path> [body.jso
 bash "${CLAUDE_SKILL_DIR}/scripts/qase-api.sh" upload <CODE> <file>...
 ```
 
-Paths are relative to `/v1`; `--all` follows the offset of a list and prints
-its entities as one array. The token is `QASE_API_TOKEN`: when the script
-reports it missing, stop and ask the user to set it. A failed call prints
-the body, whose `errorFields` names the field.
+path は `/v1` からの相対で書く。`--all` は一覧の offset を最後まで追い、entity を
+1 つの array として出力する。token は `QASE_API_TOKEN` だ。script が無いと
+報告したら、止まってユーザーに設定を頼む。失敗した呼び出しは body を出力し、
+その `errorFields` がどの field かを名指しする。
 
-| Call | Use |
+| 呼び出し | 用途 |
 | - | - |
-| `--all GET /suite/<CODE>` | Suites with `parent_id` |
-| `--all GET /case/<CODE>?suite_id=<id>&status=actual` | A suite's cases with their steps; `search=<phrase>` in place of `suite_id` looks across the project |
-| `--all GET /shared_parameter` | The workspace's shared parameters, with the `id` a case attaches |
-| `POST /case/<CODE>` | Create: `title`, `suite_id`, `preconditions`, `steps[]` of `action` / `expected_result` / `data`, `parameters[]`, `isManual`, `isToBeAutomated` |
-| `PATCH /case/<CODE>/<id>` | Edit; `steps` replaces the list, so send all of them |
-| `DELETE /case/<CODE>/<id>` | Delete, with its execution history |
-| `GET /run/<CODE>/<id>?include=cases` | A run: its case IDs and `stats` |
-| `POST /run/<CODE>` | Create: `title`, `description`, `cases[]`, `tags[]`; `PATCH /run/<CODE>/<id>` edits the first two and the tags |
-| `upload <CODE> <file>…` | Attachments, 20 files of 32 MB at most; `result[].hash` goes on a result |
-| `POST /result/<CODE>/<run>/bulk` | `{"results": [...]}`, each `case_id`, `status`, `time_ms`, `comment`, `attachments[]`, `steps[]`, `param` |
-| `GET /result/<CODE>?run=<id>` | A run's results with their `hash`; `DELETE /result/<CODE>/<run>/<hash>` removes one |
+| `--all GET /suite/<CODE>` | suite と `parent_id` |
+| `--all GET /case/<CODE>?suite_id=<id>&status=actual` | suite の case と step。`suite_id` の代わりに `search=<phrase>` を使うと project 全体を探す |
+| `--all GET /shared_parameter` | workspace の shared parameter。case に付ける `id` を持つ |
+| `POST /case/<CODE>` | 作成: `title`, `suite_id`, `preconditions`, `action` / `expected_result` / `data` を持つ `steps[]`, `parameters[]`, `isManual`, `isToBeAutomated` |
+| `PATCH /case/<CODE>/<id>` | 編集。`steps` は list を置き換えるので、全部を送る |
+| `DELETE /case/<CODE>/<id>` | 削除。実行履歴も一緒に消える |
+| `GET /run/<CODE>/<id>?include=cases` | run 1 件: case ID と `stats` |
+| `POST /run/<CODE>` | 作成: `title`, `description`, `cases[]`, `tags[]`。`PATCH /run/<CODE>/<id>` は最初の 2 つと tags を編集する |
+| `upload <CODE> <file>…` | attachment。最大 32 MB のファイルを 20 個まで。`result[].hash` を result に付ける |
+| `POST /result/<CODE>/<run>/bulk` | `{"results": [...]}`。それぞれ `case_id`, `status`, `time_ms`, `comment`, `attachments[]`, `steps[]`, `param` |
+| `GET /result/<CODE>?run=<id>` | run の result と `hash`。`DELETE /result/<CODE>/<run>/<hash>` で 1 件消す |
 
-What the field names do not tell:
+field 名からは読み取れないこと:
 
-- `suite_id` matches that suite alone. A parent suite holds no cases of its
-  own; its children are the rows with its `parent_id`.
-- `search` is a substring of the title: one noun or exact phrase per call,
-  written without a space.
-- Lists come oldest first. The recent runs are the last page: read
-  `result.total` with `limit=1`, then `limit=5&offset=<total - 5>`.
-- A run's case list is fixed when the run is created — `PATCH /run` takes
-  the title, description and tags only — so cases are created before the
-  run that holds them.
-- A result step is addressed by `position`, the number the case's own step
-  carries, and its `status` is `passed`, `failed` or `blocked`: a step not
-  performed is `blocked` with the reason in its `comment`.
-- Automation is `isManual` with `isToBeAutomated`; the integer `automation`
-  is deprecated.
-- Links: a run is `https://app.qase.io/run/<CODE>/dashboard/<id>`, a case
-  `https://app.qase.io/case/<CODE>-<id>`.
+- `suite_id` はその suite だけに一致する。親の suite は自分の case を持たない。
+  子は、その `parent_id` を持つ行だ。
+- `search` は title の部分文字列だ。1 回の呼び出しに名詞 1 つか正確な句 1 つを、
+  空白なしで書く。
+- 一覧は古い順に返る。最近の run は最後の page にある。`limit=1` で `result.total` を
+  読み、次に `limit=5&offset=<total - 5>` で取る。
+- run の case list は run を作ったときに固定される。`PATCH /run` が受け取るのは
+  title、description、tags だけだ。だから case は、それを持つ run より先に作る。
+- result の step は `position` で指す。case 自身の step が持つ番号だ。`status` は
+  `passed`、`failed`、`blocked` のどれかで、実行しなかった step は `blocked` にして
+  理由を `comment` に書く。
+- automation は `isManual` と `isToBeAutomated` で表す。整数の `automation` は
+  deprecated だ。
+- link: run は `https://app.qase.io/run/<CODE>/dashboard/<id>`、case は
+  `https://app.qase.io/case/<CODE>-<id>`。
 
 ## Steps
 
-1. **Scope.** Read the change as step 1 of
-   `${CLAUDE_SKILL_DIR}/../recording-pr-qa/SKILL.md` does, and list the
-   behaviours it adds or changes. A PR with nothing to see in a browser
-   gets no run: say so and stop. The Qase facts come from the repository:
-   - The project code and the suite of each feature: the QA doc the PR
-     template points to (`docs/develop/qa-impact-scope.md` in
-     miitel-softphone, where v2 is `MS` and v3 `MS3`) and the body's Impact
-     Scope block. Without either, ask the user for the code and the suites.
-     A scope that names no suite — a foundation change, every feature —
-     is the user's call too: ask which suites the run takes. A change in
-     two projects is a run in each, done one after the other; the body's
-     `Qase:` line takes one URL and CI reads only the first, so ask which
-     run goes there.
-   - The automated cases: `git grep -nE "qase\(" <headRefOid> -- <spec dir>`.
-     Case IDs are per project, so read only the specs that report to this
-     one: the CI workflow maps a project code to a Playwright project and
-     its directory (in miitel-softphone `e2e/*.e2e.ts` is `MS` and
-     `e2e/v3/` is `MS3`). A `test.skip(qase(` is a case CI skips, so it
-     counts as not automated.
+1. **Scope.** `${CLAUDE_SKILL_DIR}/../recording-pr-qa/SKILL.md` の step 1 と同じ
+   やり方で変更を読み、それが足すか変える behaviour を並べる。browser で見える
+   ものが無い PR には run を作らない。そう伝えて止まる。Qase の事実は repository から
+   取る:
+   - project code と、feature ごとの suite: PR template が指す QA doc
+     (miitel-softphone では `docs/develop/qa-impact-scope.md`。v2 は `MS`、v3 は
+     `MS3`) と、body の Impact Scope の block。どちらも無ければ、code と suite を
+     ユーザーに尋ねる。suite を 1 つも挙げていない scope (基盤の変更、全 feature) も
+     ユーザーが決めることだ。run がどの suite を取るかを尋ねる。2 つの project に
+     またがる変更は、project ごとの run を順に 1 つずつ行う。body の `Qase:` 行は
+     URL を 1 つしか取らず、CI は最初の 1 つしか読まないので、どちらの run を
+     そこに書くかを尋ねる。
+   - automated な case: `git grep -nE "qase\(" <headRefOid> -- <spec dir>`。
+     case ID は project ごとなので、この project に報告する spec だけを読む。
+     CI の workflow が、project code を Playwright の project とその directory に
+     対応づけている (miitel-softphone では `e2e/*.e2e.ts` が `MS`、`e2e/v3/` が
+     `MS3`)。`test.skip(qase(` は CI が skip する case なので、automated ではないと
+     数える。
 
-   Fetch every actual case of the suites the Impact Scope names, direct and
-   indirect, and class each one — by its title first, by its steps when
-   the title touches a changed behaviour:
+   Impact Scope が直接または間接に挙げる suite の actual な case をすべて取り、
+   1 つずつ分類する。まず title で、title が変更された behaviour に触れているなら
+   step で分類する:
 
-   | Class | The case | What happens to it |
+   | Class | その case は | どうなるか |
    | - | - | - |
-   | automated | is wrapped by `qase(` in a spec that runs | In the run; CI executes and reports it |
-   | record | has steps that exercise a changed behaviour, all of which a headless browser can perform | Steps 4 and 5 |
-   | manual | is any other | In the run, untested: QA's share. One that exercises a changed behaviour gets the reason headless cannot do it |
-   | new | does not exist: a changed behaviour no case covers | Step 2, then as record or manual |
+   | automated | 実際に走る spec の中で `qase(` に包まれている | run に入る。CI が実行して報告する |
+   | record | 変更された behaviour を動かす step を持ち、そのすべてを headless browser で行える | Step 4 と 5 |
+   | manual | それ以外 | run に入り、untested のまま。QA の持ち分だ。変更された behaviour を動かすものには、headless でできない理由を付ける |
+   | new | 存在しない。どの case も覆っていない変更された behaviour | Step 2 のあと、record か manual として扱う |
 
-   An automated case that exercises a changed behaviour is filmed too, for
-   the PR's reader, and gets no result from this skill: CI reports it. An
-   automated case Qase still marks `isManual: true` is drift: list it, and
-   on the yes mark it the way its automated neighbours in the suite are
-   marked (`isManual: false`, the tag they carry).
+   変更された behaviour を動かす automated な case も、PR の読み手のために撮る。
+   ただし、この skill からは result を付けない。CI が報告する。automated なのに
+   Qase が `isManual: true` のままにしている case は drift だ。一覧に挙げ、yes を
+   得たら、suite の中のほかの automated な case と同じ印 (`isManual: false` と、
+   それらが持つ tag) に合わせる。
 
-   Done when every changed behaviour names its case IDs or `new`, and every
-   fetched case has a class.
+   変更された behaviour のすべてに case ID か `new` が付き、取った case のすべてに
+   class が付いたら完了。
 
-2. **Draft the missing cases.** Search before drafting: a `search=` per
-   noun of the behaviour, and the suites already fetched. A near
-   match that lacks one step is extended with `PATCH`; a behaviour nothing
-   covers is a new case, `isManual: true`, with `isToBeAutomated: true`
-   when step 6 can take it. Invoke `writing-qase-cases` before drafting or
-   editing a case: it holds only what lasts as long as the behaviour —
-   nothing of the PR, the ticket, a feature flag or the environment — and
-   its variants are parameters.
+2. **足りない case を下書きする。** 下書きの前に探す。behaviour の名詞ごとに
+   `search=` を 1 回と、すでに取った suite を見る。step が 1 つ足りないだけの
+   近い case は `PATCH` で伸ばす。何も覆っていない behaviour は新しい case にし、
+   `isManual: true` で、step 6 が引き受けられるなら `isToBeAutomated: true` も付ける。
+   case を下書きする前と編集する前に `writing-qase-cases` を invoke する。case に
+   書くのは behaviour と同じだけ長持ちすることだけで、PR、ticket、feature flag、
+   環境のことは書かない。variant は parameter にする。
 
-   Show the class table of step 1, each draft beside its nearest existing
-   cases, and the run step 3 would create, and wait for the yes
-   (confirmation 1). Then `POST` the cases and keep their IDs. With nothing
-   to write — every behaviour covered, the run already there — show the
-   table and go on.
+   step 1 の class の表、最も近い既存の case と並べた各下書き、step 3 が作る run を
+   見せて、yes を待つ (confirmation 1)。それから case を `POST` し、ID を控える。
+   書くものが無いとき (すべての behaviour が覆われていて、run もすでにある) は、
+   表を見せて先へ進む。
 
-3. **Open the run.** A run ID on the body's `Qase:` line — digits, where
-   the template has `XXX` — is the run: read it with `?include=cases`. A
-   case of step 1 or 2 missing from it is named to the user, who adds it in
-   Qase. Otherwise create the run under the yes of step 2, with every case
-   of steps 1 and 2 — this is the run QA works in, so what CI and this
-   skill leave untested is exactly QA's share — and with the title,
-   description and tags the project's recent runs for a PR carry.
+3. **run を開く。** body の `Qase:` 行に run ID (template で `XXX` になっている
+   ところに入る数字) があれば、それが run だ。`?include=cases` で読む。step 1 や 2 の
+   case がそこに無ければ、ユーザーにその case を伝える。ユーザーが Qase で足す。
+   無ければ、step 2 の yes のもとで run を作る。step 1 と 2 のすべての case を入れる。
+   これは QA が作業する run なので、CI とこの skill が untested のまま残すものが、
+   ちょうど QA の持ち分になる。title、description、tags は、その project の最近の
+   PR 向けの run に合わせる。
 
-   The run holds what belongs to this PR, so the cases stay free of it.
-   Its description ends with `Created cases: <CODE>-<id>, …`, the cases
-   this PR made: that line is what lets a rerun delete those and no
-   others. On a run that already exists, append it with `PATCH /run`. The
-   flags the PR's behaviours sit behind, with their state in the recorded
-   environment, go in the description too.
+   この PR に属することは run が持つので、case には PR のことを書かずに済む。
+   run の description は `Created cases: <CODE>-<id>, …` で終える。この PR が作った
+   case の一覧だ。この行があるから、再実行のときにそれらだけを削除できる。
+   すでにある run には `PATCH /run` で書き足す。PR の behaviour が依存する flag と、
+   記録した環境でのその状態も description に書く。
 
-   The run's URL stays out of the PR body until step 7. A CI workflow that
-   reads it there (`qase-e2e.yml` in miitel-softphone) starts the automated
-   cases as soon as it appears, on the test account the recording and the
-   spec's local runs use, where E2E runs are kept one at a time.
+   run の URL は step 7 まで PR body に書かない。そこを読む CI の workflow
+   (miitel-softphone では `qase-e2e.yml`) は、URL が現れるとすぐ automated な case を
+   走らせる。それは録画と spec の local 実行が使うのと同じ test account で、
+   そこでは E2E の実行を一度に 1 つに保っている。
 
-4. **Record.** Run steps 2 to 5 of
-   `${CLAUDE_SKILL_DIR}/../recording-pr-qa/SKILL.md` — environment,
-   rehearsal, capture, conversion — for the cases to film. The PR
-   is the one above and none of that file's flags is set; the paths it
-   writes relative to its own skill directory resolve in
-   `${CLAUDE_SKILL_DIR}/../recording-pr-qa/`. What differs here:
+4. **Record.** 撮る case について、
+   `${CLAUDE_SKILL_DIR}/../recording-pr-qa/SKILL.md` の step 2 から 5 (環境、
+   rehearsal、capture、変換) を行う。PR は上のもので、そのファイルの flag は
+   どれも立てない。そのファイルが自分の skill directory からの相対で書いている path は
+   `${CLAUDE_SKILL_DIR}/../recording-pr-qa/` の中で解決する。ここで違うこと:
 
-   - **Quiet account.** Film while no E2E run uses the test account: one
-     already going on this PR (`gh pr checks <pr>`) is waited for first.
-   - **Environment.** A repository with Playwright specs is recorded where
-     the specs run, so the rehearsed selectors and waits hold in step 6:
-     the `baseURL` and `webServer` command of `playwright.config.ts`, the
-     storage state its setup project writes
-     (`playwright test --project=<setup>`, loaded with `state-load`), and
-     the `use` options the CLI config can carry — `ignoreHTTPSErrors` and
-     `locale` under `contextOptions`, launch `args` beside the two the
-     recording needs. A checkout already on `headRefOid` serves as it is,
-     with its env files and installed dependencies; no worktree.
-   - **Script.** The Qase steps are the script. Each step is one caption
-     (`__qa.step`) and one planned check, in the case's order, so every
-     step ends with a status; a step that repeats an action for another
-     `data` (compact, wide) is performed once per `data`. A parameterized
-     case is performed once per row of its parameters, each row a chapter
-     with its own mark, `<id>-<row number>`.
-   - **Chapters.** Every case is a chapter, a state held on screen as under
-     `--video-only`, and a state still gets its screenshot for the PR. The
-     card carries the ID: `__qa.chapter('<n>. <CODE>-<id> <title>', '<expected>')`.
-   - **Marks.** `qa.sh` writes the clock to `<dir>/marks` before
-     `video-start`, before each chapter, and before `finish`, so the take
-     can be cut by case:
+   - **Quiet account.** test account を E2E の実行が使っていない間に撮る。この PR で
+     すでに走っているもの (`gh pr checks <pr>`) があれば、先に終わるのを待つ。
+   - **Environment.** Playwright の spec を持つ repository は、spec が走る場所で
+     録画する。rehearsal した selector と wait が step 6 でもそのまま通るように
+     するためだ。`playwright.config.ts` の `baseURL` と `webServer` のコマンド、
+     setup project が書く storage state (`playwright test --project=<setup>` で
+     作り、`state-load` で読み込む)、CLI の config に載せられる `use` の option を
+     使う。`contextOptions` の下の `ignoreHTTPSErrors` と `locale`、録画に必要な
+     2 つと並べる launch の `args` だ。すでに `headRefOid` にある checkout は、
+     env file と install 済みの依存ごとそのまま使う。worktree は作らない。
+   - **Script.** Qase の step が台本になる。各 step は caption 1 つ (`__qa.step`) と
+     計画した check 1 つで、case の順に並べる。だから、どの step も status を持って
+     終わる。別の `data` (compact、wide) のために同じ action を繰り返す step は、
+     `data` ごとに 1 回ずつ行う。parameter を持つ case は parameter の行ごとに
+     1 回ずつ行い、各行が自分の mark `<id>-<row number>` を持つ chapter になる。
+   - **Chapters.** すべての case が chapter で、`--video-only` のときと同じように
+     state を画面に保つ。state には、PR 用の screenshot もこれまでどおり撮る。
+     card は ID を持つ: `__qa.chapter('<n>. <CODE>-<id> <title>', '<expected>')`。
+   - **Marks.** `qa.sh` は、`video-start` の前、各 chapter の前、`finish` の前に
+     時刻を `<dir>/marks` に書く。take を case ごとに切れるようにするためだ:
 
      ```bash
      now() { perl -MTime::HiRes=time -e 'printf "%.2f\n", time'; }
@@ -209,102 +198,95 @@ What the field names do not tell:
      echo "end $(now)" >> <dir>/marks     # then __qa.finish
      ```
 
-   - **Clips.** After the conversion, one MP4 per case, from its mark to
-     the next, as `<dir>/case-<id>.mp4`:
+   - **Clips.** 変換のあと、case ごとに MP4 を 1 つ、その mark から次の mark までを
+     `<dir>/case-<id>.mp4` として切り出す:
 
      ```bash
      bash "${CLAUDE_SKILL_DIR}/scripts/cut-case-clips.sh" <dir>/marks <dir>/qa.webm
      ```
 
-     Done when each clip's contact sheet opens on its own chapter card and
-     ends on its last check. A clip over Qase's 32 MB is re-encoded with
-     `-crf 28`.
+     各 clip の contact sheet が自分の chapter card で始まり、最後の check で
+     終わっていれば完了。Qase の 32 MB を超える clip は `-crf 28` で encode し直す。
 
-5. **Write the results.** One entry in `results.json` per filmed case that
-   is not automated: `status` from its checks (`failed` when any check
-   failed), `time_ms` the clip's length, a `steps` entry per Qase step with
-   what the check read as its `comment`, and a `comment` naming the PR
-   head, the environment and account, and every substitution of test data.
-   A parameterized case gets an entry per row: `param` names that row's
-   values (`{"<parameter title>": "<value>", …}`), and for a group
-   `param_groups` lists the group's titles (`[["<title>", …]]`). Draft the
-   PR body of step 7 beside it. Show both with the clips' sheets and the
-   screenshots, and wait for the yes (confirmation 2). Then `upload` the
-   clips, put each `hash` in its case's `attachments`, and `POST` the bulk.
-   Done when the run's `stats` count those results — a row each for a
-   parameterized case — and `?include=cases` lists every recorded case; a
-   case or a row the run does not show is named to the user.
+5. **result を書く。** 撮った case のうち automated でないものごとに、
+   `results.json` に 1 件書く。`status` は check から決め (1 つでも失敗していれば
+   `failed`)、`time_ms` は clip の長さ、`steps` は Qase の step ごとに 1 件で、
+   check が読み取った値を `comment` にする。全体の `comment` には PR の head、
+   環境と account、test data の差し替えをすべて書く。parameter を持つ case は
+   行ごとに 1 件で、`param` がその行の値を示す
+   (`{"<parameter title>": "<value>", …}`)。group のときは `param_groups` に
+   group の title を並べる (`[["<title>", …]]`)。その隣に step 7 の PR body を
+   下書きする。両方を clip の sheet と screenshot と一緒に見せ、yes を待つ
+   (confirmation 2)。それから clip を `upload` し、各 `hash` をその case の
+   `attachments` に入れて、bulk を `POST` する。run の `stats` がその result を
+   数えていて (parameter を持つ case は行ごとに 1 つ)、`?include=cases` が
+   録画したすべての case を挙げていれば完了。run に出てこない case や行は
+   ユーザーに伝える。
 
-6. **Write the spec**, while nothing has started CI yet. A recorded case
-   qualifies when it passed and leaves the shared test data as it found
-   it — no real call placed, no record created that the test cannot
-   remove. The others keep `isToBeAutomated` as drafted, and the report
-   says which and why.
+6. **spec を書く。** まだ何も CI を始めていない間に行う。録画した case が
+   対象になるのは、pass していて、共有の test data を元のままに残すときだ。
+   実際の通話を発信しない、test が消せない record を作らない、ということである。
+   それ以外は下書きのとおり `isToBeAutomated` を保ち、どれがなぜそうなのかを
+   report に書く。
 
-   The spec is written in a checkout on the PR's head branch; from any
-   other, name the branch in the report and go to step 7. Write it the way
-   the repository writes its own: through its skill for E2E specs when it
-   has one (`writing-playwright-e2e-tests` in miitel-softphone), else after
-   the nearest existing spec. Hand over, per case, the Qase ID and title,
-   the rehearsed selectors and commands, and the expressions its checks
-   read — the rehearsal is the draft, restated in the repository's
-   selector convention. The title is `qase(<id>, '<title>')` with the ID
-   Qase returned. That skill's own PR step gives way to step 8, and the
-   file stays uncommitted until then.
+   spec は、PR の head branch にある checkout で書く。それ以外の checkout からなら、
+   report で branch を挙げて step 7 へ進む。repository 自身の書き方で書く。
+   E2E spec 用の skill があればそれを通し (miitel-softphone では
+   `writing-playwright-e2e-tests`)、無ければ最も近い既存の spec にならう。
+   case ごとに、Qase の ID と title、rehearsal した selector とコマンド、check が
+   読む式を渡す。rehearsal が下書きで、それを repository の selector の慣習で
+   書き直す。title は、Qase が返した ID を使った `qase(<id>, '<title>')` にする。
+   その skill 自身の PR の step は step 8 に譲り、ファイルはそれまで commit しない。
 
-   The spec ships when it holds three runs in a row:
+   spec は 3 回続けて通ったら出す:
 
    ```bash
    <the project's playwright command> <file> --grep "Qase ID: <id>\)" --repeat-each=3
    ```
 
-   The grep is the title the reporter writes, the one CI picks a run's
-   cases by, so a pass also shows that the ID links. A spec that does not
-   hold is left out, with what made it unstable.
+   この grep は reporter が書く title で、CI が run の case を選ぶのに使うものだ。
+   だから、pass すれば ID が link していることも分かる。通らない spec は外し、
+   何が不安定にしたかを添える。
 
-7. **Place on the PR**, under the yes of step 5, as step 6 of
-   `recording-pr-qa` does in the body, with three additions in the same
-   edit: every case line or row carries its link,
-   `[<CODE>-<id>](<case url>)`; the not-checked list names the manual
-   cases that exercise a changed behaviour; and the `Qase:` line carries
-   the run's URL. This edit starts CI on the automated cases, which is why
-   it follows the recording and the spec's runs.
+7. **PR に置く。** step 5 の yes のもとで、`recording-pr-qa` の step 6 が body に
+   行うのと同じように置く。同じ編集で 3 つ足す。case の行にはすべて link
+   `[<CODE>-<id>](<case url>)` を付ける。not-checked の list には、変更された
+   behaviour を動かす manual な case を挙げる。`Qase:` 行には run の URL を書く。
+   この編集が automated な case の CI を始める。録画と spec の実行のあとに
+   行うのはそのためだ。
 
-8. **Stack the spec PR**, when step 6 left a spec. Show the cases, the
-   file and the branch, and wait for the yes (confirmation 3). The verdict
-   is given — a stack of two, the PR's head branch below and the spec's
-   branch on top — so build it through `creating-stacked-pr` from its
-   Phase 3: `gh stack init <headRefName> <spec branch>` adopts the first,
-   whose PR stays as it is, and creates the second on it (on a head
-   already in a stack, `gh stack add <spec branch>`). The branch name,
-   the commit, the title and the body follow the repository's own
-   conventions and PR skill when it has one
-   (`softphone-team:creating-pr`), else `creating-pr`. The body carries no
-   run URL: it would start a second E2E run on the account, and step 6
-   already ran the spec by its ID.
+8. **spec PR を stack する。** step 6 が spec を残したときに行う。case、ファイル、
+   branch を見せて、yes を待つ (confirmation 3)。verdict はすでに決まっている。
+   2 段の stack で、下が PR の head branch、上が spec の branch だ。だから
+   `creating-stacked-pr` の Phase 3 から組み立てる。
+   `gh stack init <headRefName> <spec branch>` は 1 つ目を取り込み (その PR は
+   そのまま)、2 つ目をその上に作る (head がすでに stack に入っているなら
+   `gh stack add <spec branch>`)。branch 名、commit、title、body は、repository 自身の
+   慣習と、あればその PR skill (`softphone-team:creating-pr`) に従い、無ければ
+   `creating-pr` に従う。body に run の URL は書かない。書くと account で 2 つ目の
+   E2E 実行が始まるし、spec は step 6 で ID を指定してもう走らせている。
 
-9. **Clean up and report**, as step 7 of `recording-pr-qa`, plus: the run
-   URL with its counts per class, the cases created or edited, the cases
-   left to QA with the reason for each, and the spec PR.
+9. **片づけて報告する。** `recording-pr-qa` の step 7 と同じことに加えて、
+   run の URL と class ごとの件数、作成または編集した case、QA に残した case と
+   それぞれの理由、spec PR を報告する。
 
 ## Correcting a case
 
-A rerun finds the earlier one through the run on the `Qase:` line and the
-case links in the body. With no correction it records again at the new
-head and posts new results; Qase keeps the earlier ones as history.
+再実行は、`Qase:` 行の run と body の case link から以前の実行を見つける。
+修正の指定が無ければ、新しい head でもう一度録画し、新しい result を投稿する。
+以前の result は Qase が履歴として残す。
 
-A correction — a reviewer found a case wrong — changes the case first,
-under its own yes:
+修正 (reviewer が case の誤りを見つけた場合) は、まず case を変える。それ専用の
+yes のもとで行う:
 
-- **Edit**: show each changed field before and after, then `PATCH` the
-  case. Any case in the run may be edited.
-- **Delete**: only a case the run's `Created cases:` line names; take it
-  off that line afterwards. The delete takes the execution history with
-  it and cannot be undone, so the yes names the case. A wrong case from
-  elsewhere is reported and left to its owner.
+- **Edit**: 変える field ごとに before と after を見せ、それから case を `PATCH`
+  する。run に入っている case はどれでも編集してよい。
+- **Delete**: run の `Created cases:` 行が挙げている case だけ。削除したら、
+  その行から外す。削除は実行履歴も一緒に消し、元に戻せないので、yes は case を
+  名指ししたものでなければならない。ほかから来た誤った case は報告して、
+  持ち主に任せる。
 
-Then bring everything keyed by that ID in line, in the same run: record
-the edited case again and post its result; remove the earlier result whose
-clip shows the wrong steps; rewrite the case's line in the PR body; and in
-the spec PR, change or remove the test wrapped by `qase(<id>` as a new
-commit.
+そのあと、その ID に結びついたものすべてを、同じ run の中でそろえる。編集した case を
+もう一度録画して result を投稿する。誤った step が映っている clip を持つ以前の
+result を消す。PR body のその case の行を書き直す。spec PR では、`qase(<id>` に
+包まれた test を新しい commit で変えるか消す。

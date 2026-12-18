@@ -1,15 +1,10 @@
 ---
 name: diagnosing-ci-failure
-description: >-
-  Diagnose one failed CI run or a PR's failing checks from a URL: pull the
-  failed job logs, name the cause with the log excerpt, classify it as
-  branch-caused or flaky, then fix it on the PR branch as a new commit or
-  rerun the failed jobs.
+description: URL から、失敗した CI run や PR の失敗 check を 1 回診断する。log を読んで原因を特定し、branch 起因か flaky かを分け、修正 commit か rerun をする。
 when_to_use: >-
-  Use when the user pastes a GitHub Actions run URL or a PR URL with "この
-  CI の failed の原因は？", "ci が failed なので調査して修正して", "この
-  エラーは何？", "why did CI fail", "fix CI". One diagnosis, not a watch
-  loop — "green になるまで見てて" is babysitting-pr.
+  GitHub Actions の run URL や PR URL と一緒に "この CI の failed の原因は？"、
+  "ci が failed なので調査して修正して"、"why did CI fail" と言われたとき。
+  診断は 1 回で、監視はしない。"green になるまで見てて" は babysitting-pr。
 argument-hint: "[actions run URL | PR URL or number]"
 allowed-tools:
   - Bash(gh:*)
@@ -23,15 +18,15 @@ allowed-tools:
 
 # Diagnosing a CI Failure
 
-## Target
+## 対象
 
 $ARGUMENTS
 
-## Get the logs
+## log を取る
 
-Never classify from a check name; read the failed job's log first.
+check の名前から分類しない。先に、失敗した job の log を読む。
 
-From a run URL (`.../actions/runs/<run-id>[/job/<job-id>]`):
+run URL（`.../actions/runs/<run-id>[/job/<job-id>]`）から：
 
 ```bash
 gh run view <run-id> --json headBranch,jobs \
@@ -39,35 +34,35 @@ gh run view <run-id> --json headBranch,jobs \
 gh api "repos/{owner}/{repo}/actions/jobs/<job-id>/logs" | tail -n 120
 ```
 
-From a PR, the babysitting-pr watcher already prints the trimmed log of
-every failed job on the head SHA:
+PR からなら、babysitting-pr の watcher が、head SHA で失敗したすべての job の
+log を切り詰めて出力する：
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/../babysitting-pr/scripts/pr-watch.sh" --pr <number|url> --failed-logs
 ```
 
-A Dependabot "Errored with the message …" block is the same thing: the
-message is the log.
+Dependabot の "Errored with the message …" の block も同じ扱いにする。その
+message が log である。
 
-## Classify
+## 分類する
 
-`${CLAUDE_SKILL_DIR}/../babysitting-pr/references/ci-heuristics.md` holds
-the branch-caused / flaky split. Cross-check the failing file against
-`git diff origin/<base>...<head> --name-only`.
+branch 起因と flaky の分け方は
+`${CLAUDE_SKILL_DIR}/../babysitting-pr/references/ci-heuristics.md` にある。
+失敗した file を `git diff origin/<base>...<head> --name-only` と突き合わせる。
 
-Report first, in Japanese: the cause in one or two lines, the log lines
-that show it, and the verdict — 修正 or 再実行.
+まず日本語で報告する。原因を 1〜2 行、それを示す log の行、そして判定
+（修正 か 再実行）。
 
-## Act
+## 対応する
 
-- Branch-caused: fix on the PR head branch, in a checkout that already has
-  it. When this one is on another branch, neither switch it nor add a
-  worktree — worktrees are opened in Orca: name the head branch, and the
-  path from `git worktree list` if another worktree has it, and stop.
-  Commit as a new commit (`formatting-commit`), plain push, and name the
-  run to watch. Never amend under review.
-- Flaky or unrelated: once every job on that SHA has finished,
-  `gh run rerun <run-id> --failed`. Editing tests, timeouts, or CI config to
-  force an unrelated failure green is not a fix.
-- Not yours to fix — a dependency upgrade, infrastructure, anything outside
-  the PR's scope: stop and say so with the evidence.
+- branch 起因：PR の head branch 上で直す。その branch をすでに持っている
+  checkout で行う。今の checkout が別の branch にあるときは、切り替えも
+  worktree の追加もしない。worktree は Orca で開くものである。head branch の
+  名前と、別の worktree が持っているなら `git worktree list` の path を
+  伝えて止まる。新しい commit として commit し（`formatting-commit`）、
+  普通に push し、見るべき run を伝える。レビュー中は決して amend しない。
+- flaky または無関係：その SHA のすべての job が終わってから
+  `gh run rerun <run-id> --failed`。無関係な失敗を green にするために test、
+  timeout、CI config を編集するのは修正ではない。
+- 自分が直すものではない場合（dependency の upgrade、infrastructure、PR の
+  範囲外のもの）：止まって、証拠と一緒にそう伝える。
