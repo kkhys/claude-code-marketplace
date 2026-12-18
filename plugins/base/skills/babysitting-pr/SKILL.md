@@ -1,18 +1,14 @@
 ---
 name: babysitting-pr
 description: >-
-  Monitor a pull request until it is genuinely mergeable — long-poll CI checks,
-  review threads, and merge state; fix branch-caused CI failures and actionable
-  review comments autonomously; re-request Copilot review after every fix round
-  until Copilot stops commenting.
+  PR が本当に merge できる状態になるまで見張る。CI、review thread、merge state を
+  long-poll し、CI の失敗と review comment を自分で直し、Copilot review を
+  指摘が止まるまで再依頼する。
 when_to_use: >-
-  Trigger whenever the user wants a PR watched rather than checked once —
-  "PR 監視して", "CI 見張ってて", "マージできるようになるまで見てて",
-  "レビューコメントがなくなるまで対応して", "babysit the PR", "watch CI until
-  it's green", "keep handling review comments until there are none left". Also
-  use right after opening a PR when the user wants it carried to a mergeable
-  state without further prompting, or when they ask to keep fixing Copilot
-  feedback until Copilot stops finding things.
+  PR を 1 回確認するのではなく見張り続けてほしいとき。「PR 監視して」
+  「CI 見張ってて」「マージできるようになるまで見てて」"babysit the PR"。
+  PR を開いた直後に merge 可能まで任せたいとき、Copilot の指摘が止まるまで
+  直し続けてほしいときも。
 argument-hint: "[PR number | PR URL]"
 allowed-tools:
   - Bash(gh:*)
@@ -29,44 +25,44 @@ allowed-tools:
 
 # Babysitting a PR
 
-Carry one PR to a finished state without handing control back early. A single
-quiet snapshot means nothing — checks queue, Copilot reviews arrive minutes
-after a push, and mergeability is computed lazily. The job is only over when a
-terminal condition below is actually met.
+1 つの PR を、途中で手を離さずに終わりの状態まで運ぶ。静かな snapshot が 1 つ
+取れても何の意味もない。check は queue に入り、Copilot の review は push の数分後に
+届き、mergeability は遅延して計算される。下の terminal condition が実際に
+満たされたときだけ、仕事は終わる。
 
 ## PR Context
 
 !`gh pr view --json number,title,url,state,isDraft,mergeStateStatus 2>/dev/null || echo "No open PR found for the current branch"`
 
-## What "done" means
+## 「done」の意味
 
-The PR's draft status when babysitting starts selects the goal:
+babysitting を始めた時点の PR の draft 状態が、目標を決める:
 
-| Started on | Terminal condition |
+| 開始時 | Terminal condition |
 |---|---|
-| Ready for review | CI green, no merge conflict, no unresolved review threads, Copilot loop closed, `mergeable` is `MERGEABLE` |
-| Draft | CI green, no unresolved review threads, Copilot loop closed |
+| Ready for review | CI が green、merge conflict なし、未解決の review thread なし、Copilot loop が閉じている、`mergeable` が `MERGEABLE` |
+| Draft | CI が green、未解決の review thread なし、Copilot loop が閉じている |
 
-Reviewer approval is deliberately not required. A PR that is green, conflict-free
-and review-clean but `BLOCKED` on a required approval has reached the point where
-only a human can act — report it as ready and stop rather than polling forever.
+reviewer の approval は、あえて条件にしていない。green で conflict が無く review も
+片づいているのに、必須の approval で `BLOCKED` になっている PR は、人間にしか
+動かせないところまで来ている。ready と報告して止まる。いつまでも poll しない。
 
-Also stop when:
+次のときも止まる:
 
-- The PR is merged or closed — report the terminal state immediately.
-- A blocker needs the user: merge conflict, exhausted rerun budget, Copilot round
-  cap, review feedback that requires a product or design decision, `gh` auth or
-  push failure, or unrelated uncommitted changes in the worktree.
+- PR が merge または close された。terminal state をすぐ報告する。
+- ユーザーが必要な blocker がある。merge conflict、rerun の予算切れ、Copilot の
+  round 上限、product や design の判断が要る review feedback、`gh` の認証や push の
+  失敗、worktree にある無関係な未 commit の変更。
 
-Everything else is a progress state, including a push, a rerun, and a green CI
-run. Never emit a final summary because a snapshot happened to look calm.
+それ以外はすべて途中の状態だ。push も、rerun も、green になった CI もそうだ。
+snapshot がたまたま落ち着いて見えたからといって、最終 summary を出してはならない。
 
-## The watcher
+## Watcher
 
-`pr-watch.sh` turns PR state into one JSON snapshot with a `terminal` verdict,
-a `blockers` list, and an `actions` list. Trust those derived fields instead of
-re-deriving mergeability from raw fields — they encode the terminal rules above
-and are covered by `scripts/test-pr-watch.sh`.
+`pr-watch.sh` は PR の状態を 1 つの JSON snapshot にまとめ、`terminal` の判定、
+`blockers` の一覧、`actions` の一覧を付ける。生の field から mergeability を
+導き直さず、この導出済みの field を信頼する。上の terminal のルールを実装しており、
+`scripts/test-pr-watch.sh` で検証されている。
 
 ```bash
 # One snapshot (start here to learn the current state)
@@ -85,166 +81,160 @@ bash "${CLAUDE_SKILL_DIR}/scripts/pr-watch.sh" --retry-failed
 bash "${CLAUDE_SKILL_DIR}/scripts/pr-watch.sh" --request-copilot-review
 ```
 
-Add `--pr <number|url>` to target a PR other than the current branch's.
+現在の branch 以外の PR を対象にするときは `--pr <number|url>` を付ける。
 
-`--wait` polls every 30s and returns as soon as the state fingerprint changes,
-or after 7 minutes with `timed_out: true`. **Call it with the Bash tool's
-`timeout` set to `450000`** — the default 2-minute tool timeout would kill the
-long-poll and turn every wait into a wasted call. Long-polling is what makes an
-hour of monitoring cost a handful of tool calls instead of a hundred.
+`--wait` は 30 秒ごとに poll し、状態の fingerprint が変わるとすぐ返る。変化が
+無ければ 7 分後に `timed_out: true` で返る。**Bash tool の `timeout` を `450000` に
+して呼ぶこと。** default の 2 分の timeout では long-poll が殺され、待つたびに
+呼び出しが無駄になる。long-poll があるから、1 時間の監視が 100 回ではなく
+数回の tool 呼び出しで済む。
 
-Rerun and Copilot-round counters persist in a state file, so budgets hold across
-calls. `--reset-state` clears them when the user wants a clean slate.
+rerun と Copilot round の counter は state file に残るので、予算は呼び出しを
+またいで保たれる。ユーザーがやり直したいときは `--reset-state` で消す。
 
-Read `references/watcher-output.md` for the snapshot schema and the raw `gh`
-commands behind it — consult it when you need a field the loop below does not
-mention.
+snapshot の schema と、その裏にある生の `gh` コマンドは
+`references/watcher-output.md` にある。下の loop に出てこない field が必要に
+なったら読む。
 
 ## Preflight
 
-1. Snapshot with `--once`, adding `--pr $ARGUMENTS` when the user named a PR
-   number or URL. With no argument the PR is inferred from the current branch.
-   If `pr.state` is not `OPEN`, report and stop.
-2. Note `pr.is_draft` — it fixes the goal for the whole session.
-3. If `local.dirty` is true, inspect `git status`. Unrelated uncommitted changes
-   make editing unsafe: stop and ask. Nothing else in this skill is allowed to
-   discard someone's work in progress.
-4. If `local.on_head_branch` is false, check out the PR head branch — every fix
-   has to land on the branch under review.
+1. `--once` で snapshot を取る。ユーザーが PR の番号か URL を指定したなら
+   `--pr $ARGUMENTS` を付ける。引数が無ければ、現在の branch から PR を推定する。
+   `pr.state` が `OPEN` でなければ、報告して止まる。
+2. `pr.is_draft` を控える。これが session 全体の目標を決める。
+3. `local.dirty` が true なら `git status` を調べる。無関係な未 commit の変更が
+   あると編集は安全でない。止まって尋ねる。この skill のどの手順も、誰かの
+   作業中の変更を捨ててはならない。
+4. `local.on_head_branch` が false なら、PR の head branch を checkout する。
+   修正はすべて review 中の branch に載せる。
 
-## The loop
+## Loop
 
-Each iteration works from one snapshot, acts on at most one thing, then takes a
-fresh snapshot. Ordering matters, so follow it top-down:
+各 iteration は 1 つの snapshot をもとに動き、多くて 1 つのことをして、新しい
+snapshot を取る。順序に意味があるので、上から順にたどる:
 
-1. `stop_pr_merged` / `stop_pr_closed` → report and stop.
-2. Non-empty `blockers` → report the blocker with enough detail to act on, and
-   stop. Do not improvise around it.
-3. `process_review_comment` → handle review feedback (next section). Review
-   fixes come before reruns because the fix commit replaces the head SHA, and
-   rerunning checks on a SHA you are about to abandon burns CI minutes.
-4. `diagnose_ci_failure` → classify, then fix or rerun (see
-   `references/ci-heuristics.md`).
-5. `update_branch` → the base branch moved ahead; merge it in (see below).
-6. `request_copilot_review` → re-request Copilot and keep watching.
-7. `stop_mergeable` / `stop_draft_review_clean` → report the terminal summary
-   and stop.
-8. `wait` → `--wait` again.
+1. `stop_pr_merged` / `stop_pr_closed` → 報告して止まる。
+2. `blockers` が空でない → 動けるだけの詳しさで blocker を報告して止まる。
+   その場しのぎで回り込まない。
+3. `process_review_comment` → review feedback に対応する (次の節)。review の修正を
+   rerun より先にするのは、修正の commit が head SHA を置き換えるからだ。これから
+   捨てる SHA で check を rerun すると、CI の時間を無駄にする。
+4. `diagnose_ci_failure` → 分類してから、直すか rerun する
+   (`references/ci-heuristics.md` を見る)。
+5. `update_branch` → base branch が先に進んだ。merge して取り込む (下を見る)。
+6. `request_copilot_review` → Copilot に再依頼して見張りを続ける。
+7. `stop_mergeable` / `stop_draft_review_clean` → terminal の summary を報告して
+   止まる。
+8. `wait` → もう一度 `--wait`。
 
-After any push, rerun, or review request, go straight back to step 1 with a
-fresh snapshot. A push is the middle of the job, not the end of it.
+push、rerun、review の依頼のあとは、新しい snapshot を取ってすぐ step 1 に戻る。
+push は仕事の途中であって、終わりではない。
 
-When `--wait` returns `timed_out: true` with no change, emit a one-line
-heartbeat (elapsed time, what is pending) and wait again. Keep updates sparse:
-report state *changes*, not every poll.
+`--wait` が変化なしの `timed_out: true` で返ったら、1 行の heartbeat (経過時間と、
+何を待っているか) を出してまた待つ。更新はまばらに保つ。報告するのは状態の
+*変化* であって、poll のたびではない。
 
-## Review comments
+## Review comment
 
-`reviews.threads` in the snapshot already excludes comments attached to a
-`PENDING` review — those are someone's unsent draft, and acting on them would
-expose feedback the author has not published yet.
+snapshot の `reviews.threads` は、`PENDING` の review に付いた comment をすでに
+除いている。それは誰かのまだ送っていない下書きで、それに対応すると、書き手が
+公開していない feedback を表に出してしまう。
 
-For each round of feedback:
+feedback の round ごとに:
 
-1. Invoke `reading-unresolved-pr-comments` for a fix plan. It reads the deeper
-   intent behind each comment, which is what keeps a fix from bouncing back in
-   the next review round.
-2. Invoke `fixing-review-comments` to implement, verify, commit, push, and reply
-   to each thread. It runs the project's tests and linter before pushing and
-   lands a new commit with a plain push.
-3. Invoke `resolving-pr-comments` with the thread IDs you addressed — always the
-   explicit list, never a bulk resolve. Resolving every unresolved thread would
-   also close ones you deliberately left alone.
+1. `reading-unresolved-pr-comments` を invoke して修正計画を得る。各 comment の
+   奥にある意図を読むので、次の review round で修正が突き返されにくくなる。
+2. `fixing-review-comments` を invoke して、実装、検証、commit、push、各 thread への
+   返信を行う。push の前に project の test と linter を走らせ、新しい commit を
+   普通の push で載せる。
+3. 対応した thread の ID を渡して `resolving-pr-comments` を invoke する。必ず
+   明示した一覧で行い、一括 resolve はしない。未解決の thread をすべて resolve すると、
+   あえて残したものまで閉じてしまう。
 
-Babysitting resolves threads it has addressed, which is a deliberate exception
-to the default "resolution is the reviewer's prerogative" rule in
-`fixing-review-comments`. The user asked for a loop that converges, and an
-addressed thread that stays open keeps the terminal condition out of reach
-forever.
+babysitting は対応した thread を resolve する。これは `fixing-review-comments` の
+default のルール「resolve するのは reviewer の権利」に対する、意図した例外だ。
+ユーザーが頼んだのは収束する loop で、対応済みの thread が開いたままだと
+terminal condition に永遠に届かない。
 
-Do not fix, reply to, or resolve a thread when the comment needs a decision that
-is not yours to make — a product or design call, a disagreement about the
-approach, or an ambiguous request. Surface it with a suggested response and stop.
-Guessing here produces code the user did not ask for and a reply that commits
-them to a position.
+comment が自分では下せない判断を求めているときは、その thread を直さず、返信せず、
+resolve もしない。product や design の判断、方針への異論、あいまいな依頼がそうだ。
+返信の案を添えて表に出し、止まる。ここで推測すると、ユーザーが頼んでいない
+コードと、ユーザーをある立場に縛る返信ができてしまう。
 
 ## Copilot review loop
 
-When Copilot participates in the review, keep the loop running until it stops
-finding things:
+Copilot が review に参加しているときは、指摘が止まるまで loop を回し続ける:
 
-1. Address Copilot's comments like any other feedback, then push.
-2. Re-request the review: `--request-copilot-review`. The new head SHA needs its
-   own review; Copilot does not re-review automatically unless the repository
-   enabled review-on-push.
-3. Wait for Copilot's review of the new SHA (`copilot.reviewed_head_sha`), then
-   handle whatever it found.
-4. Repeat until Copilot reviews the head SHA with no unresolved comments.
+1. Copilot の comment にほかの feedback と同じように対応し、push する。
+2. review を再依頼する: `--request-copilot-review`。新しい head SHA には、その SHA の
+   review が要る。repository が review-on-push を有効にしていない限り、Copilot は
+   自動では再 review しない。
+3. 新しい SHA に対する Copilot の review (`copilot.reviewed_head_sha`) を待ち、
+   見つかったものに対応する。
+4. Copilot が head SHA を review して未解決の comment が無くなるまで繰り返す。
 
-The snapshot only asks for a re-request when Copilot is already a participant —
-either currently requested or has reviewed at least once. Do not add Copilot to
-a PR that never involved it.
+snapshot が再依頼を求めるのは、Copilot がすでに参加しているときだけだ。いま依頼中か、
+少なくとも 1 回 review したことがある場合である。Copilot が関わったことのない PR に
+Copilot を足してはならない。
 
-Copilot takes several minutes per round, so `review_pending: true` with no other
-change is normal — keep waiting. Three guards, all surfaced rather than silently
-swallowed:
+Copilot は 1 round に数分かかるので、ほかに変化が無い `review_pending: true` は
+普通だ。待ち続ける。guard は 3 つあり、どれも黙って飲み込まずに表に出す:
 
-- Copilot repeats comments it has already made, including dismissed ones. If a
-  round produces only feedback you already addressed on this branch, treat the
-  loop as converged, say so, and stop re-requesting.
-- After 5 rounds (`copilot.rounds_cap`), stop and report. A loop that will not
-  converge is information the user needs, not something to grind on.
-- `copilot_review_stalled` means a request has been outstanding for 15 minutes
-  (`copilot.stall_after_seconds`) with no review. Since a request that never
-  lands changes nothing, there is nothing for the watcher to detect — check
-  whether Copilot code review is enabled and in quota for the repository.
+- Copilot は、dismiss されたものも含めて、すでに出した comment を繰り返す。
+  ある round の feedback が、この branch ですでに対応したものだけなら、loop は
+  収束したとみなし、そう伝えて再依頼をやめる。
+- 5 round (`copilot.rounds_cap`) を過ぎたら、止まって報告する。収束しない loop は
+  ユーザーが知るべき情報であって、回し続けるものではない。
+- `copilot_review_stalled` は、依頼が 15 分 (`copilot.stall_after_seconds`) たっても
+  review されていないという意味だ。届かない依頼は何も変えないので、watcher が
+  検知できるものが無い。その repository で Copilot code review が有効か、quota が
+  残っているかを確かめる。
 
-If `--request-copilot-review` fails because Copilot code review is unavailable on
-the repository, note it once and continue babysitting without the Copilot loop.
+repository で Copilot code review が使えないために `--request-copilot-review` が
+失敗したら、1 回だけそう記し、Copilot loop なしで babysitting を続ける。
 
-## Comment attribution
+## Comment の attribution
 
-Comments are posted with the user's own token, so GitHub shows them as the user's.
-Every one therefore starts with `[from Claude Code]`, or a reviewer reads an
-agent's reply as a personal commitment from the user. The reply and review scripts
-prepend it; add it yourself when using plain `gh pr comment`.
+comment はユーザー自身の token で投稿されるので、GitHub ではユーザーのものとして
+表示される。だからすべて `[from Claude Code]` で始める。そうしないと reviewer は、
+agent の返信をユーザー本人の約束として読む。reply と review の script はこれを
+先頭に付ける。素の `gh pr comment` を使うときは自分で付ける。
 
-## Merge conflicts and stale branches
+## Merge conflict と古くなった branch
 
-`update_branch` (`BEHIND`) is safe to handle: merge the base branch into the head
-branch and push. No history is rewritten.
+`update_branch` (`BEHIND`) は安全に対応できる。base branch を head branch に
+merge して push する。履歴は書き換わらない。
 
 ```bash
 git fetch origin && git merge "origin/<base_ref>" && git push
 ```
 
-A real conflict (`merge_conflict`) is a blocker. Resolving someone's conflict
-means choosing between two intents, and getting it wrong silently reverts work.
-Report the conflicting files and stop.
+本物の conflict (`merge_conflict`) は blocker だ。他人の conflict を解くことは
+2 つの意図のどちらかを選ぶことで、間違えると作業を黙って巻き戻す。conflict して
+いるファイルを報告して止まる。
 
-## Git safety
+## Git の安全
 
-- Work only on the PR head branch.
-- Add new commits; never amend or rebase during babysitting — the rule
-  `formatting-commit` sets for anything under review. A force-push detaches
-  existing review comments from their lines and erases the per-round diff a
-  reviewer uses to check that their feedback was applied.
-- Follow `formatting-commit` for message format. One commit per fix round, scoped
-  to what that round fixed.
-- Push with plain `git push`. If it is rejected, someone else pushed — fetch,
-  re-snapshot, and reconsider rather than forcing.
+- PR の head branch だけで作業する。
+- 新しい commit を足す。babysitting の間は amend も rebase もしない。review 中の
+  ものについて `formatting-commit` が定めているルールだ。force-push をすると、
+  既存の review comment が行から外れ、reviewer が feedback の反映を確かめるための
+  round ごとの diff が消える。
+- message の形式は `formatting-commit` に従う。修正の round ごとに commit 1 つで、
+  その round で直したものだけを含める。
+- 普通の `git push` で push する。reject されたら、ほかの誰かが push している。
+  force せず、fetch して snapshot を取り直し、考え直す。
 
-Out of scope, no matter how autonomous the rest of the loop is: merging the PR,
-closing or reopening it, and toggling draft / ready-for-review. Those are
-statements about the work being finished, which only the user gets to make. Stop
-at the terminal state and report.
+loop のほかの部分がどれだけ自律的でも、次は範囲外だ。PR の merge、close と reopen、
+draft と ready-for-review の切り替え。これらは作業が終わったという宣言で、
+それができるのはユーザーだけだ。terminal state で止まって報告する。
 
-## Reporting
+## 報告
 
-While monitoring: one line per state change. When CI first goes green on a SHA,
-say so once — repeating it on every poll buries the signal.
+監視中は、状態の変化ごとに 1 行。ある SHA で CI が初めて green になったら、
+1 回だけそう言う。poll のたびに繰り返すと signal が埋もれる。
 
-Final summary (Japanese, as always):
+最終 summary (いつもどおり日本語で):
 
 - 終了理由 (terminal state or blocker)
 - 最終 SHA と CI 状況
@@ -255,7 +245,7 @@ Final summary (Japanese, as always):
 
 ## References
 
-- CI failure classification and the fix-vs-rerun-vs-stop decision tree:
+- CI の失敗の分類と、直す / rerun する / 止まるの decision tree:
   `references/ci-heuristics.md`
-- Snapshot schema, state file layout, and underlying `gh` commands:
+- snapshot の schema、state file の構成、裏にある `gh` コマンド:
   `references/watcher-output.md`

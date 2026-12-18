@@ -1,69 +1,65 @@
 # CI Failure Heuristics
 
-Read this when a snapshot contains `diagnose_ci_failure`. Telling a regression the
-branch introduced apart from noise it has nothing to do with matters because the
-correct response is opposite in each case.
+snapshot に `diagnose_ci_failure` があるときに読む。branch が持ち込んだ regression と、
+branch とは関係のない noise を見分けることが大事なのは、正しい対応がそれぞれ
+正反対だからだ。
 
-## Get the evidence first
+## まず証拠を取る
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/scripts/pr-watch.sh" --failed-logs
 ```
 
-This prints the tail of every failed job's log on the head SHA, with the ISO
-timestamps and the post-job cleanup section stripped — raw Actions logs end in
-about twenty lines of git config and runner boilerplate that would otherwise
-crowd out the failure. It uses the per-job log endpoint rather than
-`gh run view --log-failed`, which stays empty until the whole workflow run
-finishes, so a job that failed 30 seconds into a 15-minute run is diagnosable
-immediately instead of 14 minutes later.
+head SHA で失敗したすべての job の log の末尾を、ISO の timestamp と job 後の
+cleanup 部分を取り除いて出力する。生の Actions の log は、git config と runner の
+決まり文句が 20 行ほど続いて終わるので、そのままだと失敗の箇所が押し出される。
+`gh run view --log-failed` ではなく job ごとの log endpoint を使っている。
+前者は workflow の run 全体が終わるまで空のままだ。だから、15 分かかる run の
+30 秒目で失敗した job を、14 分後ではなくすぐに診断できる。
 
-For more than the tail: `gh api repos/<owner>/<repo>/actions/jobs/<job-id>/logs`.
+末尾より多く見たいとき: `gh api repos/<owner>/<repo>/actions/jobs/<job-id>/logs`。
 
-Never classify from a check name alone. "ShellCheck failed" is either a real
-violation in a file the branch touched or a runner that could not install
-shellcheck, and those need opposite responses. Cross-check the failing file
-against `git diff origin/<base>...HEAD --name-only`.
+check の名前だけで分類してはならない。「ShellCheck failed」は、branch が触った
+ファイルの本物の違反かもしれないし、shellcheck を install できなかった runner かも
+しれず、対応は正反対になる。失敗したファイルを
+`git diff origin/<base>...HEAD --name-only` と突き合わせる。
 
-## Fix in code (branch-related)
+## コードで直す (branch-related)
 
-The failure points at something the branch changed: compile/typecheck/lint errors
-in touched files, deterministic test failures in changed areas, snapshot
-mismatches from intentional output changes, or a build/CI config change in the PR
-failing deterministically.
+失敗が、branch の変えたものを指している。触ったファイルの compile / typecheck / lint の
+error、変更した領域の決定的な test の失敗、意図した output の変更による snapshot の
+不一致、PR の中の build や CI 設定の変更が決定的に失敗している場合がそうだ。
 
-## Rerun, do not patch (flaky or unrelated)
+## rerun する、patch しない (flaky or unrelated)
 
-The evidence points outside the branch: dependency-fetch timeouts, runner
-provisioning failures, GitHub Actions infrastructure errors, external service
-outages or rate limits, or non-determinism in tests the branch does not touch.
+証拠が branch の外を指している。依存の取得の timeout、runner の provisioning の失敗、
+GitHub Actions の infrastructure の error、外部 service の障害や rate limit、
+branch が触っていない test の非決定性がそうだ。
 
-Editing tests, dependency pins, CI config, or timeouts to make an unrelated
-failure go green produces a PR whose diff no longer matches its purpose, and it
-buries a problem someone else needs to see. Rerun within the budget, or stop and
-report.
+無関係な失敗を green にするために test、依存の pin、CI 設定、timeout を編集すると、
+diff が目的と合わない PR になり、ほかの誰かが見るべき問題を埋めてしまう。
+予算の範囲で rerun するか、止まって報告する。
 
 ## Decision tree
 
-1. PR merged or closed → stop.
-2. Failed checks present:
-   - Fetch failed-job logs before deciding anything.
-   - A job failed while other checks are still pending → diagnose that job now.
-   - Branch-related → fix, commit, push, keep watching.
-   - Flaky/unrelated and all checks on the SHA are terminal → `--retry-failed`.
-   - Flaky/unrelated with checks still pending → wait; a rerun would race the
-     in-flight jobs.
-   - Rerun budget exhausted (3 per head SHA) → stop and report the persistent
-     failure with the log excerpt that shows why.
-3. Genuinely ambiguous → one manual diagnosis attempt (reproduce locally if the
-   command is cheap), then commit to a choice. Do not alternate between fixing
-   and rerunning the same failure.
-4. Review feedback outranks reruns: a review fix replaces the head SHA and
-   retriggers CI anyway.
+1. PR が merge または close された → 止まる。
+2. 失敗した check がある:
+   - 何かを決める前に、失敗した job の log を取る。
+   - ほかの check がまだ pending のうちに job が失敗した → その job をいま診断する。
+   - branch-related → 直して commit し、push して見張りを続ける。
+   - flaky / unrelated で、その SHA の check がすべて terminal → `--retry-failed`。
+   - flaky / unrelated で、check がまだ pending → 待つ。rerun すると実行中の job と
+     競合する。
+   - rerun の予算切れ (head SHA ごとに 3 回) → 止まって、続いている失敗を、理由が
+     分かる log の抜粋とともに報告する。
+3. 本当にあいまい → 手で 1 回だけ診断を試み (コマンドが安ければ local で再現する)、
+   そのうえでどちらかに決める。同じ失敗に対して、直すことと rerun することを
+   行き来しない。
+4. review feedback は rerun より優先する。review の修正は head SHA を置き換え、
+   どのみち CI を走らせ直す。
 
-## Stop and ask instead of pressing on
+## 押し進めずに止まって尋ねる
 
-Beyond the blockers the snapshot already reports, stop when the fix itself is not
-yours to make: it needs a dependency upgrade, a change outside the PR's scope, or
-it lives in infrastructure the user owns (self-hosted runner, external
-credentials).
+snapshot がすでに報告する blocker のほかに、修正そのものが自分のすることでないときも
+止まる。依存の upgrade が要る、PR の範囲の外の変更が要る、ユーザーが持っている
+infrastructure (self-hosted runner、外部の credential) の中にある、という場合だ。

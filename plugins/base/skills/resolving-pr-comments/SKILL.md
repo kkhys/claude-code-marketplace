@@ -1,16 +1,11 @@
 ---
 name: resolving-pr-comments
-description: >-
-  Resolve review threads on the current PR via the GraphQL API — every
-  unresolved thread after confirming with the user, or a specific list of
-  thread IDs when a calling workflow supplies them.
+description: 現在の PR の review thread を resolve する。全件はユーザーに確認してから、thread ID 指定はそのまま。
 when_to_use: >-
-  Use when the user wants to bulk-resolve PR comments after addressing
-  feedback, mark threads as done, or close out review discussions —
-  "resolve threads", "スレッド解決", "レビューコメント解決",
-  "resolve all comments", "コメント全部解決して", "close review threads".
-  Even a bare "resolve" during a PR review workflow likely means this. Also
-  used by `babysitting-pr` to resolve the specific threads it addressed.
+  対応済みの PR コメントをまとめて resolve するとき。"スレッド解決"、
+  "コメント全部解決して"、"resolve threads"。PR レビュー中の単なる
+  "resolve" も。`babysitting-pr` が対応した thread を resolve するときにも
+  使う。
 allowed-tools:
   - Bash(bash:*)
   - Bash(gh:*)
@@ -19,38 +14,38 @@ allowed-tools:
 
 # Resolve PR Comments
 
-Resolve review threads on the current GitHub PR via the GraphQL API — all unresolved ones, or a specific list.
+現在の GitHub PR の review thread を GraphQL API で resolve する。未解決のものすべて、または指定した一覧を対象にする。
 
-## PR Context
+## PR の状況
 
 !`gh pr view --json number,title,url 2>/dev/null || echo "No open PR found for the current branch"`
 
-## Before Running
+## 実行する前に
 
-Resolving a thread tells the reviewer their point was handled; resolving one that was not forces them to reopen it. Confirm with the user first: show how many threads will be resolved and wait for a go-ahead.
+thread を resolve すると、レビュアーには指摘が処理されたと伝わる。処理していないものを resolve すると、レビュアーが開き直すことになる。先にユーザーに確認する。resolve する thread の数を見せて、承認を待つ。
 
-The exception is a caller that already knows exactly which threads it fixed and replied to (`babysitting-pr` runs this way): resolving that explicit list is bookkeeping inside a workflow the user already authorized.
+例外は、どの thread を直して返信したかを呼び出し側が正確に知っている場合である（`babysitting-pr` はこの形で実行する）。その明示的な一覧を resolve するのは、ユーザーがすでに許可した workflow の中の事務処理にあたる。
 
-## Run the Script
+## スクリプトを実行する
 
-Every unresolved thread on the current branch's PR:
+現在の branch の PR にある未解決の thread すべて：
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/scripts/resolve-pr-comments.sh"
 ```
 
-Only specific threads — pass the thread IDs from `reading-unresolved-pr-comments`:
+特定の thread だけ。`reading-unresolved-pr-comments` が返す thread ID を渡す：
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/scripts/resolve-pr-comments.sh" PRRT_kwDOAbc123 PRRT_kwDOAbc456
 ```
 
-Prefer the explicit form whenever you know which threads you handled. A bulk resolve also closes threads that arrived while you were working, or ones you deliberately left open pending a decision.
+どの thread を処理したか分かっているときは、必ず明示する形を使う。一括の resolve は、作業中に届いた thread や、判断待ちであえて開けておいた thread も閉じてしまう。
 
-Prerequisite for the bulk form: the current directory must be a git repo with an open PR on the current branch (`gh pr view` must succeed). The explicit form works from anywhere, since thread IDs are globally unique.
+一括の形の前提：現在のディレクトリが git repo で、現在の branch に open な PR があること（`gh pr view` が成功すること）。明示する形はどこからでも動く。thread ID は全体で一意だからである。
 
-The script outputs the count of threads, the result for each resolution attempt, and a final summary.
+スクリプトは thread の数、resolve の試行ごとの結果、最後の summary を出力する。
 
-## After Running
+## 実行したあと
 
-Report the summary to the user. If any threads failed to resolve, surface the error details — the user needs to know whether to retry or investigate.
+summary をユーザーに報告する。resolve に失敗した thread があれば、エラーの詳細を見せる。再試行するか調べるかを、ユーザーが判断できるようにするためである。

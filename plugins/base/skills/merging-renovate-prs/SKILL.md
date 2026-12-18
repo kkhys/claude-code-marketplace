@@ -1,16 +1,10 @@
 ---
 name: merging-renovate-prs
-description: >-
-  Merge the open Renovate pull requests of a repository owned by kkhys, one at
-  a time — squash on green CI, wait for Renovate's own rebase when a PR falls
-  behind, diagnose and fix a check the bump broke, and report what stays
-  blocked. Refuses any repository whose owner is not kkhys and never touches a
-  PR Renovate did not open.
+description: kkhys が owner の repository で、open な Renovate の PR を 1 つずつ merge する。green なら squash、壊れた check は診断して直す。owner が違えば拒否する。
 when_to_use: >-
-  Use when the user wants a repository's dependency PRs landed — "〜/pulls を
-  全てマージして", "renovate の PR をマージして", "CI が pass していればマージ
-  して、failed なら修正して", "merge the renovate PRs". Not for a single
-  human-authored PR (babysitting-pr) or one failed run (diagnosing-ci-failure).
+  dependency の PR をまとめて入れたいとき。"renovate の PR をマージして"、
+  "〜/pulls を全てマージして"。人が書いた PR（babysitting-pr）と、失敗した run 1 つ
+  （diagnosing-ci-failure）は対象外。
 argument-hint: "[repository URL or owner/name (default: current directory)]"
 allowed-tools:
   - Bash(gh:*)
@@ -25,28 +19,27 @@ allowed-tools:
 
 # Merging Renovate PRs
 
-## Target
+## 対象
 
 $ARGUMENTS
 
-If blank, the repository of the current directory.
+空なら、現在のディレクトリの repository。
 
 ## Guard
 
-Before listing anything:
+何かを一覧にする前に：
 
 ```bash
 gh repo view [<repository>] --json owner,nameWithOwner --jq '"\(.owner.login) \(.nameWithOwner)"'
 ```
 
-The owner must be exactly `kkhys`. Any other owner — a company organization,
-a fork under another account — ends the skill right here: say which
-repository it is and that this skill only merges in the user's personal
-repositories. No merge happens outside them, whatever the user's wording.
+owner は正確に `kkhys` でなければならない。それ以外の owner（会社の
+organization、別 account の下の fork）なら、skill はここで終わる。どの
+repository かを伝え、この skill はユーザー個人の repository でしか merge
+しないと伝える。ユーザーがどう言っても、それ以外では merge しない。
 
-Scope inside the repository: PRs whose author is `app/renovate`. Human PRs,
-submodule PRs, and stacks are left untouched and named as skipped in the
-report.
+repository の中での範囲：author が `app/renovate` の PR。人の PR、submodule
+の PR、stack には触らず、報告で skip したものとして挙げる。
 
 ## Snapshot
 
@@ -56,7 +49,8 @@ gh pr list --repo <owner/name> --state open --limit 100 \
   --jq '[.[] | select(.author.login == "app/renovate")]'
 ```
 
-Per PR, the babysitting-pr watcher gives CI and merge state in one snapshot:
+PR ごとに、babysitting-pr の watcher が CI と merge の状態を 1 つの snapshot
+で返す：
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/../babysitting-pr/scripts/pr-watch.sh" --pr <url> --once
@@ -64,61 +58,64 @@ bash "${CLAUDE_SKILL_DIR}/../babysitting-pr/scripts/pr-watch.sh" --pr <url> --wa
 bash "${CLAUDE_SKILL_DIR}/../babysitting-pr/scripts/pr-watch.sh" --pr <url> --failed-logs
 ```
 
-Read `ci.is_green`, `ci.failed_checks`, `ci.pending_checks`, `pr.mergeable`,
-`pr.merge_state_status`, `pr.head_sha`. Ignore `terminal`, `blockers`, and
-`actions` — they encode babysitting's goals, not this loop's.
+読むのは `ci.is_green`、`ci.failed_checks`、`ci.pending_checks`、
+`pr.mergeable`、`pr.merge_state_status`、`pr.head_sha`。`terminal`、
+`blockers`、`actions` は無視する。あれは babysitting の目標を表すもので、
+この loop の目標ではない。
 
-These repositories automerge minor and patch bumps through `renovate.json`,
-so what is still open is usually a major bump (automerge off) or a PR whose
-checks failed. Expect majors to merge on green and failures to need a
-diagnosis.
+これらの repository は `renovate.json` で minor と patch の bump を
+automerge している。だから open のまま残っているのは、たいてい major の
+bump（automerge が off）か、check が失敗した PR である。major は green で
+merge でき、失敗には診断が要る、と見込んでおく。
 
 ## Loop
 
-Lowest PR number first, one PR per iteration, fresh snapshot before each
-decision:
+PR 番号の小さい順に、1 回の反復で PR を 1 つ。判断のたびに新しい snapshot
+を取る：
 
-1. Merged or closed since the list → count it and move on.
-2. `merge_state_status` `BEHIND` or `DIRTY`, or `mergeable` `CONFLICTING` →
-   Renovate rebases its own branches ("Rebasing: whenever PR is behind base
-   branch, or you tick the rebase/retry checkbox"). Wait one `--wait` cycle;
-   if the head SHA has not moved, tick the checkbox — replace
-   `- [ ] <!-- rebase-check -->` with `- [x] <!-- rebase-check -->` in the
-   body via `gh pr edit <n> --body-file` — and wait again. Never merge the
-   base into a Renovate branch or resolve its lockfile by hand: Renovate
-   regenerates both, and a hand-merged lockfile is the "矛盾" the user asked
-   to avoid.
-3. Checks pending → `--wait`.
-4. Checks failed → `--failed-logs`, then invoke `diagnosing-ci-failure` with
-   the PR URL. A failure the bump caused (type errors, a changed API, a
-   lockfile the bump left stale) is fixed as a new commit on the Renovate
-   branch; Renovate stops rebasing an edited branch, which is fine because
-   the PR merges next. A flaky failure is rerun. A major that needs real
-   migration work, or a failure outside the bump's scope, is reported with
-   the log excerpt and left open for the user.
-5. Green and `mergeable` `MERGEABLE` with `merge_state_status` `CLEAN` or
-   `UNSTABLE` → merge, tied to the SHA whose checks you saw:
+1. 一覧を取ったあとに merge または close された → 数えて次へ。
+2. `merge_state_status` が `BEHIND` か `DIRTY`、または `mergeable` が
+   `CONFLICTING` → Renovate は自分の branch を rebase する（"Rebasing:
+   whenever PR is behind base branch, or you tick the rebase/retry
+   checkbox"）。`--wait` を 1 cycle 待つ。head SHA が動いていなければ
+   checkbox に check を入れる。`gh pr edit <n> --body-file` で body の
+   `- [ ] <!-- rebase-check -->` を `- [x] <!-- rebase-check -->` に
+   置き換え、もう一度待つ。base を Renovate の branch に merge したり、
+   lockfile を手で解決したりは決してしない。Renovate はどちらも作り直す。
+   手で merge した lockfile こそ、ユーザーが避けるように言った「矛盾」で
+   ある。
+3. check が pending → `--wait`。
+4. check が失敗 → `--failed-logs` を取り、PR の URL を渡して
+   `diagnosing-ci-failure` を呼ぶ。bump が原因の失敗（type error、変わった
+   API、bump で古くなった lockfile）は、Renovate の branch に新しい commit
+   として直す。Renovate は編集された branch の rebase をやめるが、次に
+   その PR を merge するので問題ない。flaky な失敗は rerun する。本格的な
+   migration が要る major や、bump の範囲外の失敗は、log の抜粋を付けて
+   報告し、ユーザーのために open のまま残す。
+5. green で、`mergeable` が `MERGEABLE`、`merge_state_status` が `CLEAN`
+   か `UNSTABLE` → merge する。check を確認した SHA に結び付ける：
 
    ```bash
    gh pr merge <n> --repo <owner/name> --squash --match-head-commit <pr.head_sha>
    ```
 
-   `gh pr merge` is on the settings ask list, so each merge prompts once;
-   that is expected. After a merge that touched the lockfile, the remaining
-   PRs flip to `BEHIND` and step 2 handles them.
-6. Stop when no open Renovate PR remains or every remaining one is waiting
-   on the user.
+   `gh pr merge` は settings の ask list にあるので、merge のたびに 1 回
+   確認が出る。それは想定どおりである。lockfile に触る merge のあとは、
+   残りの PR が `BEHIND` に変わり、step 2 が処理する。
+6. open な Renovate の PR がなくなるか、残りがすべてユーザー待ちになったら
+   止まる。
 
-## Never
+## してはならないこと
 
-- `--admin`, `--auto`, `--merge`, or `--rebase`. Squash keeps one commit per
-  bump, and the PR title is already the Conventional Commits message.
-- Close a PR, edit `renovate.json`, or add an `allowedVersions` pin to make a
-  failure disappear. Which bumps to refuse is the user's decision.
-- Act on a PR Renovate did not open.
+- `--admin`、`--auto`、`--merge`、`--rebase`。squash なら bump ごとに
+  commit が 1 つになり、PR の title がすでに Conventional Commits の
+  message になっている。
+- 失敗を消すために PR を close する、`renovate.json` を編集する、
+  `allowedVersions` の pin を足す。どの bump を拒むかはユーザーが決める。
+- Renovate が開いていない PR に手を出す。
 
-## Report
+## 報告
 
-One line per PR: number, title, outcome — merged at `<sha>`, fixed and
-merged, rebase requested and waiting, or blocked with the reason. Then the
-PRs that were skipped as out of scope, and what the user has to decide.
+PR ごとに 1 行：番号、title、結果。`<sha>` で merge した、直して merge
+した、rebase を依頼して待っている、または理由つきで block されている。
+そのあとに、範囲外として skip した PR と、ユーザーが決める必要のあること。

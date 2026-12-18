@@ -1,12 +1,10 @@
 ---
 name: formatting-commit
-description: Enforce Conventional Commits format for git commits, including project-specific scope conventions (plugin name as scope in this marketplace) and the new-commit-versus-amend decision — new commit by default, always under review.
+description: git commit を Conventional Commits 形式にする。scope の規約（この marketplace では plugin 名）と、amend か新しい commit かの判断（既定は新規、レビュー中は必ず新規）を含む。
 when_to_use: >-
-  Always consult when committing code changes — "commit", "コミット",
-  "コミットして", "変更を記録", "save changes", "stage and commit", choosing
-  between feat and fix, deciding between amend and new commit, or any
-  request to record, amend, or finalize changes in git. These conventions
-  differ from defaults and cannot be inferred without this skill.
+  code の変更を commit するときは必ず使う。"コミットして"、"変更を記録"、
+  "commit"、feat と fix の選択、amend か新しい commit かの判断。既定と違う
+  規約なので、この skill なしでは推測できない。
 allowed-tools:
   - Bash(git:*)
   - Read
@@ -14,26 +12,25 @@ allowed-tools:
 
 # Formatting Commit
 
-## Current State
+## 現在の状態
 
 - Branch: !`git branch --show-current`
 - Status: !`git status --short`
 - Recent commits: !`git log --oneline -10`
 
-## New commit or amend
+## 新しい commit か amend か
 
-New commit by default. Amend only when all of these hold: the previous
-commit is not pushed, the change is a fixup of that commit (typo, forgotten
-file), and a separate commit would be noise.
+既定は新しい commit。amend してよいのは次のすべてが成り立つときだけである。
+直前の commit がまだ push されていない、変更がその commit の fixup（typo、
+入れ忘れた file）である、別の commit にするとノイズになる。
 
-Under review the answer is always a new commit — one per fix round, scoped
-to what that round changed — and a plain push. Amending a pushed commit
-force-pushes, which detaches existing review comments from their lines and
-erases the per-round diff the reviewer uses to check that their feedback
-landed.
+レビュー中は必ず新しい commit にする。fix の round ごとに 1 つ、その round で
+変えた範囲だけを含め、普通に push する。push 済みの commit を amend すると
+force-push になり、既存の review comment が行から外れ、レビュアーが自分の
+指摘が反映されたかを確かめるための round ごとの diff が消える。
 
-Reorganising several existing commits is `splitting-commit`'s job, not a
-manual rebase here.
+複数の既存 commit を整理し直すのは `splitting-commit` の仕事で、ここで手動の
+rebase はしない。
 
 ## Message
 
@@ -41,22 +38,22 @@ manual rebase here.
 <type>(<scope>): <description>
 ```
 
-Type by dominant intent, one of `feat` `fix` `refactor` `perf` `test`
-`docs` `style` `build` `ci` `chore`. A feature with its tests is `feat`; a
-bug fix with incidental refactoring is `fix`.
+type は主な意図で選ぶ。`feat` `fix` `refactor` `perf` `test` `docs` `style`
+`build` `ci` `chore` のいずれか。test 付きの機能追加は `feat`、ついでの
+refactoring を含む bug fix は `fix`。
 
-Scope is the area of the codebase. In this marketplace it is the plugin name
-(`feat(base): …`, `chore(mcp): …`); omit it only for cross-cutting root
-changes. Other repositories keep their own scope convention — read the
-recent log.
+scope は codebase 内の領域。この marketplace では plugin 名
+（`feat(base): …`、`chore(mcp): …`）。省略するのは root の横断的な変更の
+ときだけ。ほかの repository にはそれぞれの scope の慣習があるので、直近の
+log を読む。
 
-Subject: imperative, lowercase, no trailing period, under 50 characters. A
-body, when the change is non-trivial, says why — the subject already says
-what. `!` after the type marks a breaking change.
+subject は命令形、小文字、末尾に period なし、50 文字未満。変更が自明で
+ないときは body に理由を書く。何をしたかは subject がすでに言っている。
+type の後ろの `!` は breaking change を表す。
 
-## Process
+## 手順
 
-1. Review the injected state; `git log --oneline origin/main..HEAD` shows
-   branch-only commits when you need them
-2. Stage specific files — be deliberate about what goes in
-3. Commit, then verify with `git log -1 --stat`
+1. 注入された状態を確認する。branch だけの commit が必要なときは
+   `git log --oneline origin/main..HEAD` で見られる
+2. file を指定して stage する。何を入れるかを意識して選ぶ
+3. commit し、`git log -1 --stat` で確かめる

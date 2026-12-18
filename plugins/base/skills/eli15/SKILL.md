@@ -1,6 +1,6 @@
 ---
 name: eli15
-description: Explain a topic the user names from zero as a one-page HTML picture explainer — drawn pictures, few plain words, pitched at a smart fifteen-year-old
+description: 指定したトピックを、絵が中心の 1 ページの HTML で、賢い 15 歳向けにゼロから説明する
 argument-hint: "[topic]"
 disable-model-invocation: true
 allowed-tools:
@@ -11,6 +11,6 @@ allowed-tools:
 
 # eli15
 
-Explain this to a smart fifteen-year-old who knows nothing about the field, as an HTML artifact with big pictures and few words. Plain words first, the real term once its picture has carried the meaning.
+その分野を何も知らない賢い 15 歳に向けて、大きな絵と少ない言葉の HTML artifact で説明する。まず平易な言葉を使い、正式な用語は、絵がその意味を伝えたあとで出す。
 
 Topic: $ARGUMENTS

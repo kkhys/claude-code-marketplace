@@ -1,6 +1,6 @@
 ---
 name: creating-handoff
-description: Compact the current conversation into a handoff document — a file under ~/.claude/handoffs/, or appended to a Notion page — so a fresh session can continue the work
+description: 現在の会話を handoff document にまとめ、新しい session が続きをできるようにする。~/.claude/handoffs/ の file か、Notion page の末尾に書く
 argument-hint: "[what the next session will do] [Notion page URL]"
 disable-model-invocation: true
 allowed-tools:
@@ -15,25 +15,24 @@ allowed-tools:
 
 # Creating Handoff
 
-Write a handoff document summarising the current conversation so a fresh
-agent can continue the work. The reader has none of this context, so the file
-must stand on its own — but it is a transit document, not a spec: enough to
-resume, nothing that already lives elsewhere.
+現在の会話を要約した handoff document を書き、新しい agent が作業を続け
+られるようにする。読み手はこの context を何も持たないので、file は単独で
+通じなければならない。ただしこれは通過するための文書で、spec ではない。
+再開に足りるだけを書き、ほかの場所にすでにあるものは書かない。
 
-## Next session
+## 次の session
 
 $ARGUMENTS
 
-If blank, the next session continues the current task. Otherwise tailor the
-whole document to that focus — what it needs to know, in the order it needs
-it.
+空なら、次の session は現在の task を続ける。そうでなければ、文書全体を
+その焦点に合わせる。次の session が知る必要のあることを、必要な順に書く。
 
-A Notion page URL among the arguments changes the destination: append the
-document to the bottom of that page with the Notion MCP tools instead of
-writing a file — that is how work crosses sessions in a shared workspace —
-and skip the file unless the user asks for both.
+argument に Notion page の URL があれば、書き先が変わる。file を書く代わり
+に、Notion MCP の tool でその page の末尾に文書を追加する。共有の workspace
+では、作業はこうして session をまたぐ。ユーザーが両方を求めないかぎり、
+file は書かない。
 
-## Session context
+## Session の状況
 
 - Timestamp: !`date '+%Y%m%d-%H%M'`
 - Repo: !`git rev-parse --show-toplevel 2>/dev/null || echo "not a git repo"`
@@ -41,10 +40,9 @@ and skip the file unless the user asks for both.
 - Recent commits: !`git log --oneline -5 2>/dev/null`
 - PR: !`gh pr view --json number,url,title 2>/dev/null || echo "no PR"`
 
-## Document structure
+## 文書の構造
 
-Write in English; quote the user's own requirements verbatim in their
-original language.
+英語で書く。ユーザー自身の要件は、元の言語のまま一字一句引用する。
 
 ```markdown
 # Handoff: <title>
@@ -73,35 +71,33 @@ commits (short sha), branch, gist>
 <ordered>
 ```
 
-Do not duplicate content already captured in other artifacts (specs, plans,
-ADRs, issues, commits, diffs). Reference them by path or URL instead, and
-verify each referenced path exists (Read / Glob) before citing it. Under
-Suggested skills, name only skills present in this environment, by their
-`plugin:skill` name.
+ほかの artifact（spec、plan、ADR、issue、commit、diff）にすでに書かれて
+いる内容を重複させない。代わりに path や URL で参照し、引用する前に、参照
+する path が存在することを確かめる（Read / Glob）。Suggested skills には、
+この環境に存在する skill だけを `plugin:skill` の名前で書く。
 
-## Content safety
+## 内容の安全
 
-A handoff travels — into another session, another machine, sometimes another
-person's hands — so treat it as semi-public. Before writing, scan the draft
-for credentials, tokens, API keys, internal hostnames, PII, `.env` values,
-and database connection strings; replace each with `<REDACTED>`. If a
-redacted value looks load-bearing for the next session, or you are unsure
-whether something is sensitive, flag it and ask the user before writing.
+handoff は移動する。別の session へ、別の machine へ、ときには別の人の手へ。
+だから半ば公開のものとして扱う。書く前に、下書きに credential、token、
+API key、内部の hostname、PII、`.env` の値、database の接続文字列がないか
+調べ、それぞれを `<REDACTED>` に置き換える。伏せた値が次の session に
+欠かせないように見えるとき、または機密かどうか確信が持てないときは、書く
+前にそれを示してユーザーに聞く。
 
-## Writing the file
+## File を書く
 
 1. `mkdir -p ~/.claude/handoffs`
-2. Name the file `<YYYYMMDD-HHmm>-<slug>.md`, using the timestamp above. The
-   slug is 2–5 lowercase ASCII words joined by hyphens, taken from the
-   next-session focus (or the session topic when the focus is blank). A
-   Japanese topic becomes short English words, not romaji.
-3. Write it once with the Write tool.
+2. file 名は `<YYYYMMDD-HHmm>-<slug>.md` とし、上の timestamp を使う。slug
+   は小文字の ASCII の単語 2〜5 個を hyphen でつないだもので、次の session
+   の焦点から取る（焦点が空なら session の話題から）。日本語の話題は、
+   ローマ字ではなく短い英単語にする。
+3. Write tool で一度だけ書く。
 
-## Report
+## 報告
 
-Reply in Japanese with the absolute path or the page URL, a one-line summary
-of what the document covers, what was redacted (or 「秘匿情報なし」), and how
-to resume:
+日本語で返す。絶対 path または page の URL、文書が扱う内容の 1 行の要約、
+伏せたもの（なければ「秘匿情報なし」）、再開の方法：
 
 ```
 新しいセッションで「~/.claude/handoffs/<file> を読んで続きをやって」（Notion なら「<page URL> の末尾を読んで続きをやって」）と伝えてください。

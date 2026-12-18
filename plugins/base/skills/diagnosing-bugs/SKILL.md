@@ -1,210 +1,208 @@
 ---
 name: diagnosing-bugs
-description: Six-phase discipline for a hard bug or performance regression — build a red-capable feedback loop, reproduce and minimise, rank hypotheses, instrument, fix behind a regression test, clean up
+description: 難しい bug や performance の退行のための 6 phase の規律。red になれる feedback loop を作る、再現して最小化する、仮説を順位付けする、計測する、regression test の裏で直す、片付ける
 argument-hint: "[symptom or bug report]"
 disable-model-invocation: true
 ---
 
 # Diagnosing Bugs
 
-A discipline for hard bugs. Skip phases only when explicitly justified.
+難しい bug のための規律。phase を飛ばすのは、明示的な理由があるときだけ。
 
 ## Redact
 
-This skill has you show commands, outputs and captured artifacts. Redact
-every secret first — write `<REDACTED>` in its place. Build loops against
-env vars, so the credential stays in the environment rather than in what you
-show. Captured artifacts carry auth headers: quote only the lines that carry
-the signal.
+この skill では、command、出力、取得した artifact を見せることになる。先に
+すべての secret を伏せ、その場所に `<REDACTED>` と書く。loop は環境変数に
+対して組み、credential が見せるものの中ではなく環境の中にとどまるように
+する。取得した artifact には auth header が入っている。signal を運ぶ行
+だけを引用する。
 
-If the redacted output is not enough to diagnose the bug, say so and ask the
-user.
+伏せた出力では bug を診断しきれないときは、そう言ってユーザーに聞く。
 
-## Phase 1 — Build a feedback loop
+## Phase 1 — Feedback loop を作る
 
-This is the skill. Everything else is mechanical. If you have a **tight**
-pass/fail signal for the bug — one that goes **red** on this bug — you will
-find the cause; bisection, hypothesis-testing, and instrumentation all just
-consume it. If you don't have one, no amount of staring at code will save you.
+これがこの skill の中身である。ほかはすべて機械的な作業にすぎない。bug に
+対する **tight** な pass/fail の signal、つまりこの bug で **red** になる
+signal があれば、原因は見つかる。bisection も、仮説の検証も、計測も、その
+signal を消費するだけである。それがなければ、code をどれだけ眺めても
+助からない。
 
-Spend disproportionate effort here. Be aggressive. Be creative. Refuse to
-give up.
+ここに不釣り合いなほどの労力をかける。攻める。工夫する。あきらめない。
 
-### Ways to construct one — try them in roughly this order
+### 作り方：おおよそこの順に試す
 
-1. Failing test at whatever seam reaches the bug — unit, integration, e2e.
-2. Curl / HTTP script against a running dev server.
-3. CLI invocation with a fixture input, diffing stdout against a known-good
-   snapshot.
-4. Headless browser script (Playwright / Puppeteer) — drives the UI, asserts
-   on DOM/console/network.
-5. Replay a captured trace. Save a real network request / payload / event log
-   to disk; replay it through the code path in isolation.
-6. Throwaway harness. Spin up a minimal subset of the system (one service,
-   mocked deps) that exercises the bug code path with a single function call.
-7. Property / fuzz loop. If the bug is "sometimes wrong output", run 1000
-   random inputs and look for the failure mode.
-8. Bisection harness. If the bug appeared between two known states (commit,
-   dataset, version), automate "boot at state X, check, repeat" so you can
-   `git bisect run` it.
-9. Differential loop. Run the same input through old-version vs new-version
-   (or two configs) and diff outputs.
-10. HITL script. Last resort. If a human must click, drive them with the
-    bundled template so the loop is still structured: copy
-    `${CLAUDE_SKILL_DIR}/scripts/hitl-loop.template.sh` to a scratch path,
-    edit the `step` / `capture` lines in the copy, then ask the user to run it
-    in their own terminal — the Bash tool has no TTY for their answers — and
-    paste the `--- Captured ---` block back. Its `KEY=VALUE` lines are the
-    loop's output.
+1. bug に届く seam での failing test。unit、integration、e2e のどれでも。
+2. 動いている dev server に対する curl / HTTP のスクリプト。
+3. fixture を入力にした CLI の実行。stdout を、正しいと分かっている
+   snapshot と diff する。
+4. headless browser のスクリプト（Playwright / Puppeteer）。UI を操作し、
+   DOM/console/network を assert する。
+5. 取得した trace の replay。実際の network request / payload / event log
+   を disk に保存し、その code path だけに通して replay する。
+6. 使い捨ての harness。system の最小限の部分（service 1 つ、mock した
+   依存）を立ち上げ、function call 1 つで bug の code path を通す。
+7. property / fuzz の loop。bug が「ときどき出力が間違う」なら、random な
+   入力を 1000 個流して、失敗の形を探す。
+8. bisection の harness。bug が、分かっている 2 つの状態（commit、dataset、
+   version）のあいだで現れたなら、「状態 X で起動、確認、繰り返す」を
+   自動化し、`git bisect run` できるようにする。
+9. differential loop。同じ入力を旧 version と新 version（または 2 つの
+   config）に通し、出力を diff する。
+10. HITL スクリプト。最後の手段。人が click しなければならないなら、同梱の
+    template で人を誘導し、loop の構造を保つ。
+    `${CLAUDE_SKILL_DIR}/scripts/hitl-loop.template.sh` を scratch の path に
+    copy し、copy のほうの `step` / `capture` の行を編集する。そのうえで、
+    ユーザーに自分の terminal で実行してもらい（Bash tool には、ユーザーの
+    答えを受ける TTY がない）、`--- Captured ---` の block を貼り返して
+    もらう。その `KEY=VALUE` の行が loop の出力である。
 
-Build the right feedback loop, and the bug is 90% fixed.
+正しい feedback loop を作れば、bug は 90% 直ったも同然である。
 
-### Tighten the loop
+### Loop を tight にする
 
-Treat the loop as a product. Once you have a loop, tighten it:
+loop を product として扱う。loop ができたら、tight にする：
 
-- Can I make it faster? (Cache setup, skip unrelated init, narrow the test
-  scope.)
-- Can I make the signal sharper? (Assert on the specific symptom, not "didn't
-  crash".)
-- Can I make it more deterministic? (Pin time, seed RNG, isolate filesystem,
-  freeze network.)
+- もっと速くできるか（setup を cache する、無関係な初期化を飛ばす、test の
+  範囲を狭める）。
+- signal をもっと鋭くできるか（「crash しなかった」ではなく、その症状
+  そのものを assert する）。
+- もっと deterministic にできるか（時刻を固定する、RNG に seed を与える、
+  filesystem を隔離する、network を止める）。
 
-A 30-second flaky loop is barely better than no loop; a 2-second deterministic
-one is tight — a debugging superpower.
+30 秒かかる flaky な loop は、loop がないのとほとんど変わらない。2 秒の
+deterministic な loop は tight であり、debug の強力な武器になる。
 
-### Non-deterministic bugs
+### Non-deterministic な bug
 
-The goal is not a clean repro but a higher reproduction rate. Loop the trigger
-100×, parallelise, add stress, narrow timing windows, inject sleeps. A
-50%-flake bug is debuggable; 1% is not — keep raising the rate until it's
-debuggable.
+目標は、きれいな再現ではなく、より高い再現率である。trigger を 100 回
+繰り返す、並列にする、負荷をかける、timing の窓を狭める、sleep を差し込む。
+50% で失敗する bug は debug できる。1% ではできない。debug できる率に
+なるまで上げ続ける。
 
-### When you genuinely cannot build a loop
+### どうしても loop を作れないとき
 
-Stop and say so explicitly. List what you tried. Ask the user for: (a) access
-to whatever environment reproduces it, (b) a redacted captured artifact (HAR
-file, log dump, core dump, screen recording with timestamps), or (c)
-permission to add temporary production instrumentation. Do not proceed to
-hypothesise without a loop.
+止まって、はっきりそう言う。試したことを並べる。ユーザーに次のどれかを
+求める：(a) 再現する環境への access、(b) secret を伏せた取得済みの
+artifact（HAR file、log の dump、core dump、timestamp 付きの画面録画）、
+(c) 一時的な計測を production に入れる許可。loop なしで仮説に進まない。
 
-### Completion criterion — a tight loop that goes red
+### 完了条件：red になる tight な loop
 
-Phase 1 is done when the loop is tight and red-capable: you can name one
-command — a script path, a test invocation, a curl — that you have already run
-at least once (show the invocation and its output, redacted), and that is:
+Phase 1 が終わるのは、loop が tight で、red になれるときである。つまり、
+すでに少なくとも 1 回実行した command を 1 つ名指しでき（スクリプトの
+path、test の実行、curl。実行とその出力を、secret を伏せて見せる）、それが
+次を満たすとき：
 
-- [ ] Red-capable — it drives the actual bug code path and asserts the user's
-      exact symptom, so it can go red on this bug and green once fixed. Not
-      "runs without erroring" — it must be able to catch this specific bug.
-- [ ] Deterministic — same verdict every run (flaky bugs: a pinned, high
-      reproduction rate, per above).
-- [ ] Fast — seconds, not minutes.
-- [ ] Agent-runnable — you can run it unattended; a human in the loop only via
-      the HITL template.
+- [ ] Red-capable：実際の bug の code path を通り、ユーザーの言う症状
+      そのものを assert する。だからこの bug で red になり、直れば green
+      になる。「error なしで動く」ではない。この特定の bug を捕まえられ
+      なければならない。
+- [ ] Deterministic：実行のたびに同じ判定（flaky な bug では、上のとおり、
+      固定された高い再現率）。
+- [ ] Fast：分ではなく秒。
+- [ ] Agent-runnable：無人で実行できる。人が loop に入るのは HITL の
+      template を通すときだけ。
 
-If you catch yourself reading code to build a theory before this command
-exists, stop — jumping straight to a hypothesis is the exact failure this
-skill prevents. No red-capable command, no Phase 2.
+この command がまだないのに、理論を立てるために code を読んでいる自分に
+気づいたら、止まる。まっすぐ仮説に飛ぶことこそ、この skill が防ぐ失敗で
+ある。red になれる command がなければ、Phase 2 はない。
 
-## Phase 2 — Reproduce + minimise
+## Phase 2 — 再現して最小化する
 
-Run the loop. Watch it go red — the bug appears.
+loop を実行する。red になるのを見る。bug が現れる。
 
-Confirm:
+確かめる：
 
-- [ ] The loop produces the failure mode the user described — not a different
-      failure that happens to be nearby. Wrong bug = wrong fix.
-- [ ] The failure is reproducible across multiple runs (or, for
-      non-deterministic bugs, reproducible at a high enough rate to debug
-      against).
-- [ ] You have captured the exact symptom (error message, wrong output, slow
-      timing) so later phases can verify the fix actually addresses it.
+- [ ] loop が、ユーザーの説明した失敗の形を出している。たまたま近くにある
+      別の失敗ではない。bug が違えば fix も違う。
+- [ ] 失敗が複数回の実行で再現する（non-deterministic な bug では、debug に
+      使えるだけの高い率で再現する）。
+- [ ] 正確な症状（error message、誤った出力、遅い timing）を取得してあり、
+      後の phase で、fix が本当にそれに効いたかを検証できる。
 
-### Minimise
+### 最小化する
 
-Once it's red, shrink the repro to the smallest scenario that still goes red.
-Cut inputs, callers, config, data, and steps one at a time, re-running the
-loop after each cut — keep only what's load-bearing for the failure.
+red になったら、再現を、まだ red になる最小の scenario まで縮める。入力、
+caller、config、data、step を 1 つずつ削り、削るたびに loop を実行し直す。
+失敗を支えているものだけを残す。
 
-Why bother: a minimal repro shrinks the hypothesis space in Phase 3 (fewer
-moving parts left to suspect) and becomes the clean regression test in
-Phase 5.
+なぜやるか。最小の再現は、Phase 3 の仮説の空間を縮め（疑うべき動く部品が
+減る）、Phase 5 でそのままきれいな regression test になる。
 
-Done when every remaining element is load-bearing — removing any one of them
-makes the loop go green.
+残ったすべての要素が失敗を支えている状態になったら完了。どれか 1 つを
+取り除くと loop が green になる状態である。
 
-Do not proceed until you have reproduced and minimised.
+再現して最小化するまで、先へ進まない。
 
-## Phase 3 — Hypothesise
+## Phase 3 — 仮説を立てる
 
-Generate 3–5 ranked hypotheses before testing any of them. Single-hypothesis
-generation anchors on the first plausible idea.
+どれかを検証する前に、順位を付けた仮説を 3〜5 個出す。仮説を 1 つしか
+出さないと、最初のもっともらしい考えに固定されてしまう。
 
-Each hypothesis must be falsifiable: state the prediction it makes.
+各仮説は反証できなければならない。その仮説が立てる予測を述べる。
 
-> Format: "If <X> is the cause, then <changing Y> will make the bug
-> disappear / <changing Z> will make it worse."
+> 形式：「<X> が原因なら、<Y を変える> と bug が消える / <Z を変える> と
+> 悪化する。」
 
-If you cannot state the prediction, the hypothesis is a vibe — discard or
-sharpen it.
+予測を述べられないなら、その仮説はただの感覚である。捨てるか、研ぐ。
 
-Show the ranked list to the user before testing. They often have domain
-knowledge that re-ranks instantly ("we just deployed a change to #3"), or
-know hypotheses they've already ruled out. Cheap checkpoint, big time saver.
-Don't block on it — proceed with your ranking if the user is AFK.
+検証する前に、順位付きの一覧をユーザーに見せる。ユーザーは、順位を一瞬で
+入れ替える domain の知識を持っていることが多く（「#3 に変更を deploy した
+ばかり」）、すでに除外した仮説を知っていることもある。安い checkpoint で、
+大きく時間が浮く。ただしここで止まらない。ユーザーが不在なら、自分の
+順位で進める。
 
-## Phase 4 — Instrument
+## Phase 4 — 計測する
 
-Each probe must map to a specific prediction from Phase 3. Change one
-variable at a time.
+各 probe は、Phase 3 の特定の予測に対応していなければならない。変数は
+一度に 1 つだけ変える。
 
-Tool preference:
+tool の優先順：
 
-1. Debugger / REPL inspection if the env supports it. One breakpoint beats
-   ten logs.
-2. Targeted logs at the boundaries that distinguish hypotheses.
-3. Never "log everything and grep".
+1. 環境が対応していれば、debugger / REPL での調査。breakpoint 1 つは log
+   10 個に勝る。
+2. 仮説を見分けられる境界に、的を絞った log を置く。
+3. 「全部 log に出して grep する」は決してしない。
 
-Tag every debug log with a unique prefix, e.g. `[DEBUG-a4f2]`. Cleanup at
-the end becomes a single grep. Untagged logs survive; tagged logs die.
+すべての debug log に一意の prefix を付ける。例：`[DEBUG-a4f2]`。そう
+すれば最後の片付けは grep 1 回で済む。tag のない log は生き残り、tag の
+ある log は消える。
 
-Perf branch. For performance regressions, logs are usually wrong. Instead:
-establish a baseline measurement (timing harness, `performance.now()`,
-profiler, query plan), then bisect. Measure first, fix second.
+perf の分岐。performance の退行では、log はたいてい役に立たない。代わりに
+baseline の計測を確立し（timing の harness、`performance.now()`、
+profiler、query plan）、それから bisect する。先に測り、あとで直す。
 
-## Phase 5 — Fix + regression test
+## Phase 5 — Fix と regression test
 
-Write the regression test before the fix — but only if there is a correct
-seam for it.
+fix の前に regression test を書く。ただし、それにふさわしい seam がある
+ときだけ。
 
-A correct seam is one where the test exercises the real bug pattern as it
-occurs at the call site. If the only available seam is too shallow
-(single-caller test when the bug needs multiple callers, unit test that can't
-replicate the chain that triggered the bug), a regression test there gives
-false confidence.
+正しい seam とは、test が、call site で実際に起きるとおりの bug の pattern
+を通す場所である。使える seam が浅すぎるとき（bug には複数の caller が要る
+のに caller が 1 つの test、bug を引き起こした連鎖を再現できない unit
+test）、そこに置いた regression test は偽りの安心を与える。
 
-If no correct seam exists, that itself is the finding. Note it. The codebase
-architecture is preventing the bug from being locked down. Flag it in the
-report so the seam gets designed, not worked around.
+正しい seam が存在しないなら、それ自体が発見である。書き留める。codebase
+の architecture が、その bug を固定することを妨げている。報告で指摘し、
+seam が回避されるのではなく設計されるようにする。
 
-If a correct seam exists:
+正しい seam があるなら：
 
-1. Turn the minimised repro into a failing test at that seam.
-2. Watch it fail.
-3. Apply the fix.
-4. Watch it pass.
-5. Re-run the Phase 1 feedback loop against the original (un-minimised)
-   scenario.
+1. 最小化した再現を、その seam での failing test にする。
+2. 失敗するのを見る。
+3. fix を入れる。
+4. 通るのを見る。
+5. Phase 1 の feedback loop を、元の（最小化していない）scenario に対して
+   実行し直す。
 
-## Phase 6 — Cleanup
+## Phase 6 — 片付ける
 
-Required before declaring done:
+完了を宣言する前に必須：
 
-- [ ] Original repro no longer reproduces (re-run the Phase 1 loop)
-- [ ] Regression test passes (or absence of seam is documented)
-- [ ] All `[DEBUG-...]` instrumentation removed (`grep` the prefix)
-- [ ] Throwaway prototypes deleted (or moved to a clearly-marked debug
-      location)
-- [ ] The hypothesis that turned out correct is stated in the commit / PR
-      message — so the next debugger learns
+- [ ] 元の再現がもう再現しない（Phase 1 の loop を実行し直す）
+- [ ] regression test が通る（または seam がないことを記録してある）
+- [ ] `[DEBUG-...]` の計測をすべて取り除いた（prefix を `grep` する）
+- [ ] 使い捨ての prototype を削除した（または、はっきり印を付けた debug
+      用の場所へ移した）
+- [ ] 正しかった仮説を commit / PR の message に書いた。次に debug する人が
+      学べるように

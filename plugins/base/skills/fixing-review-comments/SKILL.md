@@ -1,15 +1,11 @@
 ---
 name: fixing-review-comments
-description: >-
-  Address unresolved review comments on the current branch by orchestrating
-  the full fix cycle: reading feedback, implementing changes, verifying,
-  committing, and replying to reviewers.
+description: 現在の branch の未解決の review comment に対応する。指摘を読む、直す、検証する、commit する、レビュアーに返信する、までを通しで行う。
 when_to_use: >-
-  Trigger whenever the user wants to fix PR review feedback, address reviewer
-  comments, handle review points, or respond to code review —
-  "レビューコメント直して", "fix the review comments", "address the feedback",
-  "review 対応して", "レビュー指摘を修正". This is the primary skill for
-  closing the PR review feedback loop.
+  PR の review の指摘を直す、レビュアーの comment に対応するとき。
+  "レビューコメント直して"、"review 対応して"、"レビュー指摘を修正"、
+  "fix the review comments"。PR review の feedback loop を閉じるための
+  主な skill。
 argument-hint: "[PR URL or number, or a #discussion_r<id> thread URL]"
 allowed-tools:
   - Bash(gh:*)
@@ -25,64 +21,64 @@ allowed-tools:
 
 # Fix Review Comments
 
-Close the PR review feedback loop: read what reviewers asked for, implement the changes, verify nothing broke, and let them know what was done.
+PR review の feedback loop を閉じる。レビュアーが求めたことを読み、変更を実装し、何も壊れていないことを確かめ、何をしたかを知らせる。
 
-## PR Context
+## PR の状況
 
 !`gh pr view --json number,title,url,state 2>/dev/null || echo "No open PR found for the current branch"`
 
-## Target
+## 対象
 
 $ARGUMENTS
 
-A PR URL or number, optionally narrowed to one thread (`#discussion_r<id>` — match it against the comment `url` fields in the fetched threads and handle only that one). Blank means the current branch's PR.
+PR の URL か番号。1 つの thread に絞ることもできる（`#discussion_r<id>`。取得した thread の comment の `url` field と突き合わせ、その 1 つだけを扱う）。空なら現在の branch の PR。
 
-Run every step from a checkout that has the PR's head branch — the scripts resolve the PR from the current branch. When this one is on another branch, neither switch it nor add a worktree — worktrees are opened in Orca: name the head branch, and the path from `git worktree list` if another worktree has it, and stop.
+すべての step は、PR の head branch を持つ checkout から実行する。スクリプトは現在の branch から PR を特定する。今の checkout が別の branch にあるときは、切り替えも worktree の追加もしない。worktree は Orca で開くものである。head branch の名前と、別の worktree が持っているなら `git worktree list` の path を伝えて止まる。
 
-## Phase 1: Understand the Feedback
+## Phase 1: 指摘を理解する
 
-Invoke `reading-unresolved-pr-comments`. It fetches every unresolved thread and returns a fix plan with the reviewer's underlying intent, outdated flags, and grouping.
+`reading-unresolved-pr-comments` を呼ぶ。未解決のすべての thread を取得し、レビュアーの奥の意図、outdated の flag、group 分けを含む fix plan を返す。
 
-Then check each item against the code before changing anything. A comment can be wrong, already addressed, or a judgment call:
+そのあと、何かを変える前に、各項目を code と突き合わせる。comment は間違っていることも、すでに対応済みのことも、判断の問題であることもある：
 
-- Wrong or already handled → no code change; the reply carries the evidence (the line that already does it, the reason the concern does not apply)
-- A product or design decision → surface it with a suggested reply and wait
+- 間違っている、またはすでに対応済み → code は変えない。返信に証拠を書く（すでにそうしている行、その懸念が当てはまらない理由）
+- product や設計の判断 → 返信の案を付けてユーザーに示し、待つ
 
-Only the remaining items go to Phase 2.
+残った項目だけが Phase 2 に進む。
 
-## Phase 2: Implement Fixes
+## Phase 2: Fix を実装する
 
-Launch subagents for each fix task. The fix plan from Phase 1 determines execution strategy:
+fix の task ごとに subagent を起動する。Phase 1 の fix plan が実行の方針を決める：
 
-- Independent fixes (different files, no shared state) → launch in parallel
-- Related fixes (same file, overlapping logic) → run sequentially to prevent conflicts
-- Each subagent needs: the review comment, file path, line range, and the specific change to make
+- 独立した fix（file が違い、共有する状態がない） → 並列に起動する
+- 関連する fix（同じ file、重なる logic） → conflict を防ぐため順に実行する
+- 各 subagent に必要なもの：review comment、file path、行の範囲、行うべき具体的な変更
 
-When a reviewer suggests an approach but leaves room for alternatives, make the call that best serves the codebase. Note the reasoning — it will go into the thread reply in Phase 4.
+レビュアーが方法を提案しつつ別の方法の余地を残しているときは、codebase にとって最善の判断をする。理由を書き留めておく。Phase 4 の thread への返信に入れる。
 
-## Phase 3: Verify and Commit
+## Phase 3: 検証して Commit する
 
-Run the project's test suite and linter; fix what fails before going on. Then commit every fix of this round as one new commit via `formatting-commit` — never amend under review — and push with plain `git push`. One commit per round keeps the reviewer's per-round diff intact.
+project の test suite と linter を実行し、失敗したものを直してから先へ進む。そのうえで、この round のすべての fix を `formatting-commit` で 1 つの新しい commit にし（レビュー中は決して amend しない）、普通の `git push` で push する。1 round に 1 commit にすると、レビュアーの round ごとの diff が保たれる。
 
-## Phase 4: Close the Loop
+## Phase 4: Loop を閉じる
 
-For each thread handled, reply with:
-1. What was changed — specific enough that the reviewer can confirm without reading the diff — or, for a comment that needed no change, the evidence
-2. A link to the commit, when there is one
+扱った thread ごとに、次を返信する：
+1. 何を変えたか。レビュアーが diff を読まずに確認できるくらい具体的に書く。変更が不要だった comment には、その証拠を書く
+2. commit があれば、その link
 
-Get the commit URL:
+commit の URL を取る：
 
 ```bash
 COMMIT_URL="$(gh api "repos/$(gh repo view --json nameWithOwner -q '.nameWithOwner')/commits/$(git rev-parse HEAD)" --jq '.html_url')"
 ```
 
-Build a JSON payload and post all replies at once:
+JSON の payload を作り、すべての返信を一度に投稿する：
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/scripts/reply-to-review-threads.sh" /path/to/replies.json
 ```
 
-Payload format:
+payload の形式：
 
 ```json
 {
@@ -95,14 +91,14 @@ Payload format:
 }
 ```
 
-Write replies in Japanese. Be concise but specific — one sentence per reply that describes the actual change made.
+返信は日本語で書く。簡潔に、ただし具体的に。1 返信につき 1 文で、実際に行った変更を述べる。
 
 ### Attribution
 
-The script prefixes every reply with `[from Claude Code]`, so write the body without it. Reviewers need to tell an agent's reply from the user's own — an unmarked reply reads as a personal commitment from the user. The same marker belongs on anything posted with plain `gh pr comment`, where nothing adds it for you.
+スクリプトがすべての返信の先頭に `[from Claude Code]` を付けるので、body はそれなしで書く。レビュアーは、agent の返信とユーザー自身の返信を見分けられる必要がある。印のない返信は、ユーザー個人の約束として読まれる。同じ marker は、素の `gh pr comment` で投稿するものにも必要である。そちらは誰も付けてくれない。
 
-### Thread Resolution
+### Thread の Resolve
 
-Do not auto-resolve threads. Resolution is the reviewer's prerogative — they decide when the fix is satisfactory. If the user explicitly asks to resolve threads, invoke the `resolving-pr-comments` skill.
+thread を自動で resolve しない。resolve はレビュアーの権限で、fix が十分かどうかはレビュアーが決める。ユーザーが thread の resolve を明示的に求めたら、`resolving-pr-comments` skill を呼ぶ。
 
-One workflow overrides this: `babysitting-pr` resolves the threads it addressed, because its terminal condition is "no unresolved threads" and an addressed-but-open thread would keep it polling forever. That override belongs to that skill; on its own, this one leaves resolution alone.
+これを上書きする workflow が 1 つある。`babysitting-pr` は、自分が対応した thread を resolve する。その終了条件が「未解決の thread がない」であり、対応済みなのに開いたままの thread があると、いつまでも poll し続けるからである。この上書きはあの skill のものである。この skill は単独では resolve に手を出さない。

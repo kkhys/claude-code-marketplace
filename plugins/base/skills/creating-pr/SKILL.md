@@ -1,11 +1,10 @@
 ---
 name: creating-pr
-description: 'Create GitHub pull requests following required project conventions: title format "[base-branch] type: description", mandatory --draft flag, and --assignee kkhys.'
+description: 'プロジェクトの必須の規約で GitHub の pull request を作る。title は "[base-branch] type: description"、--draft 必須、--assignee kkhys。'
 when_to_use: >-
-  Always consult when creating a PR, opening a pull request, or submitting
-  changes for review — "PR作って", "プルリクエスト作成", "create a PR",
-  "make a pull request", "gh pr create". These conventions differ from
-  defaults and cannot be inferred without this skill.
+  PR を作る、変更を review に出すときは必ず使う。"PR作って"、
+  "プルリクエスト作成"、"create a PR"、"gh pr create"。既定と違う規約なので、
+  この skill なしでは推測できない。
 argument-hint: "[base-branch]"
 context: fork
 background: false
@@ -18,58 +17,57 @@ allowed-tools:
 
 # Creating PR
 
-## Requested Base Branch
+## 依頼された Base Branch
 
 $ARGUMENTS
 
-This skill runs in a fork and cannot see the conversation, so any explicit
-base-branch instruction from the user must arrive through the argument above.
+この skill は fork で動き、会話が見えない。そのため、ユーザーによる base branch の明示的な指示は、上の argument を通して届かなければならない。
 
-## Current Branch State
+## 現在の Branch の状態
 
 - Branch: !`git branch --show-current`
 - Status: !`git status --short`
 - Recent commits: !`git log --oneline -15`
 
-## Title Format
+## Title の形式
 
 ```
 [base-branch] type: description
 ```
 
-The base branch name goes in brackets, followed by a Conventional Commits type and a lowercase English description — the title is English whatever language the body uses. This format makes it immediately clear where the PR targets and what kind of change it is when scanning a PR list.
+角括弧に base branch 名を入れ、続けて Conventional Commits の type と、小文字の英語の description を書く。body が何語でも title は英語にする。この形式にすると、PR の一覧を眺めたときに、どこ向けのどんな種類の変更かがすぐ分かる。
 
-**Examples:**
+**例：**
 - `[main] feat: add user authentication system`
 - `[develop] fix: resolve null pointer in login handler`
 - `[main] refactor: extract validation logic`
 
-## Type Selection
+## Type の選び方
 
-When changes span multiple types, select by primary purpose:
+変更が複数の type にまたがるときは、主目的で選ぶ：
 
 feat > fix > perf > refactor > test > docs > style > ci > build > chore
 
-A feature branch that includes bug fixes and tests is still `feat`. A bug fix with some refactoring is still `fix`. Choose the type that captures the main intent.
+bug fix と test を含む feature branch でも `feat`。多少の refactoring を含む bug fix でも `fix`。主な意図を表す type を選ぶ。
 
 ## PR Template
 
-Before generating a description, check if the repository has a PR template (`.github/pull_request_template.md` or similar standard locations). If found, use it as the body structure and fill in sections based on the actual changes. If multiple templates exist, use the default `pull_request_template.md` when present; otherwise pick the one whose name best matches the change type and state which template was chosen in the output (this skill runs in a fork and cannot ask).
+description を作る前に、repository に PR template（`.github/pull_request_template.md` などの標準的な場所）があるか確認する。あれば body の構造として使い、実際の変更に基づいて各 section を埋める。template が複数あるときは、既定の `pull_request_template.md` があればそれを使う。なければ、名前が変更の種類にもっとも合うものを選び、どの template を選んだかを出力に書く（この skill は fork で動くので、質問できない）。
 
 ## Body
 
-The body's language follows the repository: the PR template's language when one exists, otherwise the language of its recent merged PRs (`gh pr list --state merged --limit 5 --json body --jq '.[].body'`). A repository with no history gets English.
+body の言語は repository に従う。PR template があればその言語、なければ直近の merge 済み PR の言語（`gh pr list --state merged --limit 5 --json body --jq '.[].body'`）。履歴のない repository は英語にする。
 
-When no template exists, write a flat bullet-point list. Each bullet uses imperative mood ("Add", "Fix", "Remove", "Update") and describes one concrete change. No headings, no "Summary" / "Test plan" sections, no sub-bullets — just a plain list. Aim for 3-5 bullets that capture the meaningful changes; omit trivial ones.
+template がないときは、フラットな箇条書きを書く。各項目は命令形（"Add"、"Fix"、"Remove"、"Update"）で、具体的な変更を 1 つ述べる。見出しなし、"Summary" / "Test plan" section なし、入れ子の箇条書きなし。ただの一覧にする。意味のある変更を表す 3〜5 項目を目安にし、些細なものは省く。
 
-Good:
+良い例：
 ```
 - Switch image discovery from frontmatter field to directory-based auto-detection
 - Consolidate getImage/getImages into getImagesForMemo
 - Remove images field from content schema
 ```
 
-Bad (too verbose, has sections):
+悪い例（冗長で、section がある）：
 ```
 ## Summary
 画像取得をフロントマターの images フィールドによる明示的なリスト指定から、ディレクトリベースの自動検出方式に変更
@@ -80,20 +78,20 @@ Bad (too verbose, has sections):
 
 ## Base Branch
 
-Use `--base <branch>` to explicitly set the merge target. Determine the base branch from:
-1. The requested base branch above (the skill argument carries the user's explicit instruction, e.g., "develop にマージ")
-2. The branch the current branch was created from
-3. Default to `main`
+`--base <branch>` で merge 先を明示する。base branch は次の順で決める：
+1. 上の依頼された base branch（skill の argument がユーザーの明示的な指示を運ぶ。例：「develop にマージ」）
+2. 現在の branch の作成元の branch
+3. 既定は `main`
 
-The base branch name also goes into the title brackets: `[develop] fix: ...`
+base branch 名は title の角括弧にも入る：`[develop] fix: ...`
 
-## Required Flags
+## 必須の Flag
 
-Always use these flags with `gh pr create`:
+`gh pr create` では必ず次の flag を使う：
 
-- `--draft` — All PRs start as drafts. This gives the author a chance to self-review before requesting reviews.
-- `--assignee kkhys` — Always assign to kkhys.
+- `--draft`：すべての PR は draft で始める。review を依頼する前に、作者が self-review する機会になる。
+- `--assignee kkhys`：必ず kkhys に assign する。
 
-## After Creation
+## 作成したあと
 
-Print the PR URL returned by `gh pr create` so the user can open it directly.
+`gh pr create` が返した PR の URL を表示し、ユーザーがそのまま開けるようにする。

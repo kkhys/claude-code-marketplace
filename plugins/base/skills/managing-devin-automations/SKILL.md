@@ -1,8 +1,8 @@
 ---
 name: managing-devin-automations
 description: >-
-  Create, inspect, edit, disable, or delete a Devin automation through the v3
-  API, and write the prompt or Devin skill it runs.
+  Devin の automation を v3 API で作成、確認、編集、無効化、削除し、
+  それが実行する prompt や Devin skill を書く。
 disable-model-invocation: true
 argument-hint: "[what to automate, or an automation URL / id]"
 allowed-tools:
@@ -18,59 +18,57 @@ allowed-tools:
 
 $ARGUMENTS
 
-## The API
+## API
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/scripts/devin-api.sh" [--all] <METHOD> <path> [body.json]
 ```
 
-Paths are relative to the organization; `--all` follows the cursor of a list.
-A failed call prints the problem body — on a 422 its `errors` names the field.
+path は organization からの相対で書く。`--all` は一覧の cursor を最後まで追う。
+失敗した呼び出しは problem body を出力する。422 なら `errors` がどの field かを名指しする。
 
-| Call | Use |
+| 呼び出し | 用途 |
 | - | - |
-| `--all GET /automations` | List. Filters: `search`, `enabled`, `event_type`, `creator_id`, `metadata.<key>=<value>` |
-| `GET /automations/<id>` | One automation; `<id>` is the last segment of its app URL |
-| `GET /automations/schemas` | What this organization accepts — read it before writing a trigger |
-| `GET /automations/templates` | Built-in templates: full trigger + prompt examples per use case |
-| `POST /automations` | Create |
-| `PATCH /automations/<id>` | Edit, enable, disable |
-| `DELETE /automations/<id>` | Soft delete |
-| `GET /sessions?automation_ids=<id>` | An automation's runs, with `status` and `acus_consumed`; also filters by `tags` |
-| `GET /sessions/<id>/messages` | What a run did |
-| `GET /sessions/<id>/insights` | Where a finished run spent its ACUs, with a revised prompt; `POST …/insights/generate` when `analysis` is empty |
-| `/playbooks`, `/playbooks/<id>` | GET, POST, PUT (`title` + `body` required), DELETE |
+| `--all GET /automations` | 一覧。絞り込み: `search`, `enabled`, `event_type`, `creator_id`, `metadata.<key>=<value>` |
+| `GET /automations/<id>` | automation 1 件。`<id>` は app URL の最後の segment |
+| `GET /automations/schemas` | この organization が受け付けるもの。trigger を書く前に読む |
+| `GET /automations/templates` | 組み込みの template。用途ごとの trigger と prompt の完全な例 |
+| `POST /automations` | 作成 |
+| `PATCH /automations/<id>` | 編集、有効化、無効化 |
+| `DELETE /automations/<id>` | soft delete |
+| `GET /sessions?automation_ids=<id>` | automation の実行履歴。`status` と `acus_consumed` が付く。`tags` でも絞れる |
+| `GET /sessions/<id>/messages` | 1 回の実行がしたこと |
+| `GET /sessions/<id>/insights` | 終わった実行が ACU をどこで使ったかと、改訂した prompt。`analysis` が空なら `POST …/insights/generate` |
+| `/playbooks`, `/playbooks/<id>` | GET, POST, PUT (`title` と `body` が必須), DELETE |
 
-The script reads `DEVIN_API_KEY` (a `cog_` token) and `DEVIN_ORG_ID` (`org-…`;
-the slug in the app URL is not it), falling back to the Devin CLI's
-`~/.config/devin/`. When it reports either missing, stop and ask the user to
-set them: both are on Settings > Devin API. A 403 means the principal lacks `ViewOrgAutomations` or
-`ManageOrgAutomations`.
+script は `DEVIN_API_KEY` (`cog_` の token) と `DEVIN_ORG_ID` (`org-…`。
+app URL の slug とは別物) を読み、無ければ Devin CLI の `~/.config/devin/` を使う。
+どちらかが無いと報告されたら、止まってユーザーに設定を頼む。両方とも
+Settings > Devin API にある。403 は、その principal に `ViewOrgAutomations` か
+`ManageOrgAutomations` が無いという意味だ。
 
 ## Steps
 
-1. **Read the ground truth.** `GET /automations/schemas` once, and the existing
-   automation closest to the request (`search=`, or `metadata.team=`). The
-   schemas answer every field question below; the neighbour carries the team's
-   conventions — name prefix, `run_as`, metadata, limits, concurrency,
-   notifications, net policy, the sections of its prompt — which a new
-   automation copies unless the user says otherwise. A `!macro` opening the
-   neighbour's prompt names a shared conventions skill: read it through
-   `/playbooks` before writing anything that must obey it. Done when you can
-   name the event type, its condition fields, and the neighbour you copied
-   from (or that none exists).
-2. **Write the instructions.** Read `references/authoring.md` before writing or
-   editing a prompt, a Devin skill, or a playbook.
-3. **Build the body in a file** with `jq -n` or Write, the prompt passed with
-   `--rawfile` so its newlines survive.
-4. **Create disabled** (`"enabled": false`), then show the user the name,
-   triggers, prompt, limits, and reply targets. Enable with
-   `PATCH {"enabled": true}` once they agree. An edit to an enabled automation
-   and a delete wait for the same agreement, shown as a before/after.
-5. **Verify.** GET it back and compare with what you sent; a schedule shows
-   `next_run_at`. After the first event, `last_invocation.status` and the
-   run's session (`automation_ids=`) are the evidence that it works. The API has no run-now;
-   the app's button has, and its event carries `"_manual": true`.
+1. **ground truth を読む。** `GET /automations/schemas` を 1 回と、依頼にいちばん近い
+   既存の automation (`search=` か `metadata.team=`) を読む。下に出てくる field の
+   疑問はすべて schemas が答える。近い automation はチームの慣習を持っている。
+   名前の prefix、`run_as`、metadata、limits、concurrency、notifications、
+   net policy、prompt の section 構成だ。ユーザーが別の指示をしない限り、新しい
+   automation はそれを写す。近い automation の prompt が `!macro` で始まっていたら、
+   それは共有の慣習 skill の名前だ。それに従うものを書く前に `/playbooks` 経由で読む。
+   event type、その condition の field、写した元の automation (または元が無いこと) を
+   言えるようになったら完了。
+2. **指示を書く。** prompt、Devin skill、playbook を書く前と編集する前に
+   `references/authoring.md` を読む。
+3. **body をファイルに組み立てる。** `jq -n` か Write を使い、prompt は改行が
+   残るように `--rawfile` で渡す。
+4. **無効の状態で作る** (`"enabled": false`)。そのあとユーザーに名前、trigger、
+   prompt、limits、返信先を見せる。同意を得たら `PATCH {"enabled": true}` で
+   有効にする。有効な automation の編集と削除も同じ同意を待ち、before/after で見せる。
+5. **検証する。** GET で取り直して送ったものと比べる。schedule なら `next_run_at` が
+   出る。最初の event のあとは、`last_invocation.status` とその実行の session
+   (`automation_ids=`) が動いている証拠になる。API に run-now は無い。app のボタンには
+   あり、その event は `"_manual": true` を持つ。
 
 ## Request body
 
@@ -98,74 +96,68 @@ set them: both are on Settings > Devin API. A 403 means the principal lacks `Vie
 }
 ```
 
-`name`, `triggers`, `actions`, and `run_as` are required. What the field names
-do not tell you:
+`name`, `triggers`, `actions`, `run_as` は必須。field 名からは読み取れないこと:
 
-- **Conditions** are an OR of AND-groups: `{"any": [{"all": [...]}]}`. Field
-  names and operators come from the schemas' `sources.<source>.<event>.fields`.
-  `null` matches every event; a Slack message trigger still needs a channel or
-  another filter in each group. A bot alert is typically `channel` eq, `text`
-  contains, `sender_type` eq `bot`, `is_thread_reply` eq `false`, replying
-  with `attach_thread`.
-- **Schedules** take one `rrule` condition. A bare `RRULE` is evaluated in
-  UTC; the `DTSTART;TZID=<zone>:19700101T000000\nRRULE:…` form above, which is
-  what the app writes, keeps `BYHOUR` and `BYDAY` in local time. Two cadences
-  are two triggers. A one-off is
-  `DTSTART:20270115T000000Z\nRRULE:FREQ=DAILY;COUNT=1`; it disables itself
-  after firing.
-- **The prompt is the single source of truth.** Repositories, skills, and
-  playbooks are attached by tokens inside it — `@owner/repo`, `@path`,
-  `@skills:name`, `@playbook:id`, `!macro`, `${SECRET_NAME}` — and
-  `session.repos` / `session.playbook_id` are derived from them. An unknown id
-  is a 400. The event payload is appended to the prompt automatically.
-- **Actions**: one `start_session` at most. `message_session` with
-  `"auto_create": true` keeps one long-lived session fed by every event.
-  `monitor_session` stands alone.
-- **`run_as`**: `organization` needs the organization's default service user
-  and drops MCP servers connected personally; `creator` needs a personal access
-  token and hides the automation from other members; `service_user` takes a
-  `service_user_id`.
-- **Where the answer goes** has three separate homes. `triggers[].replies`
-  (`post_response`, `attach_thread`, `notify_thread`; valid verbs per event in
-  `supported_replies`) answers in the triggering thread.
-  `actions[].session.notifications.slack` `{mode, channel_id}` gives a session
-  from a non-Slack trigger a channel. Top-level `notifications` only reports
-  dispatch success or failure.
-- **Limits**: set `max_acu_limit` (per session) and `invocations` explicitly
-  on everything an external event can fire. `concurrency`
-  `{max_concurrent_runs, max_queue_depth}` queues instead; events past the
-  depth are dropped.
-- **Filter before the agent runs**, cheapest first: conditions, then
-  `llm_check` `{filter_prompt}`, then `script_check` `{runtime, source}` when
-  the schemas report `script_check_available`. A schedule whose run usually
-  finds nothing belongs in a script check: the script polls and no session
-  starts on an empty day. Read `references/preflight-script.md` before writing
-  one.
-- **`session_settings.devin_mode`** sizes the agent to the work, from the
-  schemas' `available_devin_modes`: `lite` for a sync or a tally that follows
-  a fixed procedure, `ultra` for the investigation that needs it. `null` is the
-  organization's default.
-- **`session.tags`** group runs across automations — a team, a kind of work —
-  in the session list. One automation's runs need no tag.
-- **Tools**: `tools.mcp_servers` takes marketplace slugs;
-  `tools.slack_channels` adds channels beyond the triggering one.
-  `session_settings.net_policy` starts from the schemas' `default_net_policy`
-  and can only narrow the governing security profile. An automation fed by
-  text anyone can write gets a net policy listing just the hosts its
-  procedure names.
-- **`metadata`** is up to 16 string labels, filterable in the list — the place
-  for ownership (`team`, `repo`).
-- **A `webhook:incoming` trigger** (one per automation) returns its secret once,
-  in the create response. Keep it out of the transcript: redirect the response
-  to a `chmod 600` file, print it with
-  `jq 'del(.triggers[].webhook.secret)'`, and tell the user where the file is.
+- **Conditions** は AND group の OR だ: `{"any": [{"all": [...]}]}`。field 名と
+  operator は schemas の `sources.<source>.<event>.fields` から取る。`null` は
+  すべての event に一致する。ただし Slack の message trigger は、各 group に channel か
+  別の絞り込みが必要だ。bot の alert なら典型は `channel` eq、`text` contains、
+  `sender_type` eq `bot`、`is_thread_reply` eq `false` で、返信は `attach_thread`。
+- **Schedules** は `rrule` の condition を 1 つ取る。素の `RRULE` は UTC で評価される。
+  上の `DTSTART;TZID=<zone>:19700101T000000\nRRULE:…` の形は app が書く形で、
+  `BYHOUR` と `BYDAY` を現地時間のままにする。周期が 2 つなら trigger も 2 つ。
+  1 回きりは `DTSTART:20270115T000000Z\nRRULE:FREQ=DAILY;COUNT=1` で、
+  発火後に自分で無効になる。
+- **prompt が single source of truth だ。** repository、skill、playbook は prompt の
+  中の token で付ける。`@owner/repo`, `@path`, `@skills:name`, `@playbook:id`,
+  `!macro`, `${SECRET_NAME}` だ。`session.repos` と `session.playbook_id` は
+  そこから導かれる。知らない id は 400 になる。event の payload は prompt の末尾に
+  自動で付く。
+- **Actions**: `start_session` は多くて 1 つ。`message_session` に
+  `"auto_create": true` を付けると、長く生きる session 1 つにすべての event を
+  流し込める。`monitor_session` は単独で使う。
+- **`run_as`**: `organization` は organization の default service user が必要で、
+  個人で接続した MCP server は外れる。`creator` は personal access token が必要で、
+  automation がほかのメンバーから見えなくなる。`service_user` は
+  `service_user_id` を取る。
+- **答えの行き先** は別々の場所が 3 つある。`triggers[].replies`
+  (`post_response`, `attach_thread`, `notify_thread`。event ごとに使える動詞は
+  `supported_replies` にある) は、発火元の thread に返す。
+  `actions[].session.notifications.slack` の `{mode, channel_id}` は、Slack 以外の
+  trigger から始まった session に channel を与える。top-level の `notifications` は
+  dispatch の成否だけを報告する。
+- **Limits**: 外部の event で発火しうるものには、`max_acu_limit` (session ごと) と
+  `invocations` を必ず明示する。`concurrency` の
+  `{max_concurrent_runs, max_queue_depth}` は代わりに queue に積む。depth を超えた
+  event は捨てられる。
+- **agent が走る前に絞る。** 安い順に、conditions、次に `llm_check` の
+  `{filter_prompt}`、次に `script_check` の `{runtime, source}` (schemas が
+  `script_check_available` を報告しているとき)。実行してもたいてい何も見つからない
+  schedule は script check に向く。script が poll し、何も無い日は session が
+  始まらない。書く前に `references/preflight-script.md` を読む。
+- **`session_settings.devin_mode`** は agent の大きさを仕事に合わせる。値は schemas の
+  `available_devin_modes` から選ぶ。決まった手順をなぞる sync や集計には `lite`、
+  それが必要な調査には `ultra`。`null` は organization の default。
+- **`session.tags`** は、automation をまたいだ実行を session 一覧でまとめる。
+  チームや仕事の種類などだ。automation 1 つの実行だけなら tag は要らない。
+- **Tools**: `tools.mcp_servers` は marketplace の slug を取る。
+  `tools.slack_channels` は発火元以外の channel を足す。
+  `session_settings.net_policy` は schemas の `default_net_policy` から始まり、
+  上位の security profile を狭めることしかできない。誰でも書ける text が流れ込む
+  automation には、手順に出てくる host だけを並べた net policy を付ける。
+- **`metadata`** は文字列の label を 16 個まで持て、一覧で絞り込める。
+  所有者 (`team`, `repo`) を書く場所だ。
+- **`webhook:incoming` trigger** (automation ごとに 1 つ) は、secret を create の
+  response で 1 回だけ返す。transcript に出さないこと。response を `chmod 600` の
+  ファイルに redirect し、表示は `jq 'del(.triggers[].webhook.secret)'` で行い、
+  ファイルの場所をユーザーに伝える。
 
-## Editing
+## 編集
 
-How a PATCH merges depends on the schemas' `update_semantics`: under
-`merge_patch` omitted members of a sent group keep their value and `null`
-clears; under `replace_groups` a sent group replaces the stored one. Lists
-replace wholesale in both. So send whole groups, built from the current state:
+PATCH の merge のしかたは schemas の `update_semantics` で決まる。`merge_patch` では、
+送った group の中で省いた member は値を保ち、`null` は消す。`replace_groups` では、
+送った group が保存済みの group を置き換える。list はどちらでも丸ごと置き換わる。
+だから、現在の状態から組み立てた group を丸ごと送る:
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/scripts/devin-api.sh" GET "/automations/${id}" > current.json
@@ -175,15 +167,14 @@ jq --rawfile p prompt.md \
 bash "${CLAUDE_SKILL_DIR}/scripts/devin-api.sh" PATCH "/automations/${id}" patch.json
 ```
 
-`llm_check` and `script_check` reject `null`; turn them off with
-`{"enabled": false}` inside the group. Replacing `triggers` keeps a webhook's
-secret; removing and re-adding the webhook trigger mints a new one.
+`llm_check` と `script_check` は `null` を拒否する。止めるときは group の中で
+`{"enabled": false}` にする。`triggers` を置き換えても webhook の secret は残る。
+webhook trigger を消して足し直すと新しい secret が発行される。
 
-## Playbooks and knowledge
+## Playbook と knowledge
 
-Both are being folded into Devin skills, so new instructions go into a skill
-(`references/authoring.md`). The schemas' `skills_serve_playbooks` tells which
-side of the move the account is on: when true, the Playbooks API reads and
-writes the skill each playbook became, and `!macro` and `@playbook:id` still
-resolve. Devin skills themselves have no API — they are files in a repository
-or entries on the Customize page.
+どちらも Devin skill に統合されつつあるので、新しい指示は skill に書く
+(`references/authoring.md`)。schemas の `skills_serve_playbooks` が、その account が
+移行のどちら側にいるかを示す。true なら、Playbooks API は各 playbook が変わった先の
+skill を読み書きし、`!macro` と `@playbook:id` も引き続き解決される。Devin skill
+そのものに API は無い。repository の中のファイルか、Customize page の項目だ。

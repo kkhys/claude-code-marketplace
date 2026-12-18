@@ -1,20 +1,10 @@
 ---
 name: creating-stacked-pr
-description: >-
-  Decide whether a development task should be a stack of dependent PRs —
-  single PR is the default answer — design the layers at reviewable
-  granularity, and build the stack with the gh-stack CLI under this
-  project's conventions ("[main] type: description" titles, draft PRs,
-  assignee kkhys).
+description: 作業を依存する PR の stack にすべきかを判断し（既定は単一の PR）、layer を設計して gh-stack CLI で stack を作る。
 when_to_use: >-
-  Always consult when the user mentions stacked PRs, dependent PRs, or
-  splitting work into multiple PRs — "stacked PR", "スタックPR", "PR分割",
-  "PRを分けて", "段階的にレビューできるように", "gh stack". Also trigger
-  before implementing any large task that spans multiple dependent concerns
-  (schema + API + UI, refactor + feature built on it), or when an existing
-  branch has grown too large to review as one PR and should be split.
-  Includes deciding NOT to stack — consult even to verify that a task is
-  fine as a single PR.
+  stacked PR や PR の分割に触れられたら必ず使う。"スタックPR"、"PR分割"、
+  "PRを分けて"、"gh stack"。大きくなりすぎた branch を分けるとき、単一の PR で
+  よいかの確認にも。
 argument-hint: "[task description | split current branch]"
 allowed-tools:
   - Bash(gh:*)
@@ -33,50 +23,50 @@ allowed-tools:
 
 $ARGUMENTS
 
-If blank, evaluate the task or branch under discussion.
+空なら、議論中の task や branch を評価する。
 
-A stack is one large change split into a chain of dependent PRs, each
-showing only its own layer's diff. The work always proceeds verify → design
-→ build. The verify verdict is the point, and "single PR" is the default
-answer — a stack the reviewer did not need costs more than it saves.
+stack とは、1 つの大きな変更を、依存する PR の鎖に分けたものである。各 PR
+は自分の layer の diff だけを見せる。作業は必ず verify → design → build の
+順に進む。肝心なのは verify の判定で、既定の答えは「単一の PR」である。
+レビュアーに必要のなかった stack は、節約より出費のほうが大きい。
 
-## Phase 1 — Verify: should this task be a stack?
+## Phase 1 — Verify：この task は stack にすべきか
 
-Identify the concerns — a refactoring, a feature, a schema change — the same
-unit `splitting-commit` uses at commit level.
+concern を見つける。refactoring、feature、schema の変更。`splitting-commit`
+が commit の単位で使うのと同じ単位である。
 
-Stack only when all of these hold:
+stack にするのは、次のすべてが成り立つときだけ：
 
-- Two or more concerns, and later ones depend on earlier ones (schema before
-  API, refactor before the feature that uses it)
-- The combined diff is too large for one sitting — roughly 400+ changed
-  lines, or mixed audiences (backend + frontend reviewers)
-- Each layer is independently reviewable — a reviewer could approve the
-  refactor without seeing the feature
+- concern が 2 つ以上あり、後のものが前のものに依存する（API の前に
+  schema、それを使う feature の前に refactor）
+- 合わせた diff が、一度に見るには大きすぎる。おおよそ 400 行以上の変更、
+  またはレビュアーが混在する（backend と frontend）
+- 各 layer が単独で review できる。レビュアーが feature を見ずに refactor
+  を approve できる
 
-Otherwise one PR: a single concern however many files it touches; concerns
-that are independent of each other (separate PRs, not a stack); a small
-total diff (two 60-line layers are overhead); layers with no semantic
-boundary (splitting by file count is not splitting by concern).
+それ以外は 1 つの PR にする。何 file に触っても concern が 1 つのもの。
+互いに独立した concern（stack ではなく別々の PR）。diff の合計が小さい
+もの（60 行の layer 2 つは手間が増えるだけ）。意味の境界がない layer
+（file の数で分けるのは、concern で分けることではない）。
 
-State the verdict with its reasoning before touching git — "3 dependent
-concerns, ~800 lines → stack of 3" or "single concern → normal PR" — and
-hand a non-stack to the usual commit / PR flow.
+git に触る前に、判定とその理由を述べる。"3 dependent concerns, ~800 lines
+→ stack of 3" や "single concern → normal PR" のように。stack にしない
+ものは、通常の commit / PR の流れに渡す。
 
-## Phase 2 — Design the layers
+## Phase 2 — Layer を設計する
 
-- Dependency order: shared types, schema, utilities low; API, UI,
-  integration high. Code in a layer uses only its own layer and lower ones.
-- One concern per layer. Tests ship with the code they verify, and every
-  layer compiles and passes with only the layers below it present, because
-  CI runs per PR.
-- 2–5 layers of roughly 100–400 changed lines. More than 6 usually means
-  two features — two stacks. Semantic boundaries win over line counts.
-- Branch names follow `creating-branch-name`, each layer with its own type,
-  so a stack reads `refactor/extract-validation → feature/add-profiles →
-  docs/document-profiles`.
+- 依存の順：共有の type、schema、utility が下。API、UI、integration が上。
+  ある layer の code は、自分の layer とそれより下の layer だけを使う。
+- 1 layer に 1 concern。test は、それが検証する code と一緒に出す。どの
+  layer も、自分より下の layer だけがある状態で compile でき、test が通る
+  こと。CI は PR ごとに走るからである。
+- 2〜5 layer、それぞれおおよそ 100〜400 行の変更。6 を超えるなら、たいてい
+  feature が 2 つあり、stack も 2 つである。行数より意味の境界を優先する。
+- branch 名は `creating-branch-name` に従い、layer ごとにその type を
+  付ける。stack は `refactor/extract-validation → feature/add-profiles →
+  docs/document-profiles` のように読める。
 
-Show the plan and wait for approval before creating anything:
+何かを作る前に plan を見せ、承認を待つ：
 
 ```
 Stack plan (bottom → top, base: main):
@@ -87,46 +77,48 @@ Stack plan (bottom → top, base: main):
 
 ## Phase 3 — Build
 
-Every `gh stack` command comes from the `gh-stack` skill — invoke it before
-the first one. It carries the non-interactive forms (`init <branch>`,
-`add <branch>`, `submit --auto`, `view --json`), the exit codes, rebase
-conflict recovery, and the recipes for splitting a branch that already
-holds mixed commits. Without that skill, install the extension
-(`gh extension install github/gh-stack`) and read `gh stack --help`.
+`gh stack` の command はすべて `gh-stack` skill から取る。最初の command の
+前にそれを呼ぶ。そこに、非対話の形（`init <branch>`、`add <branch>`、
+`submit --auto`、`view --json`）、exit code、rebase の conflict からの復旧、
+commit が混ざった既存の branch を分ける手順がある。その skill がなければ、
+extension を入れ（`gh extension install github/gh-stack`）、
+`gh stack --help` を読む。
 
-Implement bottom-up: `gh stack init <branch-1>`, commit layer 1 with
-`formatting-commit`, `gh stack add <branch-2>`, and so on. A change that
-belongs to a lower layer is committed there (`gh stack checkout`, commit,
-`gh stack rebase --upstack`), never left in a higher branch where it lands
-in the wrong PR. Before splitting an existing branch, keep a safety ref:
-`git branch backup/<name>`.
+下から順に実装する。`gh stack init <branch-1>`、`formatting-commit` で
+layer 1 を commit、`gh stack add <branch-2>`、と続ける。下の layer に属する
+変更は、そこで commit する（`gh stack checkout`、commit、
+`gh stack rebase --upstack`）。上の branch に残すと、間違った PR に入って
+しまう。既存の branch を分ける前に、安全のための ref を残す：
+`git branch backup/<name>`。
 
-## Phase 4 — Submit and apply project conventions
+## Phase 4 — Submit して、プロジェクトの規約を当てる
 
-`gh stack submit --auto` pushes every branch and opens draft PRs with
-commit-derived titles. Immediately bring each PR in line with `creating-pr`
-(title format, type, body, assignee) via `gh pr edit`:
+`gh stack submit --auto` は、すべての branch を push し、commit から作った
+title で draft PR を開く。すぐに `gh pr edit` で、各 PR を `creating-pr`
+（title の形式、type、body、assignee）に合わせる：
 
 ```bash
 gh pr edit <number> --title "[main] refactor: extract validation helpers" --add-assignee kkhys
 ```
 
-Two stack-specific rules on top of `creating-pr`:
+`creating-pr` に加えて、stack に固有の規則が 2 つある：
 
-- Title brackets name the stack's base (`[main]`), not the PR's direct
-  parent. GitHub evaluates every PR against the stack base and retargets
-  on partial merge, so `[main]` stays correct for the stack's lifetime.
-- Each PR's type and body cover its own layer only. The stack map already
-  shows the whole; do not repeat it per body.
+- title の角括弧には、PR の直接の親ではなく、stack の base（`[main]`）を
+  書く。GitHub はすべての PR を stack の base に対して評価し、部分的に
+  merge されると向き先を付け替える。だから `[main]` は stack が存在する
+  あいだずっと正しい。
+- 各 PR の type と body は、自分の layer だけを扱う。全体は stack map が
+  すでに見せているので、body ごとに繰り返さない。
 
-Finish by listing all PR URLs bottom → top, one line each.
+最後に、すべての PR の URL を下から上へ、1 行ずつ並べる。
 
-## Fallback: stacked PRs unavailable
+## Fallback：stacked PR が使えないとき
 
-If `gh stack submit` exits 9 (feature not enabled for the repository) or the
-extension cannot be installed, build a manual chain with the same layers:
-push each branch and `gh pr create --base <branch below> --draft
---assignee kkhys` with `[main]` titles. Say what is lost — no stack map, no
-atomic merge, and after each merge the next PR is retargeted to main by
-hand unless the merged head branch is deleted. `gh stack link <b1> <b2> ...`
-upgrades the chain in place once the feature is enabled.
+`gh stack submit` が 9 で終了した（repository でこの機能が有効でない）とき、
+または extension を入れられないときは、同じ layer で手動の鎖を作る。各
+branch を push し、`[main]` の title で `gh pr create --base <branch below>
+--draft --assignee kkhys` を実行する。何が失われるかを伝える。stack map
+がない、まとめての merge ができない、merge のたびに次の PR を手で main に
+向け直す必要がある（merge 済みの head branch を消した場合を除く）。機能が
+有効になったら、`gh stack link <b1> <b2> ...` でその鎖をそのまま stack に
+できる。

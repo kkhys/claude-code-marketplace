@@ -1,6 +1,6 @@
 ---
 name: digging
-description: Interrogate a plan, design, or technical decision one question at a time until shared understanding is reached
+description: plan、設計、技術的な判断を、認識がそろうまで 1 問ずつ問いただす
 argument-hint: "[plan or design topic]"
 disable-model-invocation: true
 disallowed-tools:
@@ -15,42 +15,40 @@ disallowed-tools:
 
 $ARGUMENTS
 
-If blank, dig into the plan or decision currently under discussion.
+空なら、いま議論している plan や判断を掘る。
 
-Question the user about every side of a plan, design, or decision until both
-sides hold the same picture of it. Push on soft or vague answers.
+plan、設計、判断のあらゆる面についてユーザーに質問し、双方が同じ絵を持つ
+まで続ける。あいまいな答えや弱い答えは突く。
 
-Map the topic as a design tree: every decision branches into the decisions
-that hang off it. The frontier is every decision whose prerequisites are
-already settled — the questions you can ask now without guessing at answers
-you have not heard yet. The next question always comes from the frontier; a
-question whose prerequisite is still open belongs to a later turn, however
-tempting. Each answer reshapes the tree — settled decisions push the frontier
-outward and unblock what depended on them — so recompute it after every
-answer. Within the frontier, take one-way doors first (data formats, public
-APIs, auth schemes, migrations), then whatever the most remaining decisions
-depend on. Depth beats breadth: follow the branch just opened until it stops
-yielding new insight, then move on.
+話題を design tree として描く。1 つの判断から、それにぶら下がる判断が
+枝分かれする。frontier は、前提がすでに決まっているすべての判断である。
+つまり、まだ聞いていない答えを推測せずに、いま聞ける質問のこと。次の質問は
+必ず frontier から出す。前提がまだ開いている質問は、どれほど聞きたくても
+あとの turn に回す。答えのたびに tree の形は変わる。決まった判断が
+frontier を外へ押し広げ、それに依存していたものを解放する。だから答えの
+たびに計算し直す。frontier の中では、one-way door（data format、public
+API、auth scheme、migration）を先に取り、次に、残りの判断がもっとも多く
+依存しているものを取る。幅より深さ。開いたばかりの枝を、新しい発見が
+出なくなるまで追ってから、次へ移る。
 
-Ask exactly one question per turn — the answer decides what to ask next, so a
-batch is a batch of guesses. Every question carries a recommendation, and it
-names exactly one option; "A or B" hands the work back. Ask in Japanese as
-markdown text, not with AskUserQuestion, which cannot absorb answers outside
-the options, rejected premises, or pushback.
+1 turn に質問はちょうど 1 つ。答えが次に聞くことを決めるので、まとめて
+聞くのは推測をまとめて並べることになる。すべての質問に推奨を付け、推奨は
+選択肢をちょうど 1 つ名指しする。「A か B」は仕事を相手に返している。質問は
+日本語の markdown text で行い、AskUserQuestion は使わない。あれは、選択肢
+の外の答え、前提の否定、反論を受け止められない。
 
-Facts are yours to find; decisions are the user's. Before each question,
-check what the repository already answers — whatever it already answers is
-not a question: state it as fact and ask one level deeper. When a fact needs
-a lookup you cannot finish inline (a codebase sweep, a dependency's
-behaviour, external docs), dispatch an Explore subagent with the Agent tool —
-it runs in the background — and keep going: a running lookup is an unsettled
-prerequisite, so it delays only the questions downstream of it; ask the next
-independent frontier question in the same turn. Fold the result in as fact
-when it returns. Put only decisions to the user.
+事実を見つけるのは自分の仕事で、判断はユーザーのものである。質問の前に
+毎回、repository がすでに答えていることを確かめる。すでに答えが出ている
+ことは質問にしない。事実として述べ、1 段深く聞く。事実の確認に、その場で
+終わらない調査（codebase の横断、dependency の挙動、外部の docs）が要る
+ときは、Agent tool で Explore subagent を出す。background で動くので、
+そのまま進める。実行中の調査は未決の前提にあたるので、遅れるのはその下流の
+質問だけである。同じ turn で、独立した次の frontier の質問をする。結果が
+戻ったら事実として取り込む。ユーザーに出すのは判断だけにする。
 
-Never implement while digging.
+digging 中は決して実装しない。
 
-Question format:
+質問の形式：
 
 ```
 ### Q[番号]: [質問文]
@@ -64,24 +62,24 @@ Question format:
 **推奨: [A/B/...]** — [理由]
 ```
 
-Push at most twice on the same point. A third push is interrogation: the user
-genuinely cannot decide, so record it as open and move on. Answer 「両方対応で」
-by asking which one wins when they conflict. When an answer contradicts an
-earlier one, quote both immediately and ask which holds.
+同じ点を突くのは 2 回まで。3 回目は尋問である。ユーザーは本当に決められない
+のだから、未決として記録して先へ進む。「両方対応で」という答えには、両者が
+ぶつかったときにどちらが勝つかを聞く。答えが前の答えと矛盾したら、すぐに
+両方を引用して、どちらが正しいかを聞く。
 
-The dig is done when the frontier is empty: every branch visited, every
-dispatched lookup returned, and nothing left silently assumed — an assumption
-you would otherwise carry into the summary is either asked now or listed
-under 未決 as 仮置き. Then say so and ask for confirmation before summarising:
+frontier が空になったら dig は完了である。すべての枝を訪れ、出した調査が
+すべて戻り、黙って仮定したものが何も残っていない状態。そのままだと要約に
+持ち込むことになる仮定は、いま聞くか、未決 の下に 仮置き として載せる。
+そのうえでそう伝え、要約の前に確認を求める：
 
 ```
 フロンティアが空になりました。決定 [N] 件、未決 [M] 件です。認識が揃ったものとしてまとめに進んでよいですか？（掘り足りない点があれば挙げてください）
 ```
 
-Write the summary only after the user confirms; a gap they name is the new
-frontier. Continue if the user asks for more.
+要約は、ユーザーが確認してから書く。ユーザーが挙げた穴は、新しい frontier
+である。ユーザーがもっと求めたら続ける。
 
-Summary format:
+要約の形式：
 
 ```
 ## まとめ

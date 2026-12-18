@@ -1,6 +1,6 @@
 ---
 name: recording-pr-qa
-description: Run a PR's manual test in a headless browser, capture each case as a screenshot or a captioned video with an in-video console, and place the evidence with the case list in the PR description — in the repository's template sections when it has them — or, on a PR the user reviews, in their pending review
+description: PR の manual test を headless browser で実行し、case ごとに screenshot か字幕付きの video を撮り、case の一覧と一緒に PR の description (review する PR では自分の pending review) に置く
 argument-hint: "[PR number | PR URL] [--url <base URL>] [--review] [--post] [--video-only]"
 disable-model-invocation: true
 allowed-tools:
@@ -23,15 +23,14 @@ allowed-tools:
 
 # Recording PR QA
 
-Do the PR's manual test the way a reviewer would, in a headless browser, and
-leave on the PR what the reviewer needs: the list of cases with what was
-observed, and evidence that reads without sound. A case whose observable is
-a state gets a screenshot; one whose observable is a transition gets a
-chapter of one video — a chapter card per case, a caption card saying what
-is being done and what to expect, a progress bar over the cases, a
-checklist that ticks as each check reads the page, a pointer that travels to each
-click, keycaps for what is typed, and a closing card with the tally. Headless draws nothing
-on the user's screen, so they keep working while it records.
+PR の manual test を、reviewer がするのと同じやり方で headless browser の中で行い、
+reviewer が必要とするものを PR に残す。観察したことを添えた case の一覧と、
+音が無くても読める証拠だ。observable が state の case には screenshot を撮る。
+observable が transition の case は、1 本の video の chapter にする。video には、
+case ごとの chapter card、何をしていて何を期待するかを言う caption card、case 全体の
+progress bar、check が page を読むたびに印が付く checklist、click のたびに
+そこへ動く pointer、打った key の keycap、集計を出す closing card が入る。
+headless はユーザーの画面に何も描かないので、録画中もユーザーは作業を続けられる。
 
 ## PR context
 
@@ -40,64 +39,58 @@ on the user's screen, so they keep working while it records.
 - Viewer: !`gh api user --jq .login 2>/dev/null || echo "unknown"`
 - CLI: !`command -v playwright-cli || echo "playwright-cli not on PATH"`
 
-An argument naming a PR wins over the current branch; fetch the same fields
-for it. `--url` names the environment and skips the choice in step 2.
-`--review`, or an `author.login` other than the viewer, places the report
-in the user's pending review instead of the PR body (step 6). `--post`
-posts the report without the confirmation in step 6. `--video-only` makes
-the video and stops: every case is a chapter, a state held on screen
-instead of a screenshot, nothing is placed on the PR, and the report gives
-the MP4's path. Without
-`playwright-cli` on PATH, a project that depends on playwright carries the
-same CLI as `npx --no-install playwright cli`. The scratch directory is the
-session's scratchpad, or `mktemp -d` without one: outside the repository,
-so nothing the run writes lands in a commit.
+引数が PR を指していれば、現在の branch より優先する。その PR について同じ field を
+取る。`--url` は環境を指定し、step 2 の選択を飛ばす。`--review` を付けたとき、
+または `author.login` が viewer と違うときは、report を PR body ではなく
+ユーザーの pending review に置く (step 6)。`--post` は step 6 の確認なしで report を
+投稿する。`--video-only` は video を作って止まる。すべての case が chapter になり、
+state は screenshot の代わりに画面に保たれ、PR には何も置かず、report は MP4 の
+path を伝える。`playwright-cli` が PATH に無くても、playwright に依存する project は
+同じ CLI を `npx --no-install playwright cli` として持っている。scratch directory は
+session の scratchpad で、無ければ `mktemp -d` で作る。repository の外なので、
+実行が書くものは commit に入らない。
 
 ## Steps
 
-1. Read the change: `gh pr view <pr> --json title,body,files`,
-   `gh pr diff <pr>`, then the touched files. Turn it into numbered cases,
-   each one action a person can perform and one observable a person can
-   see — rows added, a button gone, focus moved — plus the data the case
-   needs (a list of 30 to paginate by 10). A body with a
-   `### Test Cases (AI-Suggested)` list is the starting point: each item
-   becomes a case, or goes to the not-checked list with the reason a
-   headless browser cannot do it (a desktop app, another device, a wait the
-   server measures). Name each case's observable: a state — a colour, a
-   text, a layout, a variant to set beside its siblings — is filmed as a
-   screenshot; a transition — rows loading, a bar closed and staying closed
-   across a navigation, a position restored — is filmed as video. Done when
-   every user-visible behaviour the PR adds or changes has a case. A PR
-   with nothing to see in a browser (CI, docs, a refactor with no behaviour
-   change) gets no evidence: say so and stop.
+1. 変更を読む。`gh pr view <pr> --json title,body,files`、`gh pr diff <pr>`、
+   それから触られたファイルを読む。それを番号付きの case にする。各 case は、
+   人ができる action 1 つと、人が見られる observable 1 つ (行が増えた、ボタンが
+   消えた、focus が移った) に、その case に必要な data (10 件ずつ paginate するための
+   30 件の list) を加えたものだ。body に `### Test Cases (AI-Suggested)` の list が
+   あれば、そこから始める。各項目は case になるか、headless browser でできない理由
+   (desktop app、別の device、server が測る待ち時間) を付けて not-checked の list に
+   入る。各 case の observable に名前を付ける。state (色、text、layout、兄弟と
+   並べて見る variant) は screenshot で撮る。transition (行の読み込み、閉じた bar が
+   navigation をまたいで閉じたまま、位置の復元) は video で撮る。PR が足すか変える
+   ユーザーに見える behaviour のすべてに case が付いたら完了。browser で見えるものが
+   無い PR (CI、docs、behaviour の変わらない refactor) には証拠を作らない。
+   そう伝えて止まる。
 
-2. Pick the environment — first match wins, and the reason goes in the
-   report:
-   - `--url`.
-   - A preview already built for this head: a URL the body names as the
-     preview (`Testing Environment(s)`, the test procedure), a deployment
-     whose `sha` is `headRefOid` with a success status carrying an
-     `environment_url`
-     (`gh api repos/{owner}/{repo}/deployments?sha=<headRefOid>`, then its
-     statuses), a check run whose `detailsUrl` is a preview, or a bot
-     comment with a preview URL posted after the head commit. A preview of
-     an older commit is not this PR.
-   - The production site, for a merged PR only: the `site` or `homepage`
-     the project declares. Production is read-only — no form submits, no
-     writes — and the analytics the site loads are blocked before the first
-     action: `playwright-cli route "<pattern>" --status=204`, the pattern
-     taken from `requests` after the first page load.
-   - Local otherwise: `git worktree add <scratch>/wt <headRefOid>`, install
-     when the lockfile changed, then build and serve the way the project's
-     CLAUDE.md and package scripts say — a production build behind the
-     preview server when the feature lives in build output (a search index,
-     static pages), the dev server otherwise. Done when `curl` gets 200 from
-     the URL and the page shows something the PR added.
+2. 環境を選ぶ。最初に当てはまったものを使い、その理由を report に書く:
+   - `--url`。
+   - この head のためにすでに build された preview。body が preview として挙げる
+     URL (`Testing Environment(s)`、test の手順)、`sha` が `headRefOid` で、
+     `environment_url` を持つ success の status がある deployment
+     (`gh api repos/{owner}/{repo}/deployments?sha=<headRefOid>` と、その statuses)、
+     `detailsUrl` が preview の check run、head commit のあとに投稿された
+     preview URL 付きの bot comment のどれかだ。古い commit の preview は、
+     この PR ではない。
+   - production の site。merge 済みの PR に限る。project が宣言している `site` か
+     `homepage` を使う。production は読み取り専用で、form の送信も書き込みもしない。
+     site が読み込む analytics は、最初の action の前に block する:
+     `playwright-cli route "<pattern>" --status=204`。pattern は、最初の page load の
+     あとの `requests` から取る。
+   - それ以外は local。`git worktree add <scratch>/wt <headRefOid>` のあと、
+     lockfile が変わっていれば install し、project の CLAUDE.md と package の
+     scripts が言うとおりに build して serve する。feature が build の出力の中に
+     あるとき (search index、static page) は production build を preview server で、
+     それ以外は dev server で出す。`curl` がその URL から 200 を受け取り、page に
+     PR が足したものが出ていれば完了。
 
-   A login the cases need is the user's own. The state file is
-   `${XDG_STATE_HOME:-$HOME/.local/state}/recording-pr-qa/<host>.json`;
-   when it is missing, or a load lands on the login page, sign in once in a
-   headed window:
+   case に必要な login は、ユーザー自身のものだ。state file は
+   `${XDG_STATE_HOME:-$HOME/.local/state}/recording-pr-qa/<host>.json` に置く。
+   それが無いとき、または読み込んでも login page に着くときは、headed の window で
+   1 回 sign in してもらう:
 
    ```bash
    mkdir -p -m 700 <state file's directory>
@@ -107,14 +100,14 @@ so nothing the run writes lands in a commit.
    playwright-cli -s=qa-login close
    ```
 
-   The file carries the session cookie: it stays in that directory, never
-   in a repository. `-m 700` keeps the directory private: `state-save`
-   would create it with the default mode, and writes the file with the
-   default mode before the `chmod`. Google may refuse to sign in to a
-   browser under automation; the ID and password form is the sure path.
+   このファイルは session cookie を持つ。その directory に置いたままにし、
+   repository には決して入れない。`-m 700` は directory を private に保つ。
+   これが無いと `state-save` は directory を default の mode で作り、`chmod` の前に
+   ファイルを default の mode で書いてしまう。Google は automation 下の browser での
+   sign in を拒むことがある。確実なのは ID と password の form だ。
 
-3. Rehearse without recording. One named session, kept to the end, opened
-   with a config written to the scratch directory:
+3. 録画せずに rehearsal する。名前付きの session を 1 つ、最後まで保つ。scratch
+   directory に書いた config で開く:
 
    ```json
    {
@@ -138,68 +131,64 @@ so nothing the run writes lands in a commit.
    playwright-cli -s=qa-<pr> eval "() => [devicePixelRatio, innerWidth, innerHeight]" --raw   # 2, 1280, 900
    ```
 
-   `channel: chrome` runs the installed Google Chrome, so nothing is
-   downloaded. `ignoreDefaultArgs` restores bfcache, which Playwright turns
-   off and a case riding on `history.back()` needs. `initScript` gives every
-   page `window.__qa` (below) before any of its own scripts; what the body's
-   test procedure sets up by hand before the app starts — a user agent
-   pasted into the console, a flag written to storage — is a second file in
-   that list, so every page starts in that state. The init script is read
-   when the session opens: after editing a file in that list, `close` and
-   `open` again. `outputDir` keeps the files `snapshot` writes out of the
-   repository; `--filename` paths stay relative to the working directory, so
-   they are written absolute.
+   `channel: chrome` は install 済みの Google Chrome を使うので、何も download
+   されない。`ignoreDefaultArgs` は bfcache を元に戻す。Playwright はこれを切るが、
+   `history.back()` に乗る case には必要だ。`initScript` は、page 自身の script より
+   前に、すべての page へ `window.__qa` (下で説明) を与える。body の test の手順が
+   app の起動前に手で用意するもの (console に貼る user agent、storage に書く flag) は、
+   その list の 2 つ目のファイルにする。そうすれば、すべての page がその状態で始まる。
+   init script は session を開くときに読まれる。その list のファイルを編集したら、
+   `close` して `open` し直す。`outputDir` は `snapshot` が書くファイルを repository の
+   外に保つ。`--filename` の path は working directory からの相対のままなので、
+   絶対 path で書く。
 
-   Retina density comes from the browser: `--force-device-scale-factor=2`
-   makes every CSS pixel two device pixels, and the screencast records
-   2560x1800 for the 1280x900 viewport. It holds only while Playwright
-   emulates nothing — `viewport: null` in the config and no `resize`, either
-   of which sets a device scale of 1 and halves the video's density. The
-   `eval` above reads 2, 1280, 900; `--window-size` is the window, 87 px
-   taller than the viewport it leaves. The page is not zoomed: rects, scroll
-   offsets and media queries are the ones the user's browser has, and what
-   the app positions from a measured rect — a tooltip, a popover, a menu —
-   lands where it does for the user.
+   Retina の密度は browser から得る。`--force-device-scale-factor=2` は CSS pixel 1 つを
+   device pixel 2 つにし、screencast は 1280x900 の viewport を 2560x1800 で録る。
+   これが保たれるのは、Playwright が何も emulate していない間だけだ。config の
+   `viewport: null` と、`resize` を呼ばないことが条件で、どちらかが崩れると
+   device scale が 1 になり、video の密度が半分になる。上の `eval` は 2, 1280, 900 を
+   読む。`--window-size` は window の大きさで、残る viewport より 87 px 高い。
+   page は zoom されていない。rect、scroll の offset、media query はユーザーの
+   browser と同じで、app が測った rect から位置を決めるもの (tooltip、popover、
+   menu) は、ユーザーの画面と同じ場所に出る。
 
-   A mobile or narrow-width case stays in this session: `__qa.device(390,
-   844, 'iPhone 15')` puts the page in a frame of that size on a plain
-   stage. Media queries see the frame's width, the cards move beside the
-   device instead of over it, and a second call with another size resizes
-   the frame on film; `__qa.device()` returns to the full page. While the
-   stage is up, `__qa.point`, `__qa.scroll` and `__qa.frame()` — the
-   device's document, for the checks — address the device, `type` and
-   `press` go to its focused field, and a click goes through a frame
-   locator: `run-code "async page => { await
-   page.frameLocator('#qa-device').locator('<selector>').click(); }"`. The
-   frame is same-origin, so the login holds. A site that forbids framing
-   itself (`X-Frame-Options: DENY`, `frame-ancestors 'none'`), or a case
-   that depends on the mobile user agent or on touch, is a second session
-   instead — `--window-size=<width>,<height + 87>` and
-   `contextOptions.userAgent` in its config — filmed as its own video.
+   mobile や幅の狭い case も、この session のまま行う。`__qa.device(390,
+   844, 'iPhone 15')` は、page をその大きさの frame に入れて無地の stage に置く。
+   media query は frame の幅を見て、card は device の上ではなく横に移る。別の
+   大きさでもう一度呼ぶと、録画の中で frame の大きさが変わる。`__qa.device()` で
+   全面の page に戻る。stage が出ている間、`__qa.point`、`__qa.scroll`、
+   `__qa.frame()` (check 用の、device の document) は device を対象にし、`type` と
+   `press` は device の中で focus している field に届く。click は frame locator を
+   通す: `run-code "async page => { await
+   page.frameLocator('#qa-device').locator('<selector>').click(); }"`。frame は
+   same-origin なので login は保たれる。自分自身を frame に入れることを禁じている
+   site (`X-Frame-Options: DENY`、`frame-ancestors 'none'`) や、mobile の user agent か
+   touch に依存する case は、代わりに 2 つ目の session にする。その config に
+   `--window-size=<width>,<height + 87>` と `contextOptions.userAgent` を書き、
+   別の video として撮る。
 
-   A wait the case needs (three minutes idle) is Playwright's clock:
-   `run-code "async page => { await page.clock.install() }"` before that
-   case's `goto`, then `page.clock.fastForward('03:00')` at the wait; a wait
-   the server measures cannot be shortened and goes to the not-checked list.
-   Walk every case with `snapshot`, `find` and `eval`, and write down for
-   each a selector for every target (`eval "el => el.outerHTML" <ref>` shows
-   what to select by — refs are renumbered on every navigation, `e10`
-   becomes `f2e10`), the exact commands, and the `eval` that reads its
-   observable from the DOM. A check reads what the person sees — the same
-   card at the same height — not a number the browser keeps: `scrollY` moved
-   42 px on a bfcache return while the view stayed put. During rehearsal,
-   check a click's pointer and rings against its target. Done when each case
-   has run once and its check reads the right state — or the failure is
-   understood.
+   case に必要な待ち時間 (3 分間の idle) は Playwright の clock で進める。その case の
+   `goto` の前に `run-code "async page => { await page.clock.install() }"` を行い、
+   待つところで `page.clock.fastForward('03:00')` を呼ぶ。server が測る待ち時間は
+   縮められないので、not-checked の list に入れる。
+   `snapshot`、`find`、`eval` ですべての case をたどり、case ごとに次を書き留める。
+   すべての target の selector (`eval "el => el.outerHTML" <ref>` で何を手がかりに
+   選べるかが分かる。ref は navigation のたびに振り直され、`e10` は `f2e10` になる)、
+   正確なコマンド、observable を DOM から読む `eval` だ。check は、browser が持って
+   いる数値ではなく、人が見ているもの (同じ card が同じ高さにある) を読む。
+   bfcache で戻ったとき、見た目は動いていないのに `scrollY` は 42 px 動いていた。
+   rehearsal の間に、click の pointer と ring が target に合っているかを確かめる。
+   各 case を 1 回実行し、その check が正しい状態を読んだら完了。または、失敗の
+   理由が分かったら完了。
 
-4. Capture from one script. Write the rehearsed commands to `qa.sh` and run
-   it in a single Bash call: a command takes well under a second, so the
-   only pauses on film are the ones written in — the time between separate
-   tool calls would be still video. Give that call a `timeout` above the
-   script's run time, its holds plus about a second per command: the
-   two-minute default kills it mid-run. The script starts with `goto <url>`
-   and `eval "() => __qa.clear()" --raw`, names targets by selector, and
-   takes the states first, then the transitions as one video:
+4. 1 つの script から capture する。rehearsal したコマンドを `qa.sh` に書き、
+   1 回の Bash 呼び出しで実行する。コマンド 1 つは 1 秒よりずっと短いので、
+   録画に入る間は、書き込んだものだけになる。tool 呼び出しを分けると、その間の
+   時間が止まった映像になる。その呼び出しには、script の実行時間 (hold の合計に
+   コマンド 1 つあたり約 1 秒を足したもの) より長い `timeout` を与える。default の
+   2 分では途中で殺される。script は `goto <url>` と
+   `eval "() => __qa.clear()" --raw` で始め、target は selector で指し、先に state を
+   撮ってから、transition を 1 本の video として撮る:
 
    ```bash
    # a state: the element that holds it, so the cards stay out of frame
@@ -229,172 +218,157 @@ so nothing the run writes lands in a commit.
    playwright-cli -s=qa-<pr> close
    ```
 
-   A screenshot is the element that holds the state — the app frame, the
-   banner — and `--hires` saves device pixels, so it lands at Retina
-   density. The pointer is the overlay's own, since Playwright's cannot be
-   sized: `video-start` takes no `--cursor`, and `showActions` goes through
-   `run-code` with `cursor: 'none'`, which the CLI's flag cannot say. The
-   action callout and the target highlight are Playwright's, styled to the
-   cards' palette. A case whose observable is motion itself (a drag, an
-   animation) is worth `--fps 60`. `window.__qa` (`scripts/qa-overlay.js`)
-   draws in the top layer, above the app's own dialogs, where the page
-   cannot see it — inert, aria-hidden, closed shadow root, absent from
-   snapshots — and survives navigations:
+   screenshot は、state を持つ要素 (app の frame、banner) を撮る。`--hires` は
+   device pixel で保存するので、Retina の密度になる。pointer は overlay 自身の
+   ものだ。Playwright の pointer は大きさを変えられないので、`video-start` には
+   `--cursor` を付けず、`showActions` は `cursor: 'none'` を付けて `run-code` 経由で
+   呼ぶ。CLI の flag ではこれを指定できない。action の callout と target の
+   highlight は Playwright のもので、card の palette に合わせて style を付けている。
+   observable が動きそのものの case (drag、animation) は `--fps 60` にする価値がある。
+   `window.__qa` (`scripts/qa-overlay.js`) は top layer に描く。app 自身の dialog より
+   上で、page からは見えない場所だ。inert、aria-hidden、closed shadow root で、
+   snapshot にも出ず、navigation をまたいで残る:
 
-   - `clear()` — resets everything; run it first. `cases(total)` — how many
-     chapters the video has: each chapter fills one segment of the progress
-     bar on the caption and chapter cards, and the current segment fills at
-     a constant speed — the previous case's pace — until the case's last
-     planned check closes it.
-   - `chapter(title, detail, hold)` — a centered chapter card, with a ring
-     around the number that closes as the hold runs out; resolves after the
-     card has faded. A leading `<n>.` is shown as the number. It starts the
-     case: the checklist and the console are emptied.
-   - `step(title, detail, hold)` — caption card, as wide as its text; a
-     leading `ケース <n>:` is shown as a badge, and a `\n` in `detail` puts the
-     expectation on its own line. Resolves after `hold` ms so the viewer
-     reads it before the action; left out, `hold` grows with the text (about
-     nine characters a second, 1.2 to 4 s; a chapter 1.5 to 3.5 s), so short
-     captions keep the video short.
-   - `point(selector)` — glides the pointer to the element's centre and
-     resolves on arrival; a click without it lands before the pointer does.
-     A CSS selector, quoted for the shell: `[href=\"#id\"]`. Mouse-down dips
-     the pointer and spreads two rings on its own.
-   - `scroll(to)` — eases the page to `'top'`, `'bottom'`, a y offset or a
-     selector, where `scrollTo` or a wheel command would cut to the new
-     position. Any scroll, the app's own jumps included, shows a rail on the
-     right edge with the position and the direction.
-   - `plan(label, …)` — lists the case's checks in the checklist card, on
-     the right, before they run, so the viewer sees what will be verified.
-     `check(label, actual, expected)` — ticks the row with that label and
-     writes what was read beside it, green, or red with `(expected …)`; a
-     label `plan` did not list gets a row of its own. Returns `{ pass,
-     actual }`; `expected` is a value, a predicate, or absent for a truthy
-     check.
-   - The console is the page's own output — `console.log/info/warn/error`,
-     uncaught errors, and `log(text)` — under the checklist, and hidden
-     unless a case needs it: `console('open')` keeps a tall one on screen
-     for a case whose observable is what the console says, `console('auto')`
-     shows a small one while it has lines.
-   - Keys show as keycaps on top of the caption card on their own — from
-     `type` and `press`, not `fill`, which sets the value without key
-     events; a password field shows dots.
-   - `device(width, height, label)`, `frame()` — the device stage of step 3.
-   - `finish()` — the closing card: the tally of every check since
-     `clear()`, with confetti when none failed. Run it once, last.
-   - `place("top")` when the cards would hide the element under test;
-     `hide()` / `show()` take the overlay out of frame and back. The cards
-     turn light on a dark page.
-5. Convert and look. Read every PNG. For the video:
+   - `clear()`: すべてを reset する。最初に実行する。`cases(total)`: video の
+     chapter の数。各 chapter は、caption card と chapter card にある progress bar の
+     segment 1 つを埋める。現在の segment は一定の速さ (前の case の pace) で
+     埋まっていき、その case の最後の計画した check が閉じる。
+   - `chapter(title, detail, hold)`: 中央の chapter card。番号の周りの ring が、
+     hold が尽きるのに合わせて閉じる。card が fade したあとに resolve する。先頭の
+     `<n>.` は番号として表示される。これが case を始める。checklist と console は
+     空になる。
+   - `step(title, detail, hold)`: caption card。幅は text に合わせる。先頭の
+     `ケース <n>:` は badge として表示され、`detail` の中の `\n` は期待を別の行に置く。
+     `hold` ms のあとに resolve するので、見る人は action の前に読める。省くと、
+     `hold` は text の長さで伸びる (1 秒に約 9 文字で、1.2 から 4 秒。chapter は
+     1.5 から 3.5 秒)。だから、短い caption なら video も短く済む。
+   - `point(selector)`: pointer を要素の中心まで滑らせ、着いたら resolve する。
+     これなしの click は pointer より先に当たる。CSS selector で、shell 向けに
+     quote する: `[href=\"#id\"]`。mouse-down では、pointer が自分で沈み、ring を
+     2 つ広げる。
+   - `scroll(to)`: page を `'top'`、`'bottom'`、y の offset、selector のどれかまで
+     なめらかに動かす。`scrollTo` や wheel のコマンドだと、新しい位置へ一瞬で
+     切り替わってしまう。どの scroll でも (app 自身の jump も含めて)、右端に位置と
+     方向を示す rail が出る。
+   - `plan(label, …)`: その case の check を、実行前に右側の checklist card に
+     並べる。見る人は何が検証されるかを先に見られる。
+     `check(label, actual, expected)`: その label の行に印を付け、読み取った値を
+     横に書く。緑か、`(expected …)` 付きの赤になる。`plan` が並べなかった label には
+     専用の行ができる。`{ pass, actual }` を返す。`expected` は値か predicate で、
+     省くと truthy かどうかの check になる。
+   - console は page 自身の output (`console.log/info/warn/error`、uncaught error、
+     `log(text)`) で、checklist の下に出る。case が必要としない限り隠れている。
+     `console('open')` は、observable が console の内容である case のために、
+     背の高い console を画面に保つ。`console('auto')` は、行がある間だけ小さい
+     console を出す。
+   - key は、caption card の上に keycap としてひとりでに出る。`type` と `press` から
+     出るもので、`fill` からは出ない。`fill` は key event なしで値を入れるからだ。
+     password の field は点で表示される。
+   - `device(width, height, label)`, `frame()`: step 3 の device stage。
+   - `finish()`: closing card。`clear()` 以降のすべての check の集計を出し、
+     失敗が無ければ confetti が出る。最後に 1 回だけ実行する。
+   - `place("top")` は、card が test 対象の要素を隠してしまうときに使う。
+     `hide()` / `show()` は overlay を画面の外へ出し、また戻す。card は暗い page の
+     上では明るい色になる。
+5. 変換して見る。PNG をすべて Read する。video については:
 
    ```bash
    ffmpeg -i qa.webm -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -movflags +faststart qa.mp4
    ffmpeg -i qa.mp4 -vf "fps=1/3,scale=640:-1,tile=4x4" sheet-%02d.png
    ```
 
-   Read every `sheet-*.png`. Done when every screenshot shows its state
-   whole, every chapter card, caption and check line is legible with
-   nothing clipped, and the cursor and ripple land on the controls being
-   used. Keep `-crf 20` whatever the size, up to GitHub's 100 MB: the
-   user's work account takes it, and sharp text is the point. Only when
-   the upload in step 6 is refused for size (a free plan stops at 10 MB)
-   re-encode with `-crf 28`, about half the size, before cutting cases.
+   `sheet-*.png` をすべて Read する。どの screenshot も state の全体を写していて、
+   chapter card、caption、check の行がどれも欠けずに読め、cursor と ripple が
+   操作している control に当たっていれば完了。`-crf 20` は、GitHub の 100 MB までなら
+   大きさにかかわらず保つ。ユーザーの仕事用 account はそれを受け付けるし、text が
+   くっきりしていることが肝心だ。step 6 の upload が大きさを理由に拒まれたとき
+   (free plan は 10 MB まで) に限り、case を削る前に `-crf 28` で encode し直す。
+   大きさは半分ほどになる。
 
-   With `--video-only`, go to step 7 from here and report the absolute
-   path of `qa.mp4`.
+   `--video-only` なら、ここから step 7 へ進み、`qa.mp4` の絶対 path を報告する。
 
-6. Place. The PR decides where: the user's own PR carries the report in
-   its body; a PR the user reviews (`--review`, or an `author.login` other
-   than the viewer) carries it in the user's pending review, where the
-   reviewer's evidence and verdict are read together and the author's
-   body stays theirs. Either way the report reads as the user's own test
-   record, vetted before it is placed: no `[from Claude Code]` marker and
-   no line naming who ran it.
+6. 置く。どこに置くかは PR で決まる。ユーザー自身の PR は body に report を持つ。
+   ユーザーが review する PR (`--review`、または `author.login` が viewer と違う) は
+   ユーザーの pending review に持つ。そこなら reviewer の証拠と verdict が一緒に
+   読まれ、author の body は author のもののまま残る。どちらの場合も、report は
+   ユーザー自身の test の記録として読まれ、置く前にユーザーが確かめる。
+   `[from Claude Code]` の marker も、誰が実行したかを言う行も付けない。
 
-   In the body: take the current one (`gh pr view <url> --json body --jq .body`)
-   and write the new one as `qa-body.md` in the directory that holds the
-   files; change nothing outside the parts named here. The body decides
-   the layout:
-   - A template with `### Test Cases (Human-Verified)` and
-     `## Screenshot(s)`: Human-Verified holds the section below from its
-     first `<details>` through the not-checked list, with the cases as the
-     template's checkboxes, `- [x] <n>. <case>: <observed>`, in place of
-     the table; the evidence goes under `## Screenshot(s)` in the blocks
-     of the section below; in
-     `## Testing Environment(s)` the environment used is ticked, Preview
-     with its URL in parentheses: `- [x] Preview environment (<url>)`.
-     `### Test Cases (AI-Suggested)` is not touched. A section's content
-     runs to the next heading or `---`, and a rerun replaces it. The cases
-     are Human-Verified because the user checks the evidence before asking
-     for review. The screenshots keep their `<details>` under
-     `## Screenshot(s)`.
-   - Otherwise the `## Manual QA` section below: replaced if an earlier
-     run left one, appended after the author's text if not.
+   body に置くとき: 現在の body を取り
+   (`gh pr view <url> --json body --jq .body`)、ファイルを置いた directory に
+   新しい body を `qa-body.md` として書く。ここで挙げた部分以外は何も変えない。
+   layout は body で決まる:
+   - `### Test Cases (Human-Verified)` と `## Screenshot(s)` を持つ template:
+     Human-Verified には、下の section の最初の `<details>` から not-checked の
+     list までを入れる。ただし case は表の代わりに template の checkbox
+     `- [x] <n>. <case>: <observed>` で書く。証拠は、下の section の block のまま
+     `## Screenshot(s)` の下に置く。`## Testing Environment(s)` では使った環境に
+     印を付け、Preview なら URL を括弧で添える:
+     `- [x] Preview environment (<url>)`。`### Test Cases (AI-Suggested)` には
+     触れない。section の内容は次の heading か `---` までで、再実行するとそこを
+     置き換える。case が Human-Verified なのは、ユーザーが review を頼む前に証拠を
+     確かめるからだ。screenshot は `## Screenshot(s)` の下でも `<details>` に
+     入れたままにする。
+   - それ以外は、下の `## Manual QA` section。以前の実行が残したものがあれば
+     置き換え、無ければ author の text のあとに足す。
 
-   Evidence is written as markdown references to the local files —
-   `![<n> <state>](./<n>-<state>.png)`, and `![](./qa.mp4)` alone in its
-   paragraph — and `gh pr edit` (≥ 2.99) rewrites each to its uploaded
-   asset in place: an image keeps its alt, the video becomes the bare URL
-   GitHub renders as a player. Paths in the body are relative to the body
-   file. Show the draft, the images and the sheet, and wait for the user's
-   yes: `allowed-tools` lets `gh` and `bash` run without a prompt, so
-   nothing else stops the upload. On the yes, or with `--post`, run from
-   that directory:
+   証拠は、local のファイルへの markdown の参照として書く。
+   `![<n> <state>](./<n>-<state>.png)` と、段落に単独で置く `![](./qa.mp4)` だ。
+   `gh pr edit` (2.99 以上) が、それぞれをその場で upload 済みの asset に書き換える。
+   image は alt を保ち、video は GitHub が player として表示する素の URL になる。
+   body の中の path は body のファイルからの相対だ。draft、image、sheet を見せて、
+   ユーザーの yes を待つ。`allowed-tools` によって `gh` と `bash` は確認なしで
+   走るので、upload を止めるものはほかに無い。yes を得たら、または `--post` なら、
+   その directory で実行する:
 
    ```bash
    gh pr edit <url> --body-file qa-body.md --attach ./<n>-<state>.png --attach ./qa.mp4
    ```
 
-   Every QA screenshot keeps its captured resolution but shows at most
-   600 CSS pixels high, aspect ratio kept, and links to the original. For
-   an image of W×H pixels the display width is
-   `floor(min(W, 600 * W / H))`; side-by-side variants also cap it at 180.
-   A 772×1800 compact screenshot becomes 257 pixels wide and about 599
-   high. That takes HTML gh does not rewrite: after the upload, read the
-   body back, turn each image into
+   QA の screenshot はどれも撮った解像度のまま保つが、表示は高さ最大 600 CSS pixel で、
+   縦横比を保ち、original への link にする。W×H pixel の image の表示幅は
+   `floor(min(W, 600 * W / H))` で、横に並べる variant はさらに 180 を上限にする。
+   772×1800 の compact な screenshot は幅 257 pixel、高さ約 599 になる。これには
+   gh が書き換えない HTML が要る。upload のあと body を読み直し、各 image を
    `<a href="<asset url>"><img width="<display width>" alt="<n> <state>" src="<asset url>" /></a>`
-   — `width` only — in a second `gh pr edit --body-file`, then check the
-   widths and the full-size links in the body. Variants stay on one row
-   under their numbered captions.
+   に変える (付けるのは `width` だけ)。これを 2 回目の `gh pr edit --body-file` で
+   行い、body の中の幅と full-size への link を確かめる。variant は、番号付きの
+   caption の下で 1 行に並べたままにする。
 
-   In the review: write the `## Manual QA` section below as `qa-body.md`
-   in the directory that holds the files, with the same references, except
-   that every screenshot is written sized straight away, by the rule above
-   with the local path in both places —
-   `<a href="./<n>-<state>.png"><img width="<display width>" alt="<n> <state>" src="./<n>-<state>.png" /></a>`
-   — since no second edit follows the upload. Show the draft, the images
-   and the sheet, and wait for the user's yes as for the body. On the yes,
-   or with `--post`, run from that directory:
+   review に置くとき: 下の `## Manual QA` section を、ファイルを置いた directory に
+   `qa-body.md` として書く。参照は同じだが、screenshot はどれも最初から大きさを
+   付けて書く。上のルールで、両方の場所に local の path を使う:
+   `<a href="./<n>-<state>.png"><img width="<display width>" alt="<n> <state>" src="./<n>-<state>.png" /></a>`。
+   upload のあとに 2 回目の編集が無いからだ。body のときと同じように draft、image、
+   sheet を見せ、ユーザーの yes を待つ。yes を得たら、または `--post` なら、
+   その directory で実行する:
 
    ```bash
    bash "${CLAUDE_SKILL_DIR}/scripts/place-qa-review.sh" <url> qa-body.md ./<n>-<state>.png ./qa.mp4
    ```
 
-   `gh pr review` has no `--attach`, so the script uploads the files to
-   the repository itself (push access is required), rewrites each
-   `(./file)` and each quoted `"./file"` — the `src` and `href` above,
-   which `gh pr edit` would leave alone — to its asset URL, and writes the
-   section into the user's pending review: the one
-   `posting-pr-review` left, its earlier `## Manual QA` replaced, or a
-   new one. The review stays pending; the user reads it on GitHub and
-   submits it with their verdict.
+   `gh pr review` に `--attach` は無い。だから script が自分でファイルを repository に
+   upload し (push access が必要)、各 `(./file)` と、quote された各 `"./file"`
+   (上の `src` と `href` で、`gh pr edit` なら触らないもの) を asset の URL に
+   書き換え、section をユーザーの pending review に書き込む。
+   `posting-pr-review` が残した review があればそこに書き、以前の `## Manual QA` は
+   置き換える。無ければ新しく作る。review は pending のままだ。ユーザーが GitHub で
+   読み、自分の verdict を付けて submit する。
 
-7. Clean up — the session (`close`), the local server, the worktree — and
-   report in Japanese: the PR URL, the cases, what was not covered, and,
-   for a review, that it stays pending until the user submits it.
+7. 片づける。session (`close`)、local server、worktree を片づけ、日本語で報告する。
+   PR の URL、case、覆わなかったこと、review の場合はユーザーが submit するまで
+   pending のままであることを伝える。
 
 ## Section format
 
-The premise and what was not checked are folded, so the cases and the
-evidence are what the reviewer sees first; the blank lines inside each
-`<details>` are what make its Markdown render. Screenshots are folded too
-— they are tall, and the summary says how many and for which cases — while
-the video stays open. A heading whose kind of
-evidence the run has none of is left out. A screenshot on its own gets its
-caption line, then the image; variants side by side get one `<ol>` above
-the row, a `<li value="<n>">` per image, because Markdown renumbers
-`1. 2. 4.` to 1, 2, 3 and the number is the case's. One sentence per line
-in prose: a PR body renders the newline as a line break.
+前提と、確認していないことは折りたたむ。reviewer が最初に見るものを case と証拠に
+するためだ。各 `<details>` の中の空行は、その Markdown を render させるために要る。
+screenshot も折りたたむ。縦に長いからで、summary に枚数とどの case のものかを書く。
+video は開いたままにする。その種類の証拠が 1 つも無い heading は省く。単独の
+screenshot は、caption の行のあとに image を置く。横に並べる variant は、行の上に
+`<ol>` を 1 つ置き、image ごとに `<li value="<n>">` を書く。Markdown は
+`1. 2. 4.` を 1, 2, 3 に振り直してしまうが、この番号は case の番号だからだ。
+文章は 1 行に 1 文で書く。PR body は改行を line break として render する。
 
 ```markdown
 ## Manual QA

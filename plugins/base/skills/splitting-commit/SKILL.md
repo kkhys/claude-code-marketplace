@@ -1,16 +1,10 @@
 ---
 name: splitting-commit
-description: Split large uncommitted changes into logical commits by semantic concern, producing a reviewable, bisectable history.
+description: commit していない大きな変更を、意味のまとまりごとの commit に分け、review しやすく bisect できる履歴にする。
 when_to_use: >-
-  Always consult when the user wants to organize uncommitted changes into
-  multiple commits — "split commits", "organize into commits", "break up
-  changes", "logical commits", "コミット分割", "コミットを分けて",
-  "コミットを整理", "変更を整理してコミット", "コミットどう分ける". Also
-  trigger when uncommitted changes span multiple concerns (a mix of bug
-  fixes and features, refactoring and new code, renames and logic changes),
-  when preparing a PR with mixed concerns, or as part of the publishing-pr
-  workflow. Do not use for single-concern changes — those go directly to
-  formatting-commit.
+  変更が複数の concern にまたがるときは必ず使う。"コミット分割"、
+  "コミットを分けて"、"split commits"。publishing-pr の一部としても。concern が
+  1 つなら formatting-commit へ直接進む。
 allowed-tools:
   - Bash(git:*)
   - Read
@@ -18,45 +12,45 @@ allowed-tools:
 
 # Splitting Commits
 
-Split uncommitted changes into a sequence of focused commits, each representing one logical concern. The goal is a commit history that tells a story a reviewer can follow — and that `git bisect` and `git revert` can act on cleanly.
+commit していない変更を、それぞれが 1 つの論理的な concern を表す、焦点の絞られた commit の列に分ける。目標は、レビュアーが追える物語になっていて、`git bisect` と `git revert` がきれいに働く commit 履歴である。
 
-## Current Changes
+## 現在の変更
 
 - Status: !`git status --short`
 - Diff summary: !`git diff HEAD --stat`
 
-## When to Split
+## いつ分けるか
 
-Split when changes span multiple concerns. A "concern" is a unit of intent: a bug fix, a feature, a refactoring, a dependency update. If the change fits in a single Conventional Commits subject line without "and", it's one concern — commit it directly with `formatting-commit` instead.
+変更が複数の concern にまたがるときに分ける。concern とは意図の単位である。bug fix、feature、refactoring、dependency の更新。変更が "and" なしで Conventional Commits の subject 1 行に収まるなら、concern は 1 つである。その場合は分けずに `formatting-commit` で直接 commit する。
 
-Don't over-split. Three related files changed for one feature = one commit, not three. A rename touching 12 files = one commit. The question is always: "Would a reviewer want to see these together or separately?"
+分けすぎない。1 つの feature のために関連する 3 file を変えたなら commit は 1 つで、3 つではない。12 file に及ぶ rename も commit は 1 つ。問いはいつも「レビュアーはこれらを一緒に見たいか、別々に見たいか」である。
 
 ## Workflow
 
 ### 1. Survey
 
-The injected state above shows which files changed. Read the full diff before grouping:
+上に注入された状態で、どの file が変わったかが分かる。まとめる前に diff 全体を読む：
 
 ```bash
 git diff HEAD
 ```
 
-Understand what every change does and why before planning the split.
+分け方を計画する前に、すべての変更が何をしていて、なぜなのかを理解する。
 
 ### 2. Plan
 
-Identify distinct concerns and map files to each. Write the plan out before staging anything — this catches ordering mistakes early and lets you reason about the whole sequence.
+別々の concern を見つけ、file をそれぞれに割り当てる。何かを stage する前に plan を書き出す。順番の間違いを早く見つけられ、列全体について考えられる。
 
-Consider:
-- Dependencies: Utility/infrastructure changes come before features that use them. Schema before code that reads it.
-- Reviewability: A reviewer reads commits in order. Earlier commits should build context for later ones.
-- Revertability: Could you `git revert` any single commit without breaking the others? If not, those changes belong together.
+考えること：
+- 依存：utility や infrastructure の変更は、それを使う feature より前。schema は、それを読む code より前。
+- review のしやすさ：レビュアーは commit を順に読む。前の commit が、後の commit の context を作るようにする。
+- revert のしやすさ：どの commit 1 つを `git revert` しても、ほかを壊さないか。壊すなら、それらの変更は同じ commit に入れる。
 
-When a file touches multiple concerns, put it in the dominant one. Clean file-level splits are more reliable than attempting per-hunk staging — and almost always sufficient.
+1 つの file が複数の concern に関わるときは、主な concern に入れる。file 単位できれいに分けるほうが、hunk 単位の stage を試みるより確実で、ほとんどの場合それで足りる。
 
 ### 3. Execute
 
-For each group, in dependency order:
+group ごとに、依存の順で：
 
 ```bash
 git add <file1> <file2> ...
@@ -64,7 +58,7 @@ git diff --cached --stat
 git diff --cached
 ```
 
-After staging, invoke `formatting-commit` to compose the message and create the commit. Then move to the next group and repeat.
+stage したら `formatting-commit` を呼んで message を作り、commit する。次の group に移って繰り返す。
 
 ### 4. Verify
 
@@ -72,23 +66,23 @@ After staging, invoke `formatting-commit` to compose the message and create the 
 git log --oneline origin/main..HEAD
 ```
 
-The log should read as a coherent narrative. If something looks off, `git reset --soft HEAD~N` and re-split.
+log が筋の通った物語として読めること。おかしければ `git reset --soft HEAD~N` して分け直す。
 
-## Split Patterns
+## 分け方のパターン
 
-| Situation | Commits | Why |
+| 状況 | Commit 数 | 理由 |
 |---|---|---|
-| Feature + its tests | 1 | Tests validate the feature — they're the same concern |
-| Feature + unrelated bug fix found along the way | 2 | Independent concerns with no dependency |
-| Refactor + feature built on it | 2 (refactor first) | Feature depends on refactor; separating makes the refactor reviewable on its own |
-| Bug fix + feature that exposed the bug | 2 (fix first) | Fix is independently valuable and may need to be cherry-picked |
-| Dependency update + code adapting to new API | 1 | Inseparable — the old code breaks without the update |
-| Config + code using new config | 1 if tightly coupled, 2 if config is independently useful | Judgment call based on whether the config stands alone |
-| Rename/move + logic changes | 2 (rename first) | Pure renames produce clean diffs; mixing in logic changes hides them |
+| feature とその test | 1 | test は feature を検証する。同じ concern である |
+| feature と、途中で見つけた無関係な bug fix | 2 | 依存のない独立した concern |
+| refactor と、その上に作った feature | 2（refactor が先） | feature は refactor に依存する。分けると refactor を単独で review できる |
+| bug fix と、その bug を表面化させた feature | 2（fix が先） | fix は単独で価値があり、cherry-pick が必要になることがある |
+| dependency の更新と、新しい API に合わせた code | 1 | 切り離せない。更新なしでは古い code が壊れる |
+| config と、新しい config を使う code | 密に結合していれば 1、config が単独で役立つなら 2 | config が単独で成り立つかどうかで判断する |
+| rename/move と logic の変更 | 2（rename が先） | 純粋な rename はきれいな diff になる。logic の変更を混ぜると埋もれる |
 
-## Anti-patterns
+## Anti-pattern
 
-- Splitting by file instead of by concern: produces incoherent commits with no clear intent.
-- Separating tests from implementation: if the tests verify the feature, they ship together.
-- Creating "cleanup" commits for changes that only make sense in context of the feature they enable.
-- Over-splitting trivial changes: a typo fix + import cleanup = one `chore` commit, not two.
+- concern ではなく file で分ける：意図の見えない、まとまりのない commit になる。
+- test を実装から切り離す：test が feature を検証するなら、一緒に出す。
+- ある feature の文脈でしか意味をなさない変更のために "cleanup" commit を作る。
+- 些細な変更を分けすぎる：typo の修正と import の整理は、2 つではなく 1 つの `chore` commit にする。

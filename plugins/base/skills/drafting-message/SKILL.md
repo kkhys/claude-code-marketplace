@@ -1,16 +1,11 @@
 ---
 name: drafting-message
-description: >-
-  Draft a short Japanese message the user will post themselves — a Slack reply
-  or share, a request to QA / design / support / another team, a Notion or PR
-  comment — sized and worded for the named audience, shown in chat, and copied
-  to the clipboard. Never posts anything.
+description: ユーザーが自分で投稿する短い日本語の文面（Slack、他チームへの依頼、Notion や PR のコメント）を読み手に合わせて書き、clipboard に copy する。投稿はしない。
 when_to_use: >-
-  Use whenever the user wants text to send — "返信案を考えて", "返信を考えて",
-  "slack で共有する文章", "依頼文を考えて", "文章を考えて。私が投稿する",
-  "QA 向けに書いて", "チームに説明したい", "draft a reply", "write a Slack
-  message for me" — and when a pasted message needs an answer. Not for PR
-  descriptions, commit messages, or documents that live in a repository.
+  送る文面がほしいとき。"返信案を考えて"、"slack で共有する文章"、
+  "依頼文を考えて"、"QA 向けに書いて"、"draft a reply"。貼り付けられた
+  メッセージに返事が要るときも。PR description、commit message、
+  repository 内の文書は対象外。
 argument-hint: "[what to say, to whom]"
 allowed-tools:
   - Bash(pbcopy:*)
@@ -19,44 +14,41 @@ allowed-tools:
 
 # Drafting a Message
 
-## Request
+## 依頼
 
 $ARGUMENTS
 
-If blank, draft what the conversation was leading to. A pasted message is
-the thing to answer.
+空なら、会話が向かっていた内容を下書きする。貼り付けられたメッセージは、
+返事をする対象である。
 
-## Audience first
+## まず読み手
 
-Name the reader to yourself — engineer, QA, biz, support, designer, another
-team, someone outside the company — because the reader fixes the
-vocabulary:
+読み手を自分の中で名指しする。engineer、QA、biz、support、designer、
+別チーム、社外の人。読み手が語彙を決めるからである。
 
-- Non-engineers get no file paths, ticket IDs, PR numbers, 「別 PR で対応」,
-  or architecture. Say what changes for them and when.
-- QA gets what to test and which tenant or environment can be used, not how
-  it was built.
-- Engineers can get identifiers, but still no diff narration.
+- engineer 以外には、file path、ticket ID、PR 番号、「別 PR で対応」、
+  architecture を書かない。その人にとって何がいつ変わるかを書く。
+- QA には、何を test するか、どの tenant や環境が使えるかを書く。どう
+  作ったかは書かない。
+- engineer には識別子を書いてよい。それでも diff の実況はしない。
 
-When the user pastes an example or a template, match its register, headings
-and length exactly, and fill a 概要 line with one sentence.
+ユーザーが例や template を貼ったときは、その文体、見出し、長さに正確に
+合わせ、概要の行は 1 文で埋める。
 
-## Writing
+## 書き方
 
-- Slack fits on one screen: three lines for a reply, five for a share. One
-  idea per line.
-- Lead with the ask or the conclusion; background only if the reader needs
-  it to act.
-- Plain です・ます in the user's own voice. No opening pleasantries unless
-  the reader is outside the company, no 「ご確認のほどよろしくお願いいたします」
-  tail, no 「〜させていただきます」, no bullet essay. A sentence that sounds
-  generated is cut, not rephrased.
-- Only what is known. A guess is marked as one or left out.
-- 「短く」 means removing sentences, not compressing them.
+- Slack は 1 画面に収める。返信は 3 行、共有は 5 行。1 行に 1 つのこと。
+- 依頼か結論から書く。背景は、読み手が動くのに必要なときだけ。
+- ユーザー自身の声の、平易なです・ます。社外の読み手でなければ冒頭の挨拶は
+  なし。「ご確認のほどよろしくお願いいたします」の締めなし、
+  「〜させていただきます」なし、箇条書きの作文なし。生成されたように聞こえる
+  文は、言い換えずに削る。
+- 分かっていることだけを書く。推測は推測と明示するか、書かない。
+- 「短く」は文を圧縮することではなく、文を消すことである。
 
-## Output
+## 出力
 
-Print the draft alone in a fenced block, then copy it:
+下書きだけを fenced block で表示し、copy する：
 
 ```bash
 pbcopy <<'EOF'
@@ -64,6 +56,5 @@ pbcopy <<'EOF'
 EOF
 ```
 
-Skip the copy silently when `pbcopy` is unavailable. Do not post to Slack,
-Notion, or GitHub even when the tools are at hand — posting is the user's
-act.
+`pbcopy` が使えないときは、何も言わずに copy を飛ばす。tool が手元に
+あっても、Slack、Notion、GitHub には投稿しない。投稿はユーザーの行為である。

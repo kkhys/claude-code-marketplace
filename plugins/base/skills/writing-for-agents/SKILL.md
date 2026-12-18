@@ -1,185 +1,172 @@
 ---
 name: writing-for-agents
 description: >-
-  Levers for writing any document an agent consumes — a skill, CLAUDE.md /
-  AGENTS.md, an agent definition, a reference reached by a pointer: context
-  pointers, the two loads, information hierarchy, completion criteria,
-  leading words, pruning.
+  agent が読む文書 (skill、CLAUDE.md / AGENTS.md、agent 定義、reference) を
+  書くときの lever 集。
 when_to_use: >-
-  Always consult before creating or editing a SKILL.md, CLAUDE.md, AGENTS.md,
-  an agent definition, or a reference file an agent will read — "スキルを
-  書いて", "スキルを改善", "CLAUDE.md を直して", "description を直して",
-  "発火しない", "write a skill", "improve this skill". Also when a skill
-  fires unreliably or too often, or a document needs pruning or splitting.
-  Complements skill-creator (drafting and evals).
+  SKILL.md、CLAUDE.md、AGENTS.md、agent 定義、reference を作る前と直す前に必ず読む。
+  「スキルを書いて」「スキルを改善」「description を直して」「発火しない」
+  "write a skill"。skill の発火が不安定なとき、文書を削るか分けるときも。
 argument-hint: "[path of a document to audit (optional)]"
 paths: "**/SKILL.md,**/CLAUDE.md,**/AGENTS.md,**/agents/*.md"
 ---
 
 # Writing for Agents
 
-Reference for writing any document an agent consumes — a skill, an
-`AGENTS.md` / `CLAUDE.md`, a doc reached by a pointer. The packaging differs;
-the writing does not: the same levers make each one predictable — the agent
-taking the same process every run, not producing the same output.
+agent が読む文書を書くための reference。skill でも、`AGENTS.md` / `CLAUDE.md` でも、
+pointer の先にある文書でも同じだ。包み方は違っても書き方は変わらない。同じ lever が
+どの文書も predictable にする。predictable とは、agent が毎回同じ output を出すこと
+ではなく、毎回同じ process をたどることだ。
 
-When the document is a skill, read `references/skill-mechanics.md` for the
-invocation choice, splitting by invocation, and router skills. Frontmatter
-keys, size limits, and the description truncation rule live in this
-marketplace's CLAUDE.md; drafting and eval loops live in `skill-creator`.
+文書が skill なら `references/skill-mechanics.md` を読む。invocation の選び方、
+invocation による分割、router skill を扱っている。frontmatter の key、サイズの上限、
+description の切り詰めのルールは、この marketplace の CLAUDE.md にある。下書きと
+eval のループは `skill-creator` にある。
 
-If `$ARGUMENTS` names a document, audit it heading by heading against the
-levers below and propose edits.
+`$ARGUMENTS` が文書を指しているなら、下の lever に照らして見出しごとに audit し、
+修正を提案する。
 
-## Context pointers
+## Context pointer
 
-A context pointer is a reference held in the agent's context that names some
-out-of-context material and encodes the condition for reaching it. A skill's
-description is one; a line in `AGENTS.md` naming a doc is the same object.
-The pointer's wording, not its target, decides when the agent reaches the
-material — and how reliably. A must-have target behind a weakly worded pointer
-is a variance bug: sharpen the wording first, and inline the material only if
-sharpening fails.
+context pointer とは、agent の context の中に置かれた参照で、context の外にある
+材料の名前を挙げ、そこへ届く条件を表すものだ。skill の description がその 1 つで、
+`AGENTS.md` の中で文書の名前を挙げる 1 行も同じものだ。agent がいつ材料に届くか、
+どれだけ確実に届くかを決めるのは、pointer の先ではなく pointer の言い回しだ。
+必須の材料が弱い言い回しの pointer の先にあるなら、それは variance の bug だ。
+まず言い回しを研ぎ、それで駄目なときだけ材料を inline する。
 
-A pointer does two jobs — state what the material is, and list the branches
-that should trigger reaching it (a branch is a distinct case the document
-handles). Every word of an always-loaded pointer costs on every turn, so it
-earns even harder pruning than the body:
+pointer の仕事は 2 つある。材料が何であるかを述べることと、そこへ届くきっかけに
+なる branch を並べることだ (branch とは、その文書が扱う別々の場合のこと)。
+常に読み込まれる pointer は 1 語ごとに毎ターン cost がかかるので、本文よりも
+さらに厳しく削る:
 
-- Front-load the leading word — the pointer is where it does its triggering
-  work.
-- One trigger per branch. Synonyms that rename a single branch are one branch
-  written twice; keep only genuinely distinct branches.
-- Cut identity the body already carries.
+- leading word を先頭に置く。leading word が trigger として働くのは pointer の中だ。
+- trigger は branch ごとに 1 つ。1 つの branch を言い換えただけの同義語は、
+  同じ branch を 2 回書いているにすぎない。本当に別々の branch だけを残す。
+- 本文がすでに持っている identity は削る。
 
-## The two loads
+## 2 つの load
 
-Every document and pointer you add spends one of two budgets:
+文書や pointer を 1 つ足すたびに、2 つの予算のどちらかを使う:
 
-- Context load — the cost of always-loaded material on the agent's window: an
-  `AGENTS.md` line, a skill description, anything sitting in context every
-  turn, spending tokens and attention whether or not it fires.
-- Cognitive load — the cost on the human: which documents exist and when to
-  reach for each. The human is the index. Not a cost to minimise — it is the
-  price of human agency; spend it where human judgement matters, remove it
-  where it does not.
+- Context load: 常に読み込まれる材料が agent の window にかける cost。
+  `AGENTS.md` の 1 行、skill の description など、毎ターン context に載っている
+  ものすべてで、発火してもしなくても token と attention を使う。
+- Cognitive load: 人間にかかる cost。どの文書があり、どれをいつ使うかを覚えておく
+  ことだ。人間が index になる。これは最小化すべき cost ではない。人間が主導権を
+  持つための代金だ。人間の判断が効くところで使い、効かないところでは無くす。
 
-Material reached only through a pointer escapes context load at the price of
-the pointer's own line; material with no pointer at all rides entirely on
-cognitive load.
+pointer 経由でしか届かない材料は、pointer 自身の 1 行と引き換えに context load を
+免れる。pointer が 1 つも無い材料は、すべて cognitive load に乗る。
 
 ## Information hierarchy
 
-A document is built from two content types — steps (the ordered actions the
-agent performs) and reference (definitions, rules, facts consulted on demand)
-— that mix freely. The core decision is where each piece sits on the
-information hierarchy, a ladder ranked by how immediately the agent needs it:
+文書は 2 種類の内容でできている。step (agent が順に行う動作) と reference
+(必要なときに参照する定義、ルール、事実) で、自由に混ざる。中心になる判断は、
+それぞれを information hierarchy のどこに置くかだ。これは agent がどれだけすぐに
+必要とするかで並べた ladder である:
 
-1. In-file step — the primary tier: what the agent does, in order.
-2. In-file reference — consulted on demand; a flat peer-set of rules is a
-   fine arrangement here.
-3. Disclosed reference — pushed out into a separate file, reached by a
-   context pointer, loaded only when the pointer fires.
+1. In-file step: 主となる段。agent がすることを順に書く。
+2. In-file reference: 必要なときに参照する。ここでは、対等なルールを平らに並べた
+   形で問題ない。
+3. Disclosed reference: 別ファイルに出したもの。context pointer で届き、
+   pointer が発火したときだけ読み込まれる。
 
-Push too little down and the top bloats; push too much and you hide material
-the agent actually needs. That tension is the whole decision.
+下ろす量が少なすぎると上が膨らみ、多すぎると agent が実際に必要とする材料を
+隠してしまう。この綱引きが判断のすべてだ。
 
-Progressive disclosure is the move down the ladder — out of the main file
-and behind a pointer — so the top stays legible. Not primarily a token
-optimisation: it is how the hierarchy is protected. Branching is the cleanest
-disclosure test: inline what every branch needs, and push behind a pointer
-what only some branches reach. In-file reference that should have been
-disclosed buries the steps and turns attending to them into a coin-flip.
+progressive disclosure は、ladder を下へ動かすことだ。本体のファイルから出して
+pointer の先に置き、上を読みやすく保つ。主な目的は token の節約ではなく、
+hierarchy を守ることにある。disclosure のいちばんきれいな判定基準は branch だ。
+すべての branch が必要とするものは inline し、一部の branch しか届かないものは
+pointer の先へ出す。disclose すべきだった in-file reference は step を埋もれさせ、
+step に注意が向くかどうかを coin-flip にしてしまう。
 
-Co-location is the within-file companion: keep a concept's definition, rules,
-and caveats under one heading rather than scattered, so reading one part
-brings its neighbours with it. (Distinct from duplication: that repeats one
-meaning in two places; scattering fragments one meaning across many.)
+co-location は、ファイルの中でこれと対になる考え方だ。ある概念の定義、ルール、
+注意点を散らさずに 1 つの見出しの下に置く。1 か所を読めば隣も一緒に入ってくる。
+(duplication とは別物だ。duplication は 1 つの意味を 2 か所で繰り返す。
+散らすのは、1 つの意味を多くの場所に断片化する。)
 
-Sprawl is the failure mode: a document simply too long, even when every line
-is live and unique. Attention thins across the excess. The cure is the
-ladder: disclose reference behind pointers, and split by branch or sequence
-so each path carries only what it needs.
+sprawl は失敗の型で、どの行も生きていて重複が無くても、文書がただ長すぎる状態を
+指す。余分な長さの上で attention が薄まる。直し方は ladder だ。reference を
+pointer の先に disclose し、branch か sequence で分けて、それぞれの道筋が必要な
+ものだけを運ぶようにする。
 
-## Steps and completion criteria
+## Step と completion criteria
 
-Every step ends on a completion criterion — the condition that tells the
-agent the work is done. Two properties make it a lever:
+どの step も completion criterion で終わる。作業が終わったことを agent に知らせる
+条件だ。これを lever にする性質が 2 つある:
 
-- Clarity — can the agent tell done from not-done? A vague bound
-  ("understanding reached") invites premature completion: ending the step
-  early because the visible steps still ahead — the post-completion steps —
-  supply the pull, and the criterion's clarity is the resistance. Sharpen the
-  bound first; only if it is irreducibly fuzzy and you observe the rush, hide
-  the later steps by splitting the sequence — and hiding only works across a
-  real context boundary (a hand-off or a subagent dispatch), never an inline
-  call.
-- Demand — how much it requires. "Every modified model accounted for" forces
-  thorough work where "produce a change list" does not. Demand drives legwork
-  — digging latent in the wording rather than written as its own step — and
-  it is not step-bound: "every rule applied" binds a body of flat reference
-  just as "every step done" binds a sequence.
+- Clarity: agent が done と not-done を見分けられるか。あいまいな境界
+  (「理解に達した」) は premature completion を招く。step を早く切り上げて
+  しまうことだ。先に見えている step (post-completion step) が引っ張る力になり、
+  criterion の clarity がそれに逆らう力になる。まず境界を研ぐ。どうしても
+  あいまいさが残り、実際に急ぐ様子が見えたときに限り、sequence を分けて後の step を
+  隠す。隠すことが効くのは、本物の context boundary (hand-off か subagent への
+  dispatch) をまたぐときだけで、inline の呼び出しでは効かない。
+- Demand: どれだけを求めるか。「変更した model をすべて説明できている」は徹底した
+  作業を強いるが、「変更一覧を作る」は強いない。demand は legwork を引き出す。
+  legwork とは、独立した step としては書かれず、言い回しの中に潜んでいる
+  掘り下げのことだ。demand は step だけに掛かるものでもない。「すべての step を
+  終えた」が sequence を縛るのと同じように、「すべてのルールを適用した」は
+  平らな reference の本文を縛る。
 
-The strongest criteria are both checkable and exhaustive.
+最も強い criterion は、確かめられて、かつ exhaustive なものだ。
 
-## When to split
+## いつ分けるか
 
-Splitting one document into two spends one of the two loads, so split only
-when the cut earns it:
+1 つの文書を 2 つに分けると、2 つの load のどちらかを使う。だから、切る価値が
+あるときだけ分ける:
 
-- By sequence — split a run of steps where the post-completion steps tempt
-  the agent to rush the one in front of it. Beware the reverse: merging
-  sequences exposes each step's later steps, inviting premature completion.
-- By invocation — skill-specific: see `references/skill-mechanics.md`.
+- Sequence で: post-completion step のせいで agent が目の前の step を急ぎそうな
+  ところで、step の並びを分ける。逆にも注意する。sequence を合わせると各 step から
+  後の step が見えるようになり、premature completion を招く。
+- Invocation で: skill に固有の話。`references/skill-mechanics.md` を見る。
 
-## Leading words
+## Leading word
 
-A leading word is a compact concept already living in the model's
-pretraining that the agent thinks with while running the document (lesson,
-fog of war, tracer bullets). Repeated as a token, never as a sentence, it
-anchors a whole region of behaviour in the fewest tokens by recruiting priors
-the model already holds. A made-up word recruits no priors — you pay in
-definition tokens what a pretrained word gives free — so reach for an
-existing word first.
+leading word とは、model の pretraining にすでに住んでいる小さくまとまった概念で、
+agent が文書を実行しながら考える道具にするものだ (lesson、fog of war、
+tracer bullets)。文としてではなく token として繰り返すと、model がすでに持っている
+prior を呼び込み、最少の token でふるまいの一帯をまるごと固定する。作った言葉は
+prior を呼び込まない。pretrained な言葉がただでくれるものを、定義の token で
+払うことになる。だから、まず既存の言葉を探す。
 
-It anchors twice. In the body, execution: the agent reaches for the same
-behaviour every time the word appears. In a pointer, invocation: when the
-same word lives in your prompts, your docs, and your codebase, the agent
-links that shared language to the material and reaches it more reliably.
+leading word は 2 か所で固定する。本文では execution だ。その言葉が出るたびに、
+agent は同じふるまいに手を伸ばす。pointer では invocation だ。同じ言葉が自分の
+prompt、文書、codebase にあると、agent はその共有された言葉を材料に結びつけ、
+より確実に届く。
 
-Hunt for restatements a leading word retires: "fast, deterministic,
-low-overhead" → tight (a tight loop); "a loop you believe in" → red (the loop
-goes red on the bug, or it doesn't). Fewer tokens, sharper hook. Assume every
-document is carrying some — go find them.
+leading word に置き換えられる言い直しを探す。"fast, deterministic,
+low-overhead" は tight (a tight loop) に、"a loop you believe in" は red
+(the loop goes red on the bug, or it doesn't) にできる。token が減り、引っかかりは
+鋭くなる。どの文書にもいくつかあると思って探しにいく。
 
-Negation is the failure mode beside this lever: steering by prohibition drags
-the forbidden behaviour into context and makes it more available, not less,
-so the ban half-reads as an instruction to do the thing. Prompt the positive
-— state the target behaviour so the banned one is never spoken. A
-prohibition earns its place only as a hard guardrail you cannot phrase
-positively; even then, pair it with the positive target so attention lands
-on what to do.
+この lever の隣にある失敗の型が negation だ。禁止で舵を取ると、禁じたふるまいを
+context に引き込み、出にくくするどころか出やすくする。禁止が、それをやれという
+指示として半分読まれてしまう。肯定形で prompt する。目標のふるまいを述べ、
+禁じたいものは口にしない。禁止が居場所を得るのは、肯定形で言えない
+hard guardrail のときだけだ。そのときも肯定形の目標と対にして、attention が
+やるべきことに着地するようにする。
 
 ## Pruning
 
-- Keep each meaning in a single source of truth. Duplication costs
-  maintenance and tokens, and inflates a meaning's prominence on the ladder
-  past its real rank. (The accidental inverse of a leading word, which
-  repeats a token on purpose, never the meaning.)
-- The environment is a source of truth too — `package.json` scripts, config
-  files, the directory layout, `--help` output — and a document that restates
-  it is a cache, earning its load only when the lookup is expensive. Cache
-  what the agent cannot find by looking: the unwritten convention, the reason
-  behind a choice, the gotcha no config confesses. Leave the one-file,
-  one-command lookups to the environment, where they cannot go stale.
-- Check every line for relevance: does it still bear on what the document
-  does? Without a pruning discipline the default fate is sediment: stale
-  layers that settle because adding feels safe and removing feels risky.
-  Shorter documents are easier to keep relevant.
-- Hunt no-ops sentence by sentence: an instruction the model already obeys by
-  default pays load to say nothing. The test — does it change behaviour
-  versus the default? — is model-relative; settle it by running the document,
-  not by debate. When a sentence fails, delete the whole sentence rather than
-  trim words from it. The test also grades leading words: a word too weak to
-  beat the default (be thorough) is a no-op, and the fix is a stronger word
-  (relentless), not a different technique.
+- 1 つの意味は single source of truth に置く。duplication は保守と token の
+  cost がかかり、その意味を ladder の上で本来の段より目立たせてしまう。
+  (leading word の意図しない裏返しでもある。leading word は token をわざと
+  繰り返すが、意味は繰り返さない。)
+- 環境も source of truth だ。`package.json` の scripts、設定ファイル、
+  ディレクトリ構成、`--help` の出力がそうだ。それを書き写した文書は cache で、
+  調べるのが高くつくときだけ load に見合う。cache するのは、agent が見ても
+  分からないものだ。書かれていない慣習、選択の理由、どの設定も白状しない
+  落とし穴である。ファイル 1 つ、コマンド 1 つで調べられることは環境に任せる。
+  そこなら古くならない。
+- 1 行ずつ relevance を確かめる。その行は、文書がすることにまだ関わっているか。
+  pruning の規律が無いと、行き着く先は sediment だ。足すのは安全に感じ、消すのは
+  危なく感じるので、古い層が積もっていく。短い文書のほうが relevant に保ちやすい。
+- no-op を 1 文ずつ探す。model が default でもう従っている指示は、何も言わない
+  ために load を払っている。判定は、default と比べてふるまいが変わるかどうかだ。
+  これは model によって変わるので、議論ではなく文書を走らせて決める。落ちた文は、
+  語を削るのではなく文ごと消す。この判定は leading word の採点にも使える。
+  default に勝てないほど弱い言葉 (be thorough) は no-op で、直し方は別の技法では
+  なく、もっと強い言葉 (relentless) だ。
