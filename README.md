@@ -6,7 +6,7 @@
 
 | Plugin | Description |
 |---|---|
-| `base` | Git/PR workflow skills (commit conventions, PR creation, review with a fixed verdict, review-comment handling, PR babysitting, CI diagnosis, conflict resolution, stacked PRs, Renovate PR merging in kkhys-owned repositories, a one-picture explainer placed in a PR description, a PR's manual test recorded on the PR or into its Qase run), Qase test case writing rules, message drafting, Devin automation management through the v3 API, Hex dictation vocabulary mined from typed Claude Code prompts, and event hooks |
+| `base` | Git/PR workflow skills (commit conventions, PR creation, review with a fixed verdict, review-comment handling, PR babysitting, CI diagnosis, conflict resolution, stacked PRs, Renovate PR merging in kkhys-owned repositories, a one-picture explainer placed in a PR description, a PR's manual test recorded on the PR or into its Qase run), Qase test case writing rules, message drafting, Devin automation management through the v3 API, and event hooks |
 
 ## Installation
 
@@ -41,7 +41,6 @@ python3 -m compileall -q plugins
 
 bash plugins/base/skills/babysitting-pr/scripts/test-pr-watch.sh
 bash plugins/base/skills/fixing-review-comments/scripts/test-reply-to-review-threads.sh
-bash plugins/base/skills/registering-hex-vocabulary/scripts/test-hex-vocabulary.sh
 bash plugins/base/skills/recording-pr-qa/scripts/test-qa-overlay.sh
 bash plugins/base/skills/managing-devin-automations/scripts/test-devin-api.sh
 bash plugins/base/skills/recording-qase-qa/scripts/test-qase-api.sh
