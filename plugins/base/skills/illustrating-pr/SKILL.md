@@ -43,7 +43,7 @@ allowed-tools:
 
 4. 置く。PR は URL で指定する。
 
-   - アーティファクト（既定）：`bash "${CLAUDE_SKILL_DIR}/../mode/scripts/publish-artifact.sh" <url> in-pictures <dir>/in-pictures.html --commit <headRefOid>` で出す。返る 1 行は `created`、`updated`、`unchanged` のどれかと、number、URL だ。続けて、`gh pr view <url> --json body --jq .body` で現在の body を取り、`## What changed` の節の最後の行に `- 図: [in-pictures](<URL>)（HTML。開いて目のアイコンで表示）` を置いて、`gh pr edit <url> --body-file <full body>` で直す。`## What changed` がない body（PR template のもの）では、template が証拠を置くと決めている見出し（`## Screenshot(s)` など）の最後、それもなければ本文の最後に置く。同じ URL の行がすでにあれば足さない。以前の実行が残した `## In pictures` の節は消す。ほかは何も変えない。
+   - アーティファクト（既定）：`bash "${CLAUDE_SKILL_DIR}/../mode/scripts/publish-artifact.sh" <url> in-pictures <dir>/in-pictures.html --commit <headRefOid>` で出す。返る 1 行は `created`、`updated`、`unchanged` のどれかと、number、URL だ。続けて、`gh pr view <url> --json body --jq .body` で現在の body を取り、`## What changed` の節の最後の行に `- 図: [in-pictures](<URL>)（HTML。開いて目のアイコンで表示）` を、body の言語に直して置いて、`gh pr edit <url> --body-file <full body>` で直す。`## What changed` がない body（PR template のもの）では、template が証拠を置くと決めている見出し（`## Screenshot(s)` など）の最後、それもなければ本文の最後に置く。同じ URL の行がすでにあれば足さない。以前の実行が残した `## In pictures` の節は消す。ほかは何も変えない。
    - script が 1 で終わったら、page が型に合っていない。出た理由のとおりに直して、やり直す。
    - HTML そのものが拒まれたとき（大きすぎる）は、`${CLAUDE_SKILL_DIR}/../mode/artifact-templates.md` の in-pictures の型で `in-pictures.md` を書き、`--attach ./panel.png` を付けて同じ名前で出す。リンクの行の括弧書きは付けない。
    - script が 2 で終わったとき（アーティファクトが使えない）だけ、今までの置き方にする。下の section をファイルに書き、画像のディレクトリから `gh pr edit <url> --body-file <full body> --attach ./panel.png` を実行する。gh（≥ 2.99）は body が参照する `./file` を upload し、参照を asset の URL に書き換える。前回の `## In pictures` があれば置き換え、なければ作者の文章のあとに足す。

@@ -8,7 +8,7 @@
 ## 出す
 
 1. 素材を見る。公開の repository（`gh repo view <owner>/<repo> --json visibility`）で、秘密の情報や顧客のデータが写ったスクリーンショットや動画は載せない。写っていれば、置かずに止まり、どのファイルに何が写っているかを伝える。アーティファクトを消しても、upload したファイルは URL を知っていれば開ける。
-2. ファイルを置いたディレクトリに、`artifact-templates.md` の verification の型で `verification.md` を書く。`## Cases` はケースの表、`## Checks` は呼び出し元が渡した check と結果（なければ置かない）、`## Recording` は `![](./qa.mp4)`、`## Screenshots` は番号付きの caption と `![<n> <state>](./<n>-<state>.png)`。`Head` は `headRefOid` の短い形。`Environment` には手順 2 で選んだ環境と理由を書く。確認していないことは `Not verified` に書く。
+2. ファイルを置いたディレクトリに、`artifact-templates.md` の verification の型で `verification.md` を書く。中身の言語は PR の body の言語に合わせるので、書く前に body を読む。書き直して出し直すと、版が 1 つ増える。`## Cases` はケースの表、`## Checks` は呼び出し元が渡した check と結果（なければ置かない）、`## Recording` は `![](./qa.mp4)`、`## Screenshots` は番号付きの caption と `![<n> <state>](./<n>-<state>.png)`。`Head` は `headRefOid` の短い形。`Environment` には手順 2 で選んだ環境と理由を書く。確認していないことは `Not verified` に書く。
 3. 名前を決める。ユーザー自身の PR は `verification`。ユーザーが review する PR（`--review`、または `author.login` が viewer と違う）は `review-verification`。作者の `verification` と分けるためだ。
 4. 出す。`--commit` は、確かめた `headRefOid` だ。
 
@@ -33,7 +33,7 @@ script が 1 で終わったら、本文が型に合っていない。理由の�
   - 証拠: [verification](https://github.com/OWNER/REPO/pull/123/artifacts/1)
   ```
 
-- `### Test Cases (Human-Verified)` と `## Screenshot(s)` を持つ template：Human-Verified の checkbox、not-checked の一覧、`## Testing Environment(s)` の印は、SKILL.md の手順 6 のとおりに今までと同じ形で埋める。`## Screenshot(s)` には証拠の block の代わりに、上の 2 行を節の最後に置く。
+- `### Test Cases (Human-Verified)` と `## Screenshot(s)` を持つ template：Human-Verified の checkbox、not-checked の一覧、`## Testing Environment(s)` の印は、SKILL.md の手順 6 のとおりに今までと同じ形で埋める。`## Screenshot(s)` には証拠の block の代わりに、上の 2 行を節の最後に置く。`base:qa-recorder` として、ユーザーが確かめる前に置くときは、Human-Verified の一覧のすぐ上に `> Claude Code が作成しました。` の 1 行を置く。人が確かめた印に見えるからだ。
 - どちらの見出しもない body：本文の最後に 2 行を置く。
 - `ui-diff` を出したときは、`## What changed` の最後（template のある body では上と同じ場所）に `- 画面の前後: [ui-diff](<URL>)（HTML。開いて目のアイコンで表示）` を置く。
 
