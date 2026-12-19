@@ -15,7 +15,8 @@
 | 頼まれた review を送る | 自分の review の `commit_id` と `state` | 同じ head に送信済みがあれば、送り直さずその URL を返す。PENDING が残っていれば、足さずにそれを置き換える |
 | Copilot review を依頼する | `pr-watch.sh --request-copilot-review` が自分で読む | 依頼中か、今の head が review 済みなら、script が依頼せず `skipped` を返す |
 | merge する | `gh pr view --json state` | `MERGED` なら何もせず、そう報告する |
-| PR 本文の節、アーティファクトを置く | 同じ見出し、同じ名前 | 置き換える。足さない |
+| PR 本文の節を置く | 同じ見出し、同じ URL の行 | 置き換える。足さない |
+| アーティファクトを出す | `scripts/publish-artifact.sh` が自分で読む | 同じ名前のものを更新する。本文と commit が同じなら、出さずに `unchanged` を返す |
 | reflect の記録を足す | 記録ファイル | 同じ直す先に同じ学びの行があれば足さない |
 | 進行メモ、resume note を書く | `scripts/progress-note.sh` が自分で読む | 同じファイルを上書きする。渡さなかった節は残る |
 | 判断の記録を書く | `scripts/run-paths.sh log` | 同じファイルに追記する。書き換えない |
@@ -23,7 +24,7 @@
 ## 形としきい値
 
 - 判断の分かれ目は数字と表で決める。「大きければ」「必要なら」で決めない。しきい値の一覧は `profiles.md` の「しきい値」にあり、新しい分かれ目はそこに行を足す。
-- 形は template と script が決める。PR の本文の見出しと長さは `scripts/check-pr-body.sh`、GitHub に出す review と返信の文面は投稿の script、verdict block は `base:reviewing-pr`、進行メモの見出しと長さは `scripts/progress-note.sh`、記録の置き場は `scripts/run-paths.sh`、記録の 1 行は `scripts/log.sh`。見出しと名前は一字一句変えない。script が落としたら、script を迂回せず、文面を直す。
+- 形は template と script が決める。PR の本文の見出しと長さは `scripts/check-pr-body.sh`、GitHub に出す review と返信の文面は投稿の script、verdict block は `base:reviewing-pr`、アーティファクトの名前と本文の型は `scripts/publish-artifact.sh` と `artifact-templates.md`、進行メモの見出しと長さは `scripts/progress-note.sh`、記録の置き場は `scripts/run-paths.sh`、記録の 1 行は `scripts/log.sh`。見出しと名前は一字一句変えない。script が落としたら、script を迂回せず、文面を直す。
 - 文面と、どの指摘を拾うかは、回ごとに少し変わってよい。変えないのは、形、置き場、しきい値、外への書き込みの回数だ。
 - 同じ間違いが 2 回出たら、文を足さずに `playbooks/correct.md` を読み、構造、型か lint、test、文書の順で、効くいちばん上の段に直す。
 

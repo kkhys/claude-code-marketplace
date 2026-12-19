@@ -12,7 +12,10 @@
 4. 書き始める前に、`playbooks/opening-a-pr.md` の「PR」の基準で、1 つの PR か stack かを決める。stack なら層を先に決める（`principles/sequence-verifiable-units.md`）。「branch」を行う。
 5. 足す前に引く。dead code を消し、caller が 1 つの wrapper をつぶし、余分な validator を落とし、宙に浮いた参照を消してから、新しい形を入れる（`principles/subtract-before-you-add.md`）。目標の形に届く最小の変更を出す（`principles/laziness-protocol.md`）。「効くかもしれない」推測の掃除は戻す。
 6. 振る舞いを保つ小さな段で動かし、どの段でも固定を green に保つ。API の形を変えるなら、caller をすべて移し、古い API を同じ波で消す（`principles/migrate-callers-then-delete-legacy-apis.md`）。互換の shim も、新旧の並走も作らない。rename は 1 つずつ実際のファイルで確かめる。文字列、文章、逆向きの参照の中の使用は、黙って漏れる。引き算、形の変更、続きの掃除の順に「commit」する。
-7. 振る舞いが変わっていないことを、「compile が通る」ではなく、本物で証明する（`principles/prove-it-works.md`）。大きな形の変更では等価性を確かめる。新旧の出力を diff する script、記録した baseline の再生、`run` スキルを Skill tool で呼んで行う、その repository の CLAUDE.md にある確認方法での smoke のどれかだ。
+7. 振る舞いが変わっていないことを、「compile が通る」ではなく、本物で証明する（`principles/prove-it-works.md`）。大きな形の変更では等価性を確かめる。新旧の出力を diff する script、記録した baseline の再生、`run` スキルを Skill tool で呼んで行う、その repository の CLAUDE.md にある確認方法での smoke のどれかだ。証拠は、いちばん軽い形で残す。
+   - テストや command で確かめられる変更：走らせ、command と実際の出力を控える。録画しない。
+   - 動きに出るが、ブラウザで見せるものではない変更（CLI、API、script）：`run` スキルを Skill tool で呼び、その repository の CLAUDE.md にある確認方法で実際に動かし、実行した command と結果を控える。
+   - ブラウザで操作しないと確かめられない変更：ここでは動かさない。PR を作ったあとの 12 で `base:qa-recorder` が動かし、その下稽古が動作確認になる。確認と録画で 2 回動かさない。
 8. 残す価値があるかを確かめる。成功の尺度は reader load が減ることだ（`principles/minimize-reader-load.md`）。diff がどこの reader load も下げないなら、戻す。
 9. `tools/blast-radius.md` を読み、この変更が安全だと言える根拠の事実を 1 つ決め、実際の code を動かして確かめる。確かめられなければ unproven と書く。grep では見つからない壊れ方（API が返す JSON、DB の列、feature flag、3 つ先の呼び出し）も見る。結果は PR 本文の `## Blast Radius` に書く。
 10. PR の前の関門。diff が 1 行でも、次の 3 つが済むまで push と `gh pr create` をしない。
@@ -20,7 +23,8 @@
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 11. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。
-12. `playbooks/opening-a-pr.md` の「PR のあと」を行う。自分の変更を review し、問題と判断した指摘を新しい commit で直す段だ。変更の中身で、`code-review`、`security-review`、`playbooks/review-panel.md` のどれを呼ぶかが決まる。
-13. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
+12. 証拠を足す。ブラウザで操作しないと確かめられない変更なら、Agent tool を `subagent_type: "base:qa-recorder"` で起動する。kickoff は、`worker.md` を読ませる行、PR の URL、走らせた check と結果を書いたファイルのパス、`<入口のスキルのディレクトリ>/../recording-pr-qa` の絶対パス。録画して `verification`（見た目が変わるなら `ui-diff` も）を出し、本文にリンクを置くところまでを subagent が行い、返すのはケースごとの合否とアーティファクトの number だけだ。`FAIL` が返ったら録画はない。6 に戻って直し、「commit」して push し、新しい subagent を起動する。`BLOCKED` が返ったら、その理由をユーザーに知らせて先へ進む。差分だけでは仕組みがつかみにくいときは、`base:illustrating-pr` を Skill tool で呼ぶ。1 分で読める差分には描かない。どちらにも当たらなければ、todo に `n/a: <理由>` と書く。
+13. `playbooks/opening-a-pr.md` の「PR のあと」を行う。自分の変更を review し、問題と判断した指摘を新しい commit で直す段だ。変更の中身で、`code-review`、`security-review`、`playbooks/review-panel.md` のどれを呼ぶかが決まる。
+14. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
 
-報告：変わった構造、それを支えた固定、等価性の証明、reader load の差、出したものと戻したもの。新しい振る舞いはない。最後に、10 から 13 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。
+報告：変わった構造、それを支えた固定、等価性の証明、reader load の差、出したものと戻したもの。新しい振る舞いはない。最後に、10 から 14 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。

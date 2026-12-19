@@ -141,7 +141,7 @@ Copilot が review に参加しているなら、指摘が止まるまで loop �
 
 `--request-copilot-review` は、依頼中か、今の head が review 済みのときは依頼せず、`skipped` に `pending` か `reviewed` を入れて返す。回数も数えない。同じ head に 2 回依頼しても、依頼は 1 回のままだ。判定は snapshot の `copilot.request_blocked_by`（`pending`、`reviewed`、`cap`、なければ null）で、`actions` の `request_copilot_review` も同じ値を読む。
 
-snapshot が再依頼を求めるのは、Copilot がすでに参加しているときだけ。いま依頼中か、1 回以上 review したことがある場合だ。Copilot が関わったことのない PR に、Copilot を足さない。最初の依頼は、PR を作る手順（`opening-a-pr.md` の「PR」の 6）が `profiles.md` に従って行う。
+snapshot が再依頼を求めるのは、Copilot がすでに参加しているときだけ。いま依頼中か、1 回以上 review したことがある場合だ。Copilot が関わったことのない PR に、Copilot を足さない。最初の依頼は、PR を作る手順（`opening-a-pr.md` の「PR」の 7）が `profiles.md` に従って行う。
 
 Copilot の review は 1 回に数分かかるので、ほかに変化のない `review_pending: true` は普通だ。待ち続ける。guard は 3 つあり、どれも黙って飲み込まずに表に出す。
 
@@ -166,6 +166,7 @@ git fetch origin && git merge "origin/<base_ref>" && git push
 - PR の head branch だけで作業する
 - commit は `${CLAUDE_SKILL_DIR}/../mode/playbooks/opening-a-pr.md` の「commit」に従う。review 中なので、修正 1 回につき新しい commit 1 つ。amend も rebase もしない
 - 通常の `git push` で push する。reject されたら、ほかの誰かが push している。fetch して snapshot を取り直し、考え直す
+- 振る舞いを変える修正を push したら、`${CLAUDE_SKILL_DIR}/../mode/playbooks/opening-a-pr.md` の「証拠」のとおりに確かめ直し、新しい head の SHA で証拠を出し直す。ブラウザで確かめた変更なら、`base:qa-recorder` を新しく起動する
 - 素の `gh pr comment` で投稿するものは `[from Claude Code]` で始める（reply と review のスクリプトは、バッジのない文面に自分で付ける）
 
 ## 最終 summary

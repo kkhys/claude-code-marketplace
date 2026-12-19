@@ -36,7 +36,7 @@
    - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
-8. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。続けて「PR のあと」を行う。
+8. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。5 の記録から、形を決めた判断を選び、アーティファクト `decisions` にして、リンクを `## Tradeoffs` の最後に置く（「PR」の「証拠」）。続けて「PR のあと」を行う。
 9. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
 
 報告：目的、終わりの条件、許可、回した周の数、着地したもの、捨てたもの、述語の最後の状態。止まったときは、試したこと、分かったこと、次に試すなら何か。7 から 9 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。最後に `tools/show-me-your-work.md` の「注意」の節を置く。

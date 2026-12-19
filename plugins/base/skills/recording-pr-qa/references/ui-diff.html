@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<style>
+  :root { color-scheme: light dark; --line: #d0d7de; --muted: #59636e; --accent: #0969da; }
+  @media (prefers-color-scheme: dark) { :root { --line: #3d444d; --muted: #9198a1; --accent: #4493f8; } }
+  body { margin: 0; padding: 20px 24px 40px; font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif; }
+  .by { margin: 0 0 16px; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  h2 { margin: 36px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 16px; }
+  h3 { margin: 20px 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .meta { margin: 0; color: var(--muted); }
+  code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  img { display: block; }
+  .side { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .side figure { margin: 0; min-width: 0; }
+  .side figcaption { margin-bottom: 4px; color: var(--muted); font-size: 12px; }
+  .side img { width: 100%; border: 1px solid var(--line); }
+  /* The top layer is resized by the browser itself (resize: horizontal), so the
+     overlay needs no script. 100cqw keeps the Before image at the frame's full
+     width while its layer is narrower. */
+  .over { position: relative; container-type: inline-size; max-width: var(--w); border: 1px solid var(--line); overflow: hidden; }
+  .over > img { width: 100%; }
+  .over .top { position: absolute; inset: 0 auto 0 0; width: 50%; min-width: 16px; max-width: 100%; overflow: hidden; resize: horizontal; border-right: 2px solid var(--accent); }
+  .over .top img { width: 100cqw; }
+  .hint { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<p class="by">Claude Code が作成しました。</p>
+<h1>{{title}}</h1>
+<p class="meta">Before: <code>{{base}}</code> / After: <code>{{head}}</code></p>
+<!-- pair -->
+<h2>{{label}}</h2>
+<h3>Side by side</h3>
+<div class="side">
+<figure><figcaption>Before</figcaption><img alt="{{label}} before" src="{{before}}"></figure>
+<figure><figcaption>After</figcaption><img alt="{{label}} after" src="{{after}}"></figure>
+</div>
+<h3>Overlay</h3>
+<div class="over" style="--w: {{width}}px">
+<img alt="{{label}} after" src="{{after}}">
+<div class="top"><img alt="{{label}} before" src="{{before}}"></div>
+</div>
+<p class="hint">左が Before、右が After。青い線の右下の角をつまんで左右に動かす。</p>
+<!-- /pair -->
+</body>
+</html>

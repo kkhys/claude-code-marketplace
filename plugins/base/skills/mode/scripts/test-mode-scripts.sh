@@ -311,6 +311,221 @@ check '41 lines fail' '1' "$({ echo '## Why'; yes x | head -n 40; } | body)"
 check 'a missing file is a usage error' \
   '1' "$(status_of bash "${TEST_DIR}/check-pr-body.sh" "${WORK}/absent.md")"
 
+art="${WORK}/artifacts"
+mkdir -p "${art}/bin" "${art}/files"
+cat > "${art}/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+state="${ARTIFACT_STATE:?}"
+case "$1 $2" in
+  'api user') echo viewer ;;
+  'pr-artifact --help') [[ ! -e "${state}/no-extension" ]] ;;
+  'pr-artifact publish')
+    printf '%s\n' "$*" > "${state}/publish.args"
+    cat > "${state}/publish.body"
+    printf '%s\n' "${STUB_RECORD:-$'created\t7\tname\t-\t'}"
+    ;;
+  'api -X')
+    printf '%s\n' "$4" > "${state}/put.path"
+    cat > "${state}/put.json"
+    echo 9
+    ;;
+  api\ repos/*/artifacts\?*)
+    [[ ! -e "${state}/no-feature" ]] || exit 1
+    cat "${state}/list.json"
+    ;;
+  api\ repos/*/pulls/12) echo "${STUB_HEAD}" ;;
+  *) exit 64 ;;
+esac
+STUB
+chmod +x "${art}/bin/gh"
+readonly PR_URL='https://github.com/acme-corp/duration-kit/pull/12'
+readonly HEAD_SHA='1111111111111111111111111111111111111111'
+readonly OTHER_SHA='2222222222222222222222222222222222222222'
+
+publish() {
+  PATH="${art}/bin:${PATH}" ARTIFACT_STATE="${art}" STUB_HEAD="${HEAD_SHA}" \
+    bash "${TEST_DIR}/publish-artifact.sh" "$@"
+}
+stored() {
+  local name="$1" creator="$2" commit="$3" type="$4" published_body="$5" input="${6:-$5}"
+  jq -n --arg name "${name}" --arg login "${creator}" --arg commit "${commit}" --arg type "${type}" \
+    --rawfile body <(printf '%s\n\n<!-- publish-artifact: %s -->\n' "${published_body}" "$(printf '%s\n' "${input}" | git hash-object --stdin)") \
+    '[{number: 4, name: $name, type: $type, body: $body, commit_oid: $commit, creator: {login: $login}}]'
+}
+reset_artifacts() {
+  rm -f "${art}"/publish.* "${art}"/put.* "${art}/no-extension" "${art}/no-feature"
+  echo '[]' > "${art}/list.json"
+}
+wrote() {
+  [[ -e "${art}/$1" ]] && echo yes || echo no
+}
+outcome() {
+  status_of publish "${PR_URL}" "$@"
+  printf ' %s' "$([[ -e "${art}/publish.args" || -e "${art}/put.json" ]] && echo sent || echo nothing)"
+}
+
+reset_artifacts
+printf '> Claude Code が作成しました。\n\n## Summary\n\n- Result: 1 check 中 1 合格\n\n\n\n' > "${art}/files/verification.md"
+verification="$(cat "${art}/files/verification.md")"
+check 'a new artifact is created and its number and URL are printed' \
+  $'created\t7\t'"${PR_URL}/artifacts/7" "$(publish "${PR_URL}" verification "${art}/files/verification.md")"
+check 'the head is passed as the commit when none is named, with the fixed name and the Markdown type' \
+  "pr-artifact publish ${PR_URL} --name verification --type generic --commit ${HEAD_SHA} --body-file -" \
+  "$(cat "${art}/publish.args")"
+check 'the body goes out with one trailing newline, a blank line and the comment that names its input' \
+  "${verification}"$'\n\n'"<!-- publish-artifact: $(printf '%s\n' "${verification}" | git hash-object --stdin) -->" \
+  "$(cat "${art}/publish.body")"
+publish "${PR_URL}/" verification "${art}/files/verification.md" --commit "${OTHER_SHA}" > /dev/null
+check '--commit names the verified commit, and a trailing slash on the URL is accepted' \
+  '1' "$(grep -c -- "--commit ${OTHER_SHA}" "${art}/publish.args")"
+
+reset_artifacts
+stored verification viewer "${HEAD_SHA}" generic "${verification}" > "${art}/list.json"
+check 'the same input on the same commit is not sent again' \
+  $'unchanged\t4\t'"${PR_URL}/artifacts/4|no" \
+  "$(publish "${PR_URL}" verification "${art}/files/verification.md")|$(wrote publish.args)"
+check '--check prints the number, commit and URL of the viewer'"'"'s artifact' \
+  $'4\t'"${HEAD_SHA}"$'\t'"${PR_URL}/artifacts/4" "$(publish --check "${PR_URL}" verification)"
+check '--check prints nothing for a name nobody published' '|0' \
+  "$(publish --check "${PR_URL}" decisions)|$?"
+
+stored verification viewer "${OTHER_SHA}" generic "${verification}" > "${art}/list.json"
+check 'the same input on a new commit is an update' \
+  $'updated\t7\t'"${PR_URL}/artifacts/7" "$(publish "${PR_URL}" verification "${art}/files/verification.md")"
+stored verification viewer "${HEAD_SHA}" generic '> Claude Code が作成しました。'$'\n\nold' > "${art}/list.json"
+check 'another input on the same commit is an update' \
+  'updated' "$(publish "${PR_URL}" verification "${art}/files/verification.md" | cut -f 1)"
+jq --arg body "${verification}" '.[0].body = $body' "${art}/list.json" > "${art}/list.tmp" && mv "${art}/list.tmp" "${art}/list.json"
+check 'an artifact that was not published through the script is replaced' \
+  'updated' "$(publish "${PR_URL}" verification "${art}/files/verification.md" | cut -f 1)"
+jq '.[0].body = null' "${art}/list.json" > "${art}/list.tmp" && mv "${art}/list.tmp" "${art}/list.json"
+check 'an artifact that comes back without a body is replaced, not an error' \
+  'updated' "$(publish "${PR_URL}" verification "${art}/files/verification.md" | cut -f 1)"
+stored verification someone-else "${HEAD_SHA}" generic "${verification}" > "${art}/list.json"
+check 'an artifact of the same name by another creator is not the one to compare with' \
+  'created' "$(publish "${PR_URL}" verification "${art}/files/verification.md" | cut -f 1)"
+
+reset_artifacts
+printf 'png' > "${art}/files/1-open.png"
+printf 'mp4' > "${art}/files/qa.mp4"
+printf '> Claude Code が作成しました。\n\n## Recording\n\n![](./qa.mp4)\n\n## Screenshots\n\n![1 open](./1-open.png)\n' > "${art}/files/media.md"
+# What the script hashes for media.md and its two attachments, less the final newline.
+media_input() {
+  cat "${art}/files/media.md"
+  printf '1-open.png %s\nqa.mp4 %s' "$(git hash-object "${art}/files/1-open.png")" "$(git hash-object "${art}/files/qa.mp4")"
+}
+stored verification viewer "${HEAD_SHA}" generic '> Claude Code が作成しました。
+
+## Recording
+
+https://github.com/user-attachments/assets/0a1b2c3d-0000-4000-8000-00000000aaaa
+
+## Screenshots
+
+![1 open](https://github.com/user-attachments/assets/0a1b2c3d-0000-4000-8000-00000000bbbb)' "$(media_input)" > "${art}/list.json"
+check 'a body whose references became upload URLs is still the same input, so nothing is uploaded again' \
+  'unchanged|no' \
+  "$(cd "${art}/files" && publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4 | cut -f 1)|$(wrote publish.args)"
+printf 'png taken again' > "${art}/files/1-open.png"
+check 'a screenshot taken again under the same name is a new input' \
+  'updated' "$(cd "${art}/files" && publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4 | cut -f 1)"
+rm -f "${art}"/publish.*
+stored verification viewer "${HEAD_SHA}" generic '> Claude Code が作成しました。
+
+## Recording
+
+![](./qa.mp4)
+
+## Screenshots
+
+![1 open](https://github.com/user-attachments/assets/0a1b2c3d-0000-4000-8000-00000000bbbb)' "$(media_input)" > "${art}/list.json"
+check 'an artifact saved with a failed upload still names the local file, so the same input is sent again' \
+  'updated' "$(cd "${art}/files" && publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4 | cut -f 1)"
+echo '[]' > "${art}/list.json"
+(cd "${art}/files" && publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4 > /dev/null)
+check 'attachments are passed by absolute path' \
+  "--attach $(cd "${art}/files" && pwd -P)/1-open.png --attach $(cd "${art}/files" && pwd -P)/qa.mp4" \
+  "$(grep -o -- '--attach.*' "${art}/publish.args")"
+
+reset_artifacts
+touch "${art}/no-feature"
+check 'a refused input is refused before anything is asked of GitHub' \
+  '1' "$(status_of publish "${PR_URL}" report "${art}/files/verification.md")"
+reset_artifacts
+check 'a name outside the five is refused' '1 nothing' "$(outcome report "${art}/files/verification.md")"
+check 'something that is not a pull request URL is refused' \
+  '1' "$(status_of publish https://github.com/acme-corp/duration-kit/issues/12 verification "${art}/files/verification.md")"
+printf '## Summary\n' > "${art}/files/unsigned.md"
+check 'a Markdown body that does not open with the attribution line is refused' \
+  '1 nothing' "$(outcome verification "${art}/files/unsigned.md")"
+check 'an attachment the body does not reference is refused' \
+  '1 nothing' "$(outcome verification "${art}/files/verification.md" --attach "${art}/files/qa.mp4")"
+printf 'png' > "${art}/elsewhere.png"
+printf '> Claude Code が作成しました。\n\n![x](./elsewhere.png)\n' > "${art}/files/outside.md"
+check 'an attachment outside the body'"'"'s directory is refused' \
+  '1 nothing' "$(outcome verification "${art}/files/outside.md" --attach "${art}/elsewhere.png")"
+check 'a short commit is refused' \
+  '1 nothing' "$(outcome verification "${art}/files/verification.md" --commit 1111111)"
+
+printf '<!doctype html><body><p>Claude Code が作成しました。</p><h1>x</h1></body>\n' > "${art}/files/ui-diff.html"
+publish "${PR_URL}" ui-diff "${art}/files/ui-diff.html" > /dev/null
+check 'an .html body is published as embedded_html' \
+  '1' "$(grep -c -- '--name ui-diff --type embedded_html' "${art}/publish.args")"
+reset_artifacts
+printf '<!doctype html><body><p>Claude Code が作成しました。</p><SCRIPT>1</SCRIPT></body>\n' > "${art}/files/script.html"
+check 'an HTML body with a script is refused' '1 nothing' "$(outcome ui-diff "${art}/files/script.html")"
+printf '<!doctype html><body><p>Claude Code が作成しました。</p><p onClick = "x()">y</p></body>\n' > "${art}/files/handler.html"
+check 'an HTML body with an inline handler is refused' '1 nothing' "$(outcome ui-diff "${art}/files/handler.html")"
+printf '<!doctype html><body><p>Claude Code が作成しました。</p><img src="x"onerror=x()></body>\n' > "${art}/files/handler2.html"
+check 'a handler that follows a quote instead of a space is refused too' '1 nothing' "$(outcome ui-diff "${art}/files/handler2.html")"
+printf '<!doctype html><body><p>Claude Code が作成しました。</p><img alt="x" src="data:image/png;base64,AAAA/onab="></body>\n' > "${art}/files/base64.html"
+check 'base64 that happens to spell a handler inside a data: URL is not one' \
+  'created' "$(publish "${PR_URL}" ui-diff "${art}/files/base64.html" | cut -f 1)"
+reset_artifacts
+printf '<!doctype html><body><p>Claude Code が作成しました。</p><a href="JavaScript:x()">y</a></body>\n' > "${art}/files/url.html"
+check 'an HTML body with a javascript: URL is refused' '1 nothing' "$(outcome ui-diff "${art}/files/url.html")"
+printf '<!doctype html><body><p>Claude Code が作成しました。</p><scr\0ipt>1</scr\0ipt></body>\n' > "${art}/files/nul.html"
+check 'a script tag split by a NUL in the file is refused, because the NUL is gone from what is sent' \
+  '1 nothing' "$(outcome ui-diff "${art}/files/nul.html" 2> /dev/null)"
+printf '<!doctype html><body><h1>x</h1></body>\n' > "${art}/files/unsigned.html"
+check 'an HTML body without the attribution line is refused' '1 nothing' "$(outcome ui-diff "${art}/files/unsigned.html")"
+stored ui-diff viewer "${HEAD_SHA}" generic 'x' > "${art}/list.json"
+check 'a type that differs from the published one is refused, because a type cannot change' \
+  '1 nothing' "$(outcome ui-diff "${art}/files/ui-diff.html")"
+
+reset_artifacts
+{ printf '<!doctype html><body><p>Claude Code が作成しました。</p><!--'; head -c 3000000 /dev/zero | tr '\0' 'A'; printf -- '--></body>\n'; } > "${art}/files/large.html"
+stored ui-diff viewer "${OTHER_SHA}" embedded_html "$(cat "${art}/files/large.html")" > "${art}/list.json"
+check 'a page of several MB is compared and published without passing it as an argument' \
+  'updated|unchanged' \
+  "$(publish "${PR_URL}" ui-diff "${art}/files/large.html" | cut -f 1)|$(publish "${PR_URL}" ui-diff "${art}/files/large.html" --commit "${OTHER_SHA}" | cut -f 1)"
+check 'the same page goes through REST in a cloud thread' \
+  'updated 3000000' \
+  "$(CLAUDE_CODE_REMOTE=true publish "${PR_URL}" ui-diff "${art}/files/large.html" | cut -f 1) $(jq -r '.body | gsub("[^A]"; "") | length' "${art}/put.json")"
+
+reset_artifacts
+touch "${art}/no-extension"
+check 'without the extension nothing is published on a local machine: exit 2' \
+  '2 nothing' "$(outcome verification "${art}/files/verification.md")"
+check 'a cloud thread publishes a text artifact through REST' \
+  $'created\t9\t'"${PR_URL}/artifacts/9" "$(CLAUDE_CODE_REMOTE=true publish "${PR_URL}" verification "${art}/files/verification.md")"
+check 'the REST body carries the type, the commit and the comment after one trailing newline' \
+  "repos/acme-corp/duration-kit/pulls/12/artifacts/verification|generic|${HEAD_SHA}|true" \
+  "$(cat "${art}/put.path")|$(jq -r '[.type, .commit_oid, (.body | test("合格\n\n<!-- publish-artifact: [0-9a-f]{40} -->\n$") | tostring)] | join("|")' "${art}/put.json")"
+check 'a cloud thread cannot publish attachments: exit 2' \
+  '2' "$(cd "${art}/files" && CLAUDE_CODE_REMOTE=true status_of publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4)"
+reset_artifacts
+CLAUDE_CODE_REMOTE=true publish "${PR_URL}" verification "${art}/files/verification.md" > /dev/null
+check 'a cloud thread uses REST even when the extension answers' \
+  'yes no' "$(wrote put.json) $(wrote publish.args)"
+reset_artifacts
+touch "${art}/no-feature"
+check 'artifacts that cannot be read mean nothing can be published: exit 2' \
+  '2 nothing' "$(outcome verification "${art}/files/verification.md")"
+reset_artifacts
+check 'a saved artifact whose upload failed is exit 2, not a success' \
+  '2' "$(STUB_RECORD=$'created\t7\tname\t-\tupload failed' status_of publish "${PR_URL}" verification "${art}/files/verification.md")"
+
 echo
 echo "${pass_count} passed, ${fail_count} failed"
 [[ "${fail_count}" -eq 0 ]]

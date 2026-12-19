@@ -25,10 +25,11 @@ review はあなたのもの。ただし相手の code はあなたのもので�
 6. 証拠を作る。判定は PR 全体に出すので、検証は 2 の commit で実際に実行する。
    - approve 相当に見えるなら、review の観点からテストケースを作って実行する。要修正なら、指摘を再現する。
    - 仕様と合っているかを、PR の本文とチケットから確かめる。
-   - 画面の変更は録画する。`../recording-pr-qa/SKILL.md` を Read で読み（人が打つ slash command なので Skill tool では呼べない。文中の `${CLAUDE_SKILL_DIR}` はそのファイルのディレクトリ）、`--review` の経路で、撮るところまでを行う。置く段は 8 のあとに回す。
-   - 画面の変更でなければ、実行した command と結果を残す。
+   - 画面の変更は録画する。Agent tool を `subagent_type: "base:qa-recorder"` で起動する。kickoff は、`worker.md` を読ませる行、PR の URL、`--review`、2 の commit、`<入口のスキルのディレクトリ>/../recording-pr-qa` の絶対パス。subagent は録画をアーティファクト `review-verification` に置き、ケースごとの合否と、その number と URL だけを返す。review には触らない。
+   - 画面の変更でなければ、実行した command と結果を `artifact-templates.md` の型でファイルに書き、`bash <入口のスキルのディレクトリ>/scripts/publish-artifact.sh <PR の URL> review-verification <file> --commit <2 の commit>` で出す。
+   - どちらも、返った URL を 8 の本文の `Evidence` に置く。置けなかったとき（script が 2 で終わった、subagent が `BLOCKED: publish` を返した）は、`playbooks/review-format.md` の「証拠の置き場」の、アーティファクトが使えないときの形にする。
 7. `base:reviewing-pr` の verdict block を書く。見出しは一字一句変えない。この block は最後の報告にもそのまま載せる。bot が起動した session では、最後の message しか人に届かない。
-8. PENDING の review を作る。自分の PENDING の review がこの PR にすでにあれば（9 の `reviews` の読み方で分かる）、先に片づける。本文に Claude Code のバッジがあるものは前回のこの手順の残りなので、`gh api --method DELETE repos/<owner>/<repo>/pulls/<number>/reviews/<id>` で消し、消したことを報告に書く。バッジのないものはユーザーが書きかけた下書きなので、触らずに止まって聞く。`playbooks/review-format.md` を読んで文面を作り、Skill tool で `base:posting-pr-review` を呼んで投稿する。本文に判定と確かめた範囲、指摘は行ごとの comment。録画があれば、このあとで recording-pr-qa の置く段（`place-qa-review.sh`）を行う。順番は変えられない。GitHub は 1 人に PENDING の review を PR ごとに 1 つしか許さず、投稿の script は新しく作るからだ。
+8. PENDING の review を作る。自分の PENDING の review がこの PR にすでにあれば（9 の `reviews` の読み方で分かる）、先に片づける。本文に Claude Code のバッジがあるものは前回のこの手順の残りなので、`gh api --method DELETE repos/<owner>/<repo>/pulls/<number>/reviews/<id>` で消し、消したことを報告に書く。バッジのないものはユーザーが書きかけた下書きなので、触らずに止まって聞く。`playbooks/review-format.md` を読んで文面を作り、Skill tool で `base:posting-pr-review` を呼んで投稿する。本文に判定と確かめた範囲、指摘は行ごとの comment。録画をアーティファクトに置けなかったときだけ、このあとで `bash <入口のスキルのディレクトリ>/../recording-pr-qa/scripts/place-qa-review.sh` で、review の本文に録画を置く。順番は変えられない。GitHub は 1 人に PENDING の review を PR ごとに 1 つしか許さず、投稿の script は新しく作るからだ。
 9. 送信するかを決める（次の節）。
 10. worktree を消す（`git worktree remove <dir>`）。2 で clone したなら、それも消す。
 

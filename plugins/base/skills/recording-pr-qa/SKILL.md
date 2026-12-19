@@ -1,8 +1,8 @@
 ---
 name: recording-pr-qa
-description: PR の manual test を headless browser で実行し、case ごとに screenshot か字幕付きの video を撮って、case の一覧とともに PR の description（review する PR では自分の pending review）に置く
+description: PR の変更を headless browser で操作して確かめ、case ごとに screenshot か字幕付きの video を撮って、case の一覧とともに PR のアーティファクトに置く。置けないときは PR の description（review する PR では自分の pending review）に置く
+when_to_use: コードを変えた PR で、ブラウザで操作しないと確かめられない変更を検証するとき。mode の手順書からは、このスキルを読み込んだ subagent `base:qa-recorder` を Agent tool で起動して使う。ユーザーが「QA を録画して」「recording-pr-qa で」と名前で頼んだとき。テストや command で確かめられる変更、ブラウザに出ない変更には使わない
 argument-hint: "[PR number | PR URL] [--url <base URL>] [--review] [--post] [--video-only]"
-disable-model-invocation: true
 allowed-tools:
   - Bash(playwright-cli:*)
   - Bash(npx --no-install playwright cli:*)
@@ -12,6 +12,7 @@ allowed-tools:
   - Bash(ffmpeg:*)
   - Bash(ffprobe:*)
   - Bash(curl:*)
+  - Bash(python3:*)
   - Bash(mkdir -p:*)
   - Bash(chmod 600:*)
   - Read
@@ -23,7 +24,7 @@ allowed-tools:
 
 # Recording PR QA
 
-PR の manual test を、レビュアーと同じやり方で headless browser の中で行い、レビュアーが必要とするものを PR に残す。観察を添えた case の一覧と、音が無くても読める証拠だ。observable が state の case は screenshot に撮る。observable が transition の case は、1 本の video の chapter にする。
+PR の manual test を、レビュアーと同じやり方で headless browser の中で行い、レビュアーが必要とするものを PR のアーティファクトに残す。観察を添えた case の一覧と、音が無くても読める証拠だ。observable が state の case は screenshot に撮る。observable が transition の case は、1 本の video の chapter にする。
 
 ## PR の状況
 
@@ -35,9 +36,11 @@ PR の manual test を、レビュアーと同じやり方で headless browser �
 引数が PR を指していれば、現在の branch より優先し、その PR の同じ field を取る。flag の意味は次のとおり。
 
 - `--url`：環境を指定し、手順 2 の選択を飛ばす
-- `--review`：report を PR body ではなく、ユーザーの pending review に置く（手順 6）。`author.login` が viewer と違うときも同じ
-- `--post`：手順 6 の確認なしで report を投稿する
+- `--review`：人の PR に付ける。証拠はアーティファクト `review-verification` に、結果の文は PR body ではなくユーザーの pending review に置く（手順 6）。`author.login` が viewer と違うときも同じ
+- `--post`：手順 6 の確認なしで置く
 - `--video-only`：video を作って止まる。すべての case が chapter になり、state は screenshot の代わりに画面に保たれる。PR には何も置かず、MP4 の path を報告する
+
+subagent `base:qa-recorder` として動いているときは、その agent 定義が、確認を求めないこと、止まる場面、返す形を決めている。上の欄が埋まっていなければ、kickoff の PR を gh で読む。
 
 `playwright-cli` が PATH に無くても、playwright に依存する project は同じ CLI を `npx --no-install playwright cli` として持っている。scratch ディレクトリは session の scratchpad で、無ければ `mktemp -d` で作る。repository の外なので、実行が書くものは commit に入らない。
 
@@ -57,7 +60,7 @@ PR の manual test を、レビュアーと同じやり方で headless browser �
      - `detailsUrl` が preview の check run
      - head commit のあとに投稿された、preview URL 付きの bot comment
    - production の site。merge 済みの PR に限る。project が宣言している `site` か `homepage` を使う。production は読み取り専用で、form の送信も書き込みもしない。site が読み込む analytics は、最初の action の前に block する：`playwright-cli route "<pattern>" --status=204`。pattern は、最初の page load のあとの `requests` から取る。
-   - それ以外は local。`git worktree add <scratch>/wt <headRefOid>` のあと、lockfile が変わっていれば install し、project の CLAUDE.md と package の scripts のとおりに build して serve する。feature が build の出力の中にあるとき（search index、static page）は production build を preview server で、それ以外は dev server で出す。`curl` がその URL から 200 を受け取り、page に PR が足したものが出ていれば完了。
+   - それ以外は local。`git worktree add <scratch>/wt <headRefOid>` のあと、セッションのスキル一覧に `run` があれば、その worktree で `run` スキルを Skill tool で呼び、app の起動を任せる。`run` が一覧にない、または起動できなかったときは、lockfile が変わっていれば install し、project の CLAUDE.md と package の scripts のとおりに build して serve する。feature が build の出力の中にあるとき（search index、static page）は production build を preview server で、それ以外は dev server で出す。`curl` がその URL から 200 を受け取り、page に PR が足したものが出ていれば完了。
 
    case に必要な login は、ユーザー自身のものを使う。state ファイルは `${XDG_STATE_HOME:-$HOME/.local/state}/recording-pr-qa/<host>.json` に置く。無いとき、または読み込んでも login page に着くときは、headed の window で 1 回 sign in してもらう。
 
@@ -169,7 +172,9 @@ PR の manual test を、レビュアーと同じやり方で headless browser �
 
    `--video-only` なら、ここから手順 7 へ進み、`qa.mp4` の絶対 path を報告する。
 
-6. 置く。置き場所は PR で決まる。ユーザー自身の PR は、body に report を持つ。ユーザーが review する PR（`--review`、または `author.login` が viewer と違う）は、ユーザーの pending review に持つ。そこならレビュアーの証拠と verdict が一緒に読まれ、author の body は author のもののまま残る。どちらでも、report はユーザー自身の test の記録として読まれ、置く前にユーザーが確かめる。`[from Claude Code]` の marker も、誰が実行したかを言う行も付けない。
+6. 置く。先に `references/artifacts.md` を Read で読み、そのとおりに置く。証拠（case の表、screenshot、MP4）は PR のアーティファクトに、結果の文とリンクは PR の body（ユーザーが review する PR では pending review）に置く。UI の見た目が変わる変更では、`references/ui-diff.md` のとおりに `ui-diff` も出す。出す前に、`verification.md`、image、sheet を見せて、ユーザーの yes を待つ。`--post` なら待たない。アーティファクトの 1 行目は「Claude Code が作成しました。」で、これは yes を待ったときも付ける。
+
+   この下は、アーティファクトに置けなかったとき（`publish-artifact.sh` が 2 で終わった）だけ使う、今までの置き方だ。置き場所は PR で決まる。ユーザー自身の PR は、body に report を持つ。ユーザーが review する PR（`--review`、または `author.login` が viewer と違う）は、ユーザーの pending review に持つ。そこならレビュアーの証拠と verdict が一緒に読まれ、author の body は author のもののまま残る。どちらでも、report はユーザー自身の test の記録として読まれ、置く前にユーザーが確かめる。`[from Claude Code]` の marker も、誰が実行したかを言う行も付けない。`base:qa-recorder` として、ユーザーが確かめる前に置くときだけ、`## Manual QA` の見出しのすぐ下に `> Claude Code が作成しました。` の 1 行を置く。
 
    body に置くとき：現在の body を取り（`gh pr view <url> --json body --jq .body`）、ファイルを置いたディレクトリに新しい body を `qa-body.md` として書く。ここに挙げた部分のほかは何も変えない。layout は body で決まる。
    - `### Test Cases (Human-Verified)` と `## Screenshot(s)` を持つ template：Human-Verified には、下の section の最初の `<details>` から not-checked の一覧までを入れる。ただし case は表ではなく、template の checkbox `- [x] <n>. <case>: <observed>` で書く。証拠は、下の section の block のまま `## Screenshot(s)` の下に置く。`## Testing Environment(s)` では使った環境に印を付け、Preview なら URL を括弧で添える：`- [x] Preview environment (<url>)`。`### Test Cases (AI-Suggested)` には触れない。section の内容は次の heading か `---` までで、再実行するとそこを置き換える。case が Human-Verified なのは、ユーザーが review を頼む前に証拠を確かめるからだ。screenshot は `## Screenshot(s)` の下でも `<details>` に入れたままにする。
@@ -191,9 +196,11 @@ PR の manual test を、レビュアーと同じやり方で headless browser �
 
    `gh pr review` に `--attach` は無い。そこでスクリプトが自分でファイルを repository に upload し（push access が必要）、各 `(./file)` と、quote された各 `"./file"`（上の `src` と `href`。`gh pr edit` なら触らないもの）を asset の URL に書き換え、section をユーザーの pending review に書き込む。`posting-pr-review` が残した review があればそこに書き、以前の `## Manual QA` は置き換える。無ければ新しく作る。review は pending のまま残る。ユーザーが GitHub で読み、自分の verdict を付けて submit する。
 
-7. 片づける。session（`close`）、local server、worktree を片づけ、日本語で報告する。伝えるのは、PR の URL、case、覆わなかったこと。review の場合は、ユーザーが submit するまで pending のままだとも伝える。
+7. 片づける。session（`close`）、local server、worktree を片づけ、日本語で報告する。伝えるのは、PR の URL、アーティファクトの URL、case、覆わなかったこと。review の場合は、ユーザーが submit するまで pending のままだとも伝える。`base:qa-recorder` として動いたときは、agent 定義の「返す形」だけを返す。
 
 ## section の形式
+
+アーティファクトに置けず、body か review に直接置くときの形。アーティファクトの本文の型は `references/artifacts.md` が指す。
 
 前提と、確認していないことは折りたたむ。レビュアーが最初に見るものを case と証拠にするためだ。各 `<details>` の中の空行は、中の Markdown を render させるために要る。screenshot も折りたたむ。縦に長いからで、summary に枚数とどの case のものかを書く。video は開いたままにする。その種類の証拠が 1 つも無い heading は省く。単独の screenshot は、caption の行のあとに image を置く。横に並べる variant は、行の上に `<ol>` を 1 つ置き、image ごとに `<li value="<n>">` を書く。Markdown は `1. 2. 4.` を 1, 2, 3 に振り直すが、この番号は case の番号だからだ。文章は 1 行に 1 文で書く。PR body は改行を line break として render する。
 
