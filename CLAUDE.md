@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - Serve it: `python3 -m http.server <a free port> --directory demo`, then open `http://localhost:<port>/`. There is no build step and no preview deployment.
 - Test it: `node --test demo/` (unit tests of `demo/lib.mjs`). `slugify` in `demo/lib.mjs` is a library function no page uses.
-- PRs for the demo target the `sandbox/artifact-demo` branch, not `main`.
+- PRs for the demo target the `sandbox/artifact-demo-template` branch, not `main`.
 
 ## Overview
 
