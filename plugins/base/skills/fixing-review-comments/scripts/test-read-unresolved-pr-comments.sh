@@ -25,7 +25,12 @@ cat > "${WORK_DIR}/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 case "$1 $2" in
   "repo view") printf 'kkhys/demo\n' ;;
-  "pr view") printf '{"number":42,"url":"https://github.com/kkhys/demo/pull/42","headRefOid":"abc1234"}\n' ;;
+  # gh 2.105+ follows a successful `pr view` with a hint for agents on stderr;
+  # merged into the captured JSON, it broke every script that reads the PR.
+  "pr view")
+    printf '{"number":42,"url":"https://github.com/kkhys/demo/pull/42","headRefOid":"abc1234"}\n'
+    printf 'hint: if you need to wait for this pull request, use gh event listen\n' >&2
+    ;;
   "api graphql") cat "${GH_FIXTURE:?}" ;;
   *) printf 'gh stub: unexpected call: %s\n' "$*" >&2; exit 64 ;;
 esac
