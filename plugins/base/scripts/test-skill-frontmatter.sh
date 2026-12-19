@@ -94,9 +94,15 @@ for file in "${SKILLS_DIR}"/*/SKILL.md; do
 
   # The hook loads mode; any other skill with the key could be neither called
   # by the entry skill's table nor preloaded by an agent.
-  expected_key="$([[ "${dir}" == 'mode' ]] && echo 1 || echo 0)"
-  check "${dir}: disable-model-invocation is set on mode alone" \
-    "${expected_key}" "$(grep -c '^disable-model-invocation: true$' <<< "${front}" || true)"
+  if [[ "${dir}" == 'mode' ]]; then
+    check 'mode: disable-model-invocation is true' \
+      '1' "$(grep -c '^disable-model-invocation: true$' <<< "${front}" || true)"
+  else
+    check "${dir}: no disable-model-invocation key, whatever its value" \
+      '0' "$(grep -c '^disable-model-invocation:' <<< "${front}" || true)"
+  fi
+  check "${dir}: a list key is a YAML block list" \
+    '' "$(grep -E '^(allowed-tools|disallowed-tools):[[:space:]]*[^[:space:]]' <<< "${front}" || true)"
 done
 check 'there are skills to check' 'yes' "$( ((skill_count >= 5)) && echo yes || echo no)"
 
@@ -107,6 +113,10 @@ while read -r path; do
   front="$(frontmatter "${file}")"
   name="$(scalar "${front}" name)"
 
+  check "${name}: the agent's name is its file" "$(basename "${file}" .md)" "${name}"
+  check "${name}: a list key is a YAML block list" \
+    '' "$(grep -E '^(tools|disallowedTools|skills):[[:space:]]*[^[:space:]]' <<< "${front}" || true)"
+
   check "${name}: the agent has a turn limit" \
     '1' "$(grep -cE '^maxTurns: [0-9]+$' <<< "${front}" || true)"
   check "${name}: the agent lists its tools" \
@@ -114,14 +124,14 @@ while read -r path; do
   check "${name}: no key a plugin agent does not support" \
     '' "$(grep -E '^(hooks|mcpServers|permissionMode):' <<< "${front}" || true)"
 
-  expected_model="$([[ "${name}" == 'verifier' ]] && echo 2 || echo 0)"
-  check "${name}: only the verifier names a model and an effort" \
-    "${expected_model}" "$(grep -cE '^(model|effort):' <<< "${front}" || true)"
+  expected_model="$([[ "${name}" == 'verifier' ]] && echo '2 2' || echo '0 0')"
+  check "${name}: only the verifier names a model and an effort, each with a value" \
+    "${expected_model}" "$(grep -cE '^(model|effort):' <<< "${front}" || true) $(grep -cE '^(model|effort): [a-z]+$' <<< "${front}" || true)"
 
   while read -r skill; do
     [[ -n "${skill}" ]] || continue
     check "${name}: the preloaded skill ${skill} exists and can be preloaded" \
-      'yes' "$([[ -f "${SKILLS_DIR}/${skill}/SKILL.md" ]] && ! grep -q '^disable-model-invocation: true$' "${SKILLS_DIR}/${skill}/SKILL.md" && echo yes || echo no)"
+      'yes' "$([[ -f "${SKILLS_DIR}/${skill}/SKILL.md" ]] && ! grep -q '^disable-model-invocation:' "${SKILLS_DIR}/${skill}/SKILL.md" && echo yes || echo no)"
   done <<< "$(list "${front}" skills)"
 done < <(jq -r '.agents[]' "${MANIFEST}")
 check 'there are agents to check' 'yes' "$( ((agent_count >= 3)) && echo yes || echo no)"
@@ -130,7 +140,7 @@ check 'the comment reviewer can read and edit, and has no shell' \
   'Edit Glob Grep Read' \
   "$(list "$(frontmatter "${SKILLS_DIR}/mode/agents/comment-reviewer.md")" tools | sort | tr '\n' ' ' | sed 's/ $//')"
 check 'the QA recorder cannot ask the user or start an agent' \
-  '' "$(list "$(frontmatter "${SKILLS_DIR}/pr-qa/agents/qa-recorder.md")" tools | grep -E '^(Agent|AskUserQuestion)$' || true)"
+  '' "$(list "$(frontmatter "${SKILLS_DIR}/pr-qa/agents/qa-recorder.md")" tools | grep -E '^(Agent|AskUserQuestion)' || true)"
 
 echo
 echo "${pass_count} passed, ${fail_count} failed"

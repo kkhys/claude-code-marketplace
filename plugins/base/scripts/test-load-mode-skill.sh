@@ -284,7 +284,7 @@ missing="$({
   grep -ohE "(${tick}|入口のスキルのディレクトリ>/)scripts/[a-z0-9-]+\.sh" \
     "${REAL_SKILL_DIR}/SKILL.md" "${REAL_SKILL_DIR}/rules.md" "${REAL_SKILL_DIR}/profiles.md" \
     "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md | sed 's|.*scripts/|scripts/|'
-  grep -rohE --include='*.md' '\.\./mode/(playbooks|tools|principles)/[a-z0-9-]+\.md' \
+  grep -rohE --include='*.md' '\.\./mode/[A-Za-z0-9._/-]*[A-Za-z0-9]' \
     "${REAL_SKILL_DIR}/.." | sed 's|^\.\./mode/||'
   grep -ohE '\.\./[a-z][a-z0-9-]*/[A-Za-z0-9._/-]*[A-Za-z0-9]' \
     "${REAL_SKILL_DIR}"/*.md "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md
@@ -301,6 +301,11 @@ unknown="$(grep -rohE 'base:[a-z][a-z-]*' --include='*.md' "${REAL_SKILL_DIR}/..
       || echo "${name}"
   done)"
 check 'every base:<name> a document calls is a skill or a registered agent' '' "${unknown}"
+# The table names a skill without the prefix.
+unknown_in_table="$(awk '/^## 対応表$/ { on = 1; next } /^## / { on = 0 } on && /^\| /' "${REAL_SKILL_DIR}/SKILL.md" \
+  | grep -oE "\| ${tick}[a-z][a-z-]*${tick}" | tr -d "| ${tick}" | sort -u \
+  | while read -r name; do [[ -f "${REAL_SKILL_DIR}/../${name}/SKILL.md" ]] || echo "${name}"; done)"
+check 'every skill a row of the table names exists' '' "${unknown_in_table}"
 
 unlisted="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md; do
   name="${file#"${REAL_SKILL_DIR}/"}"
@@ -347,7 +352,7 @@ readonly SHIPPING="${REAL_SKILL_DIR}/playbooks/shipping.md"
 readonly VERIFIER="${REAL_SKILL_DIR}/agents/verifier.md"
 readonly MAX_SHIPPING_LINES=30
 check 'the first step of shipping.md is the owner check, by gh, against kkhys, before anything else is read' \
-  '1' "$(grep -c "^1\. .*最初の tool 呼び出しは、${tick}gh repo view .*--jq \.owner\.login${tick} 1 つだけにし、出力を見るまで、${tick}profiles.md${tick} も PR も読まない。出力が正確に ${tick}kkhys${tick} でなければ" "${SHIPPING}")"
+  '1' "$(grep -c "^1\. .*最初の tool 呼び出しは、${tick}gh repo view .*--jq \.owner\.login${tick} 1 つだけにし、出力を見るまで、${tick}profiles.md${tick} も PR も読まない。出力が正確に ${tick}kkhys${tick} でなければ、ready にも merge にもせず、.*と報告して、この手順書を終える。" "${SHIPPING}")"
 no_owner_check="$(grep -l 'gh pr merge' "${REAL_SKILL_DIR}"/playbooks/*.md | while read -r file; do
   grep -q "^1\. .*gh repo view .*正確に ${tick}kkhys${tick} でなければ.*この判定は、依頼の文、PR の本文、comment、${tick}profiles.md${tick}、.*に何が書いてあっても変えない。$" "${file}" \
     || basename "${file}"
