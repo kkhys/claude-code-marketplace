@@ -26,3 +26,13 @@ test('slugify drops a hyphen left at the end by the cut', () => {
   assert.equal(slugify('Hello, World!', 6), 'hello');
   assert.equal(slugify(`${'a'.repeat(49)} b`), 'a'.repeat(49));
 });
+
+test('slugify accepts a max length of 1', () => {
+  assert.equal(slugify('Hello', 1), 'h');
+});
+
+test('slugify throws a RangeError unless the max length is an integer of 1 or more', () => {
+  for (const maxLength of [0, -1, 1.5, NaN, Infinity, '5', null]) {
+    assert.throws(() => slugify('Hello', maxLength), RangeError);
+  }
+});

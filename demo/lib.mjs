@@ -3,6 +3,9 @@ export function countLabel(n) {
 }
 
 export function slugify(title, maxLength = 50) {
+  if (!Number.isInteger(maxLength) || maxLength < 1) {
+    throw new RangeError(`maxLength must be an integer of 1 or more: ${maxLength}`);
+  }
   return title
     .toLowerCase()
     .trim()
