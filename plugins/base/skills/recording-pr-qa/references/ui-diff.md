@@ -14,7 +14,7 @@ UI の見た目が変わる変更で、base と head の同じ画面を撮り、
      --out ui-diff.html
    ```
 
-   `--pair` は画面ごとに繰り返し、case の番号順に並べる。page は画面ごとに、左右に並べた表示と、重ねた表示を持つ。重ねた表示は、Before の層の右下の角をつまんで幅を動かす。script は使っていない。型は `references/ui-diff.html` にあり、手で書き換えない。page が 6 MB を超えると script が落とすので、出た ffmpeg のコマンドで screenshot を半分にしてから作り直す。
+   `--pair` は画面ごとに繰り返し、case の番号順に並べる。page は画面ごとに、左右に並べた表示と、重ねた表示を持つ。重ねた表示は、Before の層の右下の角をつまんで幅を動かす。script は使っていない。型は `references/ui-diff.html` にあり、手で書き換えない。page が 6 MB を超えると script が落とすので、出た ffmpeg のコマンドで screenshot を半分にし、`--scale 1` を付けて作り直す。
 5. 見る。local の Chrome で描画して Read する。対が取り違っておらず、両方の画像が同じ画面の同じ範囲を写していれば完了。
 
    ```bash

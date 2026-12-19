@@ -65,24 +65,22 @@ readonly pull="repos/${BASH_REMATCH[1]}/${BASH_REMATCH[2]}/pulls/${BASH_REMATCH[
 # Names can repeat across creators, and a PUT by name only ever touches the
 # caller's own artifact, so the one to compare with is the viewer's. Versions
 # of an earlier commit leave the default list, hence commit_oid=all.
-# Prints <number> TAB <type> TAB <commit> TAB <hash of the input it was
-# published from>, with - for a value that is missing, or nothing.
-existing() {
+viewer_artifact_fields() {
   local login pages
   login="$(gh api user --jq .login 2> /dev/null)" || cannot 'gh is not logged in'
   pages="$(gh api "${pull}/artifacts?commit_oid=all&per_page=100" --paginate 2> /dev/null)" \
     || cannot "the artifacts of ${url} cannot be read (the feature is off, or no access)"
   jq -rs --arg name "${name}" --arg login "${login}" --arg mark "${MARK}" '
     add // [] | map(select(.name == $name and .creator.login == $login)) | .[0] // empty
-    | [.number, .type, .commit_oid // "-",
-       ((.body | capture("<!-- " + $mark + " (?<hash>[0-9a-f]+) -->\\s*$").hash) // "-")]
-    | @tsv' <<< "${pages}"
+    | {number, type, commit: (.commit_oid // "-"),
+       input_hash: ((.body | capture("<!-- " + $mark + " (?<hash>[0-9a-f]+) -->\\s*$").hash) // "-")}
+    | [.number, .type, .commit, .input_hash] | @tsv' <<< "${pages}"
 }
 
 if ((check_only)); then
-  current="$(existing)"
+  current="$(viewer_artifact_fields)"
   if [[ -n "${current}" ]]; then
-    IFS=$'\t' read -r number _ current_commit _ <<< "${current}"
+    IFS=$'\t' read -r number _type current_commit _input_hash <<< "${current}"
     printf '%s\t%s\t%s/artifacts/%s\n' "${number}" "${current_commit/#-/}" "${url}" "${number}"
   fi
   exit 0
@@ -127,7 +125,11 @@ else
   [[ "${body}" == *"${ATTRIBUTION}"* ]] || refuse "the page must show the line: ${ATTRIBUTION}"
   # The preview pane warns that it runs the page's code; a page without any
   # script is one a reviewer can open without reading its source first.
-  ! grep -qi '<script' -- "${body_file}" || refuse 'an HTML artifact carries no <script>'
+  # The check reads the value that is sent, not the file: bash drops a NUL, so
+  # a tag split by one in the file would be whole in the published body.
+  found=0
+  grep -qi '<script' <<< "${body}" || found=$?
+  ((found == 1)) || refuse 'an HTML artifact carries no <script>'
   ((${#attachments[@]} == 0)) || refuse 'an HTML artifact takes no attachments; embed images as data: URLs'
 fi
 
@@ -149,16 +151,16 @@ if [[ -z "${commit}" ]]; then
 fi
 readonly commit
 
-hash="$(printf '%s\n' "${body}" | git hash-object --stdin)"
-readonly hash
+input_hash="$(printf '%s\n' "${body}" | git hash-object --stdin)"
+readonly input_hash
 
 status=created
-current="$(existing)"
+current="$(viewer_artifact_fields)"
 if [[ -n "${current}" ]]; then
-  IFS=$'\t' read -r number current_type current_commit current_hash <<< "${current}"
+  IFS=$'\t' read -r number current_type current_commit current_input_hash <<< "${current}"
   [[ "${current_type}" == "${type}" ]] \
     || refuse "the ${name} artifact on this pull request is ${current_type}, and a type cannot change; publish it as ${current_type}"
-  if [[ "${current_commit}" == "${commit}" && "${current_hash}" == "${hash}" ]]; then
+  if [[ "${current_commit}" == "${commit}" && "${current_input_hash}" == "${input_hash}" ]]; then
     printf 'unchanged\t%s\t%s/artifacts/%s\n' "${number}" "${url}" "${number}"
     exit 0
   fi
@@ -166,12 +168,11 @@ if [[ -n "${current}" ]]; then
 fi
 
 signed() {
-  printf '%s\n\n<!-- %s %s -->\n' "${body}" "${MARK}" "${hash}"
+  printf '%s\n\n<!-- %s %s -->\n' "${body}" "${MARK}" "${input_hash}"
 }
 
 # A cloud thread cannot use the extension and its uploads are refused, so a
-# text artifact goes through REST there. On a local machine the extension is
-# the one way in: without it the evidence goes to the pull request body.
+# text artifact goes through REST there.
 if [[ "${CLAUDE_CODE_REMOTE:-}" != true ]]; then
   gh pr-artifact --help > /dev/null 2>&1 || cannot 'the gh pr-artifact extension is not installed'
   # The body goes in on stdin, so the references resolve from the directory

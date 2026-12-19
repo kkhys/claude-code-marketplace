@@ -21,8 +21,6 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 MB = 1024 * 1024
 # 8 MB went through the API and 16 MB was refused; 6 MB leaves room.
 MAX_BYTES = 6 * MB
-# Screenshots are taken at a device scale of 2.
-DEVICE_SCALE = 2
 
 
 def fail(message):
@@ -56,6 +54,12 @@ def main():
         metavar=("LABEL", "BEFORE", "AFTER"),
         help="one screen: its label (the case number and state) and the two PNG files",
     )
+    parser.add_argument(
+        "--scale",
+        type=int,
+        default=2,
+        help="device pixels per CSS pixel in the screenshots (default 2, as recording-pr-qa takes them)",
+    )
     parser.add_argument("--out", required=True, help="the HTML file to write")
     args = parser.parse_args()
 
@@ -74,7 +78,7 @@ def main():
                     "label": html.escape(label),
                     "before": before_url,
                     "after": after_url,
-                    "width": str(max(before_width, after_width) // DEVICE_SCALE),
+                    "width": str(max(before_width, after_width) // args.scale),
                 },
             )
         )
@@ -84,7 +88,7 @@ def main():
     if len(page) > MAX_BYTES:
         fail(
             f"the page is {len(page) // MB} MB, the limit is {MAX_BYTES // MB} MB; "
-            "halve the screenshots first: ffmpeg -i in.png -vf scale=iw/2:-2 out.png"
+            "halve each screenshot (ffmpeg -i in.png -vf scale=iw/2:-2 out.png) and pass --scale 1"
         )
     pathlib.Path(args.out).write_bytes(page)
 

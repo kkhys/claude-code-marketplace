@@ -35,21 +35,20 @@ status_of() {
   printf '%s' "${status}"
 }
 
-# Writes a file with a PNG header of the given width, padded to a size. The
-# script reads only the header, so the pixels do not have to decode.
-png() {
-  python3 - "$1" "$2" "${3:-0}" <<'PY'
+png_header_only() {
+  local path="$1" width="$2" padding_bytes="${3:-0}"
+  python3 - "${path}" "${width}" "${padding_bytes}" <<'PY'
 import struct, sys
-path, width, padding = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+path, width, padding_bytes = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 header = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", width, 10)
-open(path, "wb").write(header + b"\0" * padding)
+open(path, "wb").write(header + b"\0" * padding_bytes)
 PY
 }
 
-png "${WORK}/1-before.png" 2560
-png "${WORK}/1-after.png" 2000
-png "${WORK}/2-before.png" 640
-png "${WORK}/2-after.png" 640
+png_header_only "${WORK}/1-before.png" 2560
+png_header_only "${WORK}/1-after.png" 2000
+png_header_only "${WORK}/2-before.png" 640
+png_header_only "${WORK}/2-after.png" 640
 build() {
   python3 "${SCRIPT}" --title 'feat: <b>bold</b> & more' --base aaaaaaa --head bbbbbbb \
     --pair '1 一覧' "${WORK}/1-before.png" "${WORK}/1-after.png" \
@@ -82,9 +81,12 @@ check 'a file that is not a PNG is refused' '1' \
   "$(status_of python3 "${SCRIPT}" --title t --base a --head b --pair x "${WORK}/bad.png" "${WORK}/1-after.png" --out "${WORK}/c.html")"
 check 'a refused build writes no page' 'no' "$([[ -e "${WORK}/c.html" ]] && echo yes || echo no)"
 
-png "${WORK}/big.png" 2560 5000000
-check 'a page past 6 MB is refused, with the command that halves a screenshot' \
-  '1 1' "$(status_of python3 "${SCRIPT}" --title t --base a --head b --pair x "${WORK}/big.png" "${WORK}/1-after.png" --out "${WORK}/d.html") $(grep -c 'the limit is 6 MB.*ffmpeg' "${WORK}/stderr")"
+png_header_only "${WORK}/big.png" 2560 5000000
+check 'a page past 6 MB is refused, with the command that halves a screenshot and the scale to pass after it' \
+  '1 1' "$(status_of python3 "${SCRIPT}" --title t --base a --head b --pair x "${WORK}/big.png" "${WORK}/1-after.png" --out "${WORK}/d.html") $(grep -c 'the limit is 6 MB.*ffmpeg.*--scale 1' "${WORK}/stderr")"
+python3 "${SCRIPT}" --title t --base a --head b --scale 1 --pair x "${WORK}/2-before.png" "${WORK}/2-after.png" --out "${WORK}/f.html"
+check '--scale 1 keeps the overlay as wide as a halved screenshot' \
+  '--w: 640px' "$(grep -o -- '--w: [0-9]*px' "${WORK}/f.html")"
 check 'a build without a pair is a usage error' '2' \
   "$(status_of python3 "${SCRIPT}" --title t --base a --head b --out "${WORK}/e.html")"
 

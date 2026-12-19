@@ -311,7 +311,6 @@ check '41 lines fail' '1' "$({ echo '## Why'; yes x | head -n 40; } | body)"
 check 'a missing file is a usage error' \
   '1' "$(status_of bash "${TEST_DIR}/check-pr-body.sh" "${WORK}/absent.md")"
 
-# publish-artifact.sh, against a gh that keeps its artifacts in a directory.
 art="${WORK}/artifacts"
 mkdir -p "${art}/bin" "${art}/files"
 cat > "${art}/bin/gh" <<'STUB'
@@ -347,23 +346,19 @@ publish() {
   PATH="${art}/bin:${PATH}" ARTIFACT_STATE="${art}" STUB_HEAD="${HEAD_SHA}" \
     bash "${TEST_DIR}/publish-artifact.sh" "$@"
 }
-# Prints the list one stored artifact would come back in. The body is what was
-# published: $5, then the comment naming the input ($6, default $5) it came from.
 stored() {
-  local input="${6:-$5}"
-  jq -n --arg name "$1" --arg login "$2" --arg commit "$3" --arg type "$4" \
-    --rawfile body <(printf '%s\n\n<!-- publish-artifact: %s -->\n' "$5" "$(printf '%s\n' "${input}" | git hash-object --stdin)") \
+  local name="$1" creator="$2" commit="$3" type="$4" published_body="$5" input="${6:-$5}"
+  jq -n --arg name "${name}" --arg login "${creator}" --arg commit "${commit}" --arg type "${type}" \
+    --rawfile body <(printf '%s\n\n<!-- publish-artifact: %s -->\n' "${published_body}" "$(printf '%s\n' "${input}" | git hash-object --stdin)") \
     '[{number: 4, name: $name, type: $type, body: $body, commit_oid: $commit, creator: {login: $login}}]'
 }
 reset_artifacts() {
   rm -f "${art}"/publish.* "${art}"/put.* "${art}/no-extension" "${art}/no-feature"
   echo '[]' > "${art}/list.json"
 }
-# yes when the file was written, which is how a stubbed write shows.
 wrote() {
   [[ -e "${art}/$1" ]] && echo yes || echo no
 }
-# The exit code of a publish, and whether anything went out.
 outcome() {
   status_of publish "${PR_URL}" "$@"
   printf ' %s' "$([[ -e "${art}/publish.args" || -e "${art}/put.json" ]] && echo sent || echo nothing)"
@@ -456,6 +451,9 @@ check 'an .html body is published as embedded_html' \
 reset_artifacts
 printf '<!doctype html><body><p>Claude Code が作成しました。</p><SCRIPT>1</SCRIPT></body>\n' > "${art}/files/script.html"
 check 'an HTML body with a script is refused' '1 nothing' "$(outcome ui-diff "${art}/files/script.html")"
+printf '<!doctype html><body><p>Claude Code が作成しました。</p><scr\0ipt>1</scr\0ipt></body>\n' > "${art}/files/nul.html"
+check 'a script tag split by a NUL in the file is refused, because the NUL is gone from what is sent' \
+  '1 nothing' "$(outcome ui-diff "${art}/files/nul.html" 2> /dev/null)"
 printf '<!doctype html><body><h1>x</h1></body>\n' > "${art}/files/unsigned.html"
 check 'an HTML body without the attribution line is refused' '1 nothing' "$(outcome ui-diff "${art}/files/unsigned.html")"
 stored ui-diff viewer "${HEAD_SHA}" generic 'x' > "${art}/list.json"
