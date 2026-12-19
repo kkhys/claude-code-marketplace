@@ -139,6 +139,8 @@ Copilot が review に参加しているなら、指摘が止まるまで loop �
 3. 新しい SHA への Copilot の review（`copilot.reviewed_head_sha`）を待ち、出た指摘に対応する
 4. Copilot が head SHA を review し、未解決の comment がなくなるまで繰り返す
 
+`--request-copilot-review` は、依頼中（`review_pending`）か、今の head が review 済み（`reviewed_head_sha`）のときは依頼せず、`skipped` に `pending` か `reviewed` を入れて返す。回数も数えない。同じ head に 2 回依頼しても、依頼は 1 回のままだ。
+
 snapshot が再依頼を求めるのは、Copilot がすでに参加しているときだけ。いま依頼中か、1 回以上 review したことがある場合だ。Copilot が関わったことのない PR に、Copilot を足さない。最初の依頼は、PR を作る手順（`opening-a-pr.md` の「PR」の 6）が `profiles.md` に従って行う。
 
 Copilot の review は 1 回に数分かかるので、ほかに変化のない `review_pending: true` は普通だ。待ち続ける。guard は 3 つあり、どれも黙って飲み込まずに表に出す。

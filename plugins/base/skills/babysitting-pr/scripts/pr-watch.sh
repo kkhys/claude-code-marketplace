@@ -551,7 +551,7 @@ request_copilot_review() {
 }
 
 action_request_copilot_review() {
-  local gh_version snapshot head_sha rounds result
+  local gh_version snapshot head_sha rounds result skipped
   gh_version="$(gh --version | head -n 1 | awk '{print $3}')"
   if [[ "$(version_ge "${gh_version}" "${GH_MIN_VERSION_COPILOT}")" != "1" ]]; then
     printf 'Error: gh %s or newer is required to request a Copilot review (found %s).\n' \
@@ -561,6 +561,21 @@ action_request_copilot_review() {
   snapshot="$(build_snapshot)"
   head_sha="$(jq -r '.pr.head_sha' <<< "${snapshot}")"
   rounds="$(jq -r '.copilot.rounds_used' <<< "${snapshot}")"
+  # A request in flight, or a review of this head, is the state the request is
+  # after. Asking again would only spend a round, so a second call for the same
+  # head changes nothing and says why.
+  skipped="$(jq -r 'if .copilot.review_pending then "pending"
+                    elif .copilot.reviewed_head_sha then "reviewed" else "" end' <<< "${snapshot}")"
+  if [[ -n "${skipped}" ]]; then
+    jq -n \
+      --arg head "${head_sha}" \
+      --arg skipped "${skipped}" \
+      --argjson rounds "${rounds}" \
+      --argjson cap "${copilot_cap}" \
+      '{action: "request_copilot_review", head_sha: $head, skipped: $skipped,
+        rounds_used: $rounds, rounds_cap: $cap, effort: null}'
+    return 0
+  fi
   if [[ "${rounds}" -ge "${copilot_cap}" ]]; then
     printf 'Error: Copilot review round cap reached (%s/%s). Report the loop to the user instead.\n' \
       "${rounds}" "${copilot_cap}" >&2
