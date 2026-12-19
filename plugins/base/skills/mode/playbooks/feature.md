@@ -17,8 +17,8 @@
 9. PR の前の関門。diff が 1 行でも、次の 2 つが済むまで push と `gh pr create` をしない。
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
-10. `playbooks/opening-a-pr.md` を通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。
-11. `code-review` スキルを Skill tool で呼んで自分の変更を review し、問題と判断した指摘を新しい commit で直す。認証、権限、秘密情報に触る変更なら `security-review` スキルも呼ぶ。
+10. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。
+11. `playbooks/opening-a-pr.md` の「PR のあと」を行う。自分の変更を review し、問題と判断した指摘を新しい commit で直す段だ。変更の中身で、`code-review`、`security-review`、`playbooks/review-panel.md` のどれを呼ぶかが決まる。
 12. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
 
 報告：何を作ったか、何を選び、なぜか、並べ方の 4 項目、決まっていないこと。設計の代替案は表にする。最後に、6 から 12 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。

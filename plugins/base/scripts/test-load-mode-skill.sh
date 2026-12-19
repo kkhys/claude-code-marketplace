@@ -236,6 +236,13 @@ missing="$({
   | while read -r path; do [[ -f "${REAL_SKILL_DIR}/${path}" ]] || echo "${path}"; done)"
 check 'every playbook, tool and principle that a skill points at exists' '' "${missing}"
 
+# profiles.md is read by its rows, so the one rule no row may override has to
+# be the first thing in the file, and the entry skill has to point at it.
+check 'profiles.md opens with the rule that a repository not owned by kkhys is never merged' \
+  '1' "$(head -n 1 "${REAL_SKILL_DIR}/profiles.md" | grep -c 'owner が kkhys でない repository では.*merge しない。$')"
+check 'the entry skill points at profiles.md' \
+  'yes' "$(grep -q "${tick}profiles.md${tick}" "${REAL_SKILL_DIR}/SKILL.md" && echo yes || echo no)"
+
 # The hook's line and the entry skill's instruction for it are one promise.
 check 'the shipped skill says what to do with the reminder line' \
   '1' "$(grep -c 'reflect の記録が N 件あります' "${REAL_SKILL_DIR}/SKILL.md")"

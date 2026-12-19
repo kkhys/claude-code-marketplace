@@ -1,13 +1,13 @@
 # PR を開く
 
-branch、commit、commit の分割、PR の 4 節。頼まれた節だけ行う。
+branch、commit、commit の分割、PR、PR のあとの 5 節。頼まれた節だけ行う。
 
 - 「コミットして」：「commit」だけ。PR は作らない。
 - 「コミット分けて」：「commit の分割」だけ。
 - 「PR 作って」：commit していない変更があれば「commit」をしてから「PR」。
-- 通しの依頼（「〜を直して PR まで」）：4 節を順に。
+- 通しの依頼（「〜を直して PR まで」）：「branch」から「PR」までを順に行い、続けて「PR のあと」。
 
-通しの依頼は `playbooks/feature.md`、`playbooks/bug-fix.md`、`playbooks/refactoring.md` のどれかから来る。PR の前の関門（`simplify` と `tools/no-comments.md`）と、PR のあとの review は、その手順書の段が持つ。「PR」の 4 で push する前に、その関門が済んでいることを確かめる。
+通しの依頼は `playbooks/feature.md`、`playbooks/bug-fix.md`、`playbooks/refactoring.md` のどれかから来る。PR の前の関門（`simplify` と `tools/no-comments.md`）は、その手順書の段が持つ。「PR」の 4 で push する前に、その関門が済んでいることを確かめる。「PR のあと」は通しの依頼のときだけ行う。
 
 クラウドのスレッド（`CLAUDE_CODE_REMOTE` が `true`）では、次の 3 つが変わる。
 
@@ -60,6 +60,7 @@ concern は意図の単位だ（bug fix、feature、refactoring、dependency の
 3. stack にするかを下の基準で決める。既定は 1 つの PR。
 4. 本文を一時ファイルに書き、`git push -u origin HEAD`、`gh pr create --draft --assignee kkhys --base <base> --title <title> --body-file <file>` の順に実行する。どの PR も draft で始める。この 2 つは、ほかのコマンドとつなげず、1 つずつ単独で実行する。許可の規則は単独のコマンドにしか当たらない。auto mode に拒否されたら、別の手段では作らず、拒否されたコマンドを報告して止まる。
 5. 返ってきた PR の URL を、ユーザーがそのまま開ける形で表示する。
+6. `profiles.md` の「Copilot review の依頼」の行に従う。依頼する repository では、`bash <入口のスキルのディレクトリ>/../babysitting-pr/scripts/pr-watch.sh --request-copilot-review --copilot-effort adaptive` で依頼する。effort が拒否されると script は既定の effort で依頼し直して 1 行出すので、その行を報告に書く。依頼そのものが失敗したら、理由を 1 行で報告して先へ進む。指摘への対応と再依頼は、このあとの `babysitting-pr` の見張りが受け持つ。「PR 作って」だけの依頼でも、依頼した repository では続けて `babysitting-pr` を呼ぶ。
 
 title は `[base-branch] type: description`。角括弧に base branch 名、続けて Conventional Commits の type と、小文字の英語の description（`[develop] fix: resolve null pointer in login handler`）。body が何語でも title は英語にする。複数の type にまたがる変更は、この順で先に当てはまるものを選ぶ：feat > fix > perf > refactor > test > docs > style > ci > build > chore。body の言語は repository に従う。PR template があればその言語、なければ直近の merge 済み PR の言語（`gh pr list --state merged --limit 5 --json body --jq '.[].body'`）、履歴がなければ英語。
 
@@ -78,3 +79,14 @@ stack は、適切なら頼まれなくても選ぶ。400 行は初期値だ。
 - 1 つの PR にする：差分が 400 行未満で関心が 1 つ。切り分けると途中の層だけでは CI が通らない。互いに依存しない変更（stack ではなく別々の PR にする）。急ぎの修正。
 
 stack にするときは `base:creating-stacked-pr` に従う。各層は単独で CI が green になり、自分の `## Verification` を持つ。層は 2 つから 4 つを目安にする。`gh stack` が入っていなければ 1 つの PR にして、そう報告する。
+
+## PR のあと
+
+通しの依頼で、draft PR を作ったあとに行う。自分の変更を、出したあとにもう一度疑う段だ。変更の中身で、どこまでやるかが決まる。
+
+1. 文言だけ、文書だけの変更なら、review を省いて終わる。省いたことを報告に書く。
+2. それ以外は、`code-review` スキルを Skill tool で 1 回呼び、問題と判断した指摘を新しい commit で直す。認証、権限、秘密情報に触る変更なら `security-review` スキルも呼ぶ。
+3. `pr-review-toolkit` が入っているときだけ、補助の agent を出す。エラー処理を変えたら `silent-failure-hunter`、テストを変えたら `pr-test-analyzer`、型を足したら `type-design-analyzer`。入っていなければ飛ばす。
+4. 危ない変更（認証、お金、DB の migration、並行処理、公開 API、データの削除）、400 行を超える変更、`profiles.md` の「コードを外部の CLI に送る」が「送ってよい」の repository、のどれかなら、続けて `playbooks/review-panel.md` を行う。誰に頼むかは、その表が決める。残った指摘は、新しい commit で直す。
+
+完了の条件は、2 から 4 の指摘がどれも、直したか、直さない理由を報告に書いたかのどちらかになっていること。

@@ -55,7 +55,7 @@ $ARGUMENTS
 
 `--wait` が `timed_out: true` で返るのは、変化のないまま 72 時間たったときだ。何を待っているか（approval、merge）を報告して止まる。
 
-merge、approve、close と reopen、draft と ready-for-review の切り替えは、見張りの中では行わない。どれも作業が終わったという宣言で、宣言できるのはユーザーだけだ。
+merge、approve、review の判定の送信、close と reopen、draft と ready-for-review の切り替えは、見張りの中では行わない。どれも作業が終わったという宣言で、宣言できるのはユーザーだけだ。
 
 ## watcher
 
@@ -76,6 +76,9 @@ bash "${CLAUDE_SKILL_DIR}/scripts/pr-watch.sh" --retry-failed
 
 # Ask Copilot for a fresh review of the current head SHA (cap: 5 rounds)
 bash "${CLAUDE_SKILL_DIR}/scripts/pr-watch.sh" --request-copilot-review
+
+# The same, where profiles.md gives the request an effort (a refused effort falls back to the default)
+bash "${CLAUDE_SKILL_DIR}/scripts/pr-watch.sh" --request-copilot-review --copilot-effort adaptive
 ```
 
 現在の branch 以外の PR を見るときは `--pr <number|url>` を付ける。
@@ -132,11 +135,11 @@ feedback の回ごとに、Skill tool で `base:fixing-review-comments` を呼�
 Copilot が review に参加しているなら、指摘が止まるまで loop を回す。
 
 1. Copilot の comment に、ほかの feedback と同じように対応して push する
-2. `--request-copilot-review` で review を再依頼する。新しい head SHA には、その SHA の review が要る。repository が review-on-push を有効にしていない限り、Copilot は自動では再 review しない
+2. `--request-copilot-review` で review を再依頼する。`${CLAUDE_SKILL_DIR}/../mode/profiles.md` の「Copilot review の依頼」の行に effort があれば、`--copilot-effort <値>` を付ける。新しい head SHA には、その SHA の review が要る。repository が review-on-push を有効にしていない限り、Copilot は自動では再 review しない
 3. 新しい SHA への Copilot の review（`copilot.reviewed_head_sha`）を待ち、出た指摘に対応する
 4. Copilot が head SHA を review し、未解決の comment がなくなるまで繰り返す
 
-snapshot が再依頼を求めるのは、Copilot がすでに参加しているときだけ。いま依頼中か、1 回以上 review したことがある場合だ。Copilot が関わったことのない PR に、Copilot を足さない。
+snapshot が再依頼を求めるのは、Copilot がすでに参加しているときだけ。いま依頼中か、1 回以上 review したことがある場合だ。Copilot が関わったことのない PR に、Copilot を足さない。最初の依頼は、PR を作る手順（`opening-a-pr.md` の「PR」の 6）が `profiles.md` に従って行う。
 
 Copilot の review は 1 回に数分かかるので、ほかに変化のない `review_pending: true` は普通だ。待ち続ける。guard は 3 つあり、どれも黙って飲み込まずに表に出す。
 
@@ -161,7 +164,7 @@ git fetch origin && git merge "origin/<base_ref>" && git push
 - PR の head branch だけで作業する
 - commit は `${CLAUDE_SKILL_DIR}/../mode/playbooks/opening-a-pr.md` の「commit」に従う。review 中なので、修正 1 回につき新しい commit 1 つ。amend も rebase もしない
 - 通常の `git push` で push する。reject されたら、ほかの誰かが push している。fetch して snapshot を取り直し、考え直す
-- 素の `gh pr comment` で投稿するものは `[from Claude Code]` で始める（reply と review のスクリプトは自分で付ける）
+- 素の `gh pr comment` で投稿するものは `[from Claude Code]` で始める（reply と review のスクリプトは、バッジのない文面に自分で付ける）
 
 ## 最終 summary
 

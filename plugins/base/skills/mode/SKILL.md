@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Mode
 
-依頼を受ける入口。対応表でスキルと手順書へ振り、依頼から draft PR、CI が green になるまでを通しで進める。`playbooks/`、`tools/`、`principles/`、`worker.md` はこのスキルのディレクトリにあり、Read で読む。
+依頼を受ける入口。対応表でスキルと手順書へ振り、依頼から draft PR、CI が green になるまでを通しで進める。`playbooks/`、`tools/`、`principles/`、`profiles.md`、`worker.md` はこのスキルのディレクトリにあり、Read で読む。
 
 ## 最初にすること
 
@@ -30,7 +30,7 @@ disable-model-invocation: true
 | PR を見張る | `babysitting-pr` |
 | 失敗した CI の URL を渡されて原因を聞かれた | `babysitting-pr`。見張らず、1 回診断し、直すか rerun して終わる |
 | review の指摘を見る、直す、resolve する | `fixing-review-comments`。頼まれた段まで行う |
-| PR の URL を渡されて review する | `reviewing-pr`。投稿は `posting-pr-review` |
+| PR の URL を渡されて review を頼まれた | `playbooks/reviewing-a-pr.md`。作者が自分でなければ検証から判定の送信まで、自分の PR なら verdict だけ |
 | merge や rebase が conflict で止まった | `resolving-merge-conflicts` |
 | スキルや CLAUDE.md を書く | `writing-for-agents` |
 | stacked PR、PR の分割 | `creating-stacked-pr` |
@@ -43,13 +43,12 @@ disable-model-invocation: true
 - `playbooks/bug-fix.md`：不具合。先に再現し、直し、同じ方法で確かめる
 - `playbooks/feature.md`：新しい振る舞い
 - `playbooks/refactoring.md`：振る舞いを変えない構造の変更
-- `playbooks/opening-a-pr.md`：branch、commit、commit の分割、PR
+- `playbooks/opening-a-pr.md`：branch、commit、commit の分割、PR、PR のあとの review
+- `playbooks/reviewing-a-pr.md`：人の PR の review。文面は `playbooks/review-format.md`
+- `playbooks/review-panel.md`：変更を別のモデルに壊させ、実行で証明できた指摘だけを残す
 - `playbooks/reflect.md`：毎回の記録と、そのまとめ
 
-どれにも合わなければ、言い直した目的と検証の方法を先に書いてから進む。bug-fix、feature、refactoring は、draft PR、見張り、reflect まで止まらずに進む。依頼の形で終わる場所が変わる。
-
-- 「コミットして」のように 1 段だけの依頼：その段だけして止まる。
-- 「PR は不要」と言われた：commit で止まる。
+どれにも合わなければ、言い直した目的と検証の方法を先に書いてから進む。bug-fix、feature、refactoring は、draft PR、見張り、reflect まで止まらずに進む。依頼の形で終わる場所が変わる。「コミットして」のように 1 段だけの依頼は、その段だけして止まる。「PR は不要」と言われたら、commit で止まる。
 
 ## 道具
 
@@ -118,7 +117,9 @@ disable-model-invocation: true
 
 取り消せることは聞かずに進め、何を選んだかを報告する。次のことは、依頼がそれを名指ししていない限り、止まってユーザーに聞く：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断。
 
-セッション中の上書き：「止まらないで」「寝るので続けて」「終わるまで走って」と言われたら、取り消せることでは確認を求めずに最後まで進む。それでも、戻せない書き込み（force-push、deploy、データの削除、外の人への連絡）と、owner が kkhys でない repository の merge は止まる。
+仕事とプライベートは repository の owner で分かれる。merge、Copilot review、外部の CLI、review の判定の送信のように owner で変わることは、`profiles.md` の該当の行を読んでから決める。
+
+セッション中の上書き：「止まらないで」「寝るので続けて」「終わるまで走って」と言われたら、取り消せることでは確認を求めずに最後まで進む。それでも、戻せない書き込み（force-push、deploy、データの削除、外の人への連絡）は止まる。
 
 ## ユーザーが自分で投稿する文面（Slack、他チームへの依頼、Notion や PR の comment）
 
@@ -126,5 +127,4 @@ disable-model-invocation: true
 - 依頼か結論から書く。返信は 3 行、共有は 5 行まで。
 - ユーザーの声の平易なです・ますで、本題だけを書く（挨拶と決まり文句の締めは入れない）。分かっていることだけを書く。
 - ユーザーが例や template を貼ったら、その文体と長さに合わせる。
-- 書いたら `tools/unslop.md` に通す。
 - 下書きを code block で見せて終わる。投稿と clipboard への copy はユーザーがする。
