@@ -278,6 +278,10 @@ check 'a thread ending in a reply that opens with the Claude Code badge is marke
 check 'an aside line before the badge does not hide the reply' \
   'true' '.unresolved_threads[4].replied'
 
+# The watcher resolves an answered thread only when the answer closed it.
+check 'a replied thread carries the kind of its reply, the older marker included' \
+  '["marker","fixed","no_change",null]' '[.unresolved_threads[2,3,4,0].reply_kind]'
+
 # A reviewer's agent signs its findings with the same badge. A finding that
 # read as a reply would be resolved by the watcher without being fixed.
 check 'a finding under a Claude Code badge is not a reply, whatever its kind' \

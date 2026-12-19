@@ -101,7 +101,7 @@ snapshot の schema と、裏で呼ぶ `gh` コマンドは `references/watcher-
 4. `local.on_head_branch` が false なら、PR の head branch を checkout する。修正はすべて review 中の branch に載せる
 5. 最初の報告を出す。PR、いまの状態、そして次の 1 行：「見張りはこの session の中で動きます。session を閉じるか Mac が sleep すると止まります。『PR 見張って』ともう一度頼めば続きから始めます。」
 
-`changed` が `["initial"]` でなければ、前の見張りの続きだ。snapshot がいまの状態なので、そこから loop に入る。thread の `replied: true` は、こちらの返信が最後の comment であることを表す。返信済みなので、直し直さず、返信もせず、ID を指定して resolve だけする。CI を直す前には `git log origin/<base_ref>..HEAD --oneline` を読み、同じ修正の commit がすでにあれば push と結果待ちに進む。
+`changed` が `["initial"]` でなければ、前の見張りの続きだ。snapshot がいまの状態なので、そこから loop に入る。thread の `replied: true` は、こちらの返信が最後の comment であることを表す。返信済みなので、直し直さず、返信もしない。`reply_kind` が `fixed`、`no_change`、`marker` のものは ID を指定して resolve だけする。`deferred` と `question` はレビュアーの返事を待つ thread なので、開いたままにする。CI を直す前には `git log origin/<base_ref>..HEAD --oneline` を読み、同じ修正の commit がすでにあれば push と結果待ちに進む。
 
 ## loop
 

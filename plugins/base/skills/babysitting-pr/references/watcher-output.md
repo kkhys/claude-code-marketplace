@@ -32,7 +32,7 @@
 - check の bucket：`COMPLETED` でない `CheckRun` は `pending`。`SUCCESS` と `NEUTRAL` は `pass`。`SKIPPED` は `skipped`。それ以外はすべて `fail` で、`CANCELLED`、`TIMED_OUT`、`ACTION_REQUIRED` も含む。だから `ci.is_green` は「失敗したものがなく、まだ走っているものもない」を意味する
 - `ci.pending_checks` は名前だけを持つ。通った check はどこにも載らない。失敗は `ci.failed_checks` と `--failed-logs` で見る
 - `reviews.threads` は `PENDING` の review に属する comment を除き、comment がすべて pending の thread は落とす。pending の review は、送っていない下書きだ
-- comment の `trusted` は、書いた人に書き込み権限がある（`OWNER`、`MEMBER`、`COLLABORATOR`）か、名前を挙げた review bot（Copilot）のとき true。thread の `replied` は、comment が 2 つ以上あり、最後の comment が `trusted` な人の返信で、`[from Claude Code]` か、返信の種類（`fixed`、`no change`、`deferred`、`question`）の Claude Code のバッジ（`(aside)` の行があればその次の行）で始まるとき true。thread を開いた comment は、同じバッジで始まっていても指摘で、返信ではない。名前の一覧は `scripts/lib/unresolved-threads.jq` にある
+- comment の `trusted` は、書いた人に書き込み権限がある（`OWNER`、`MEMBER`、`COLLABORATOR`）か、名前を挙げた review bot（Copilot）のとき true。thread の `replied` は、comment が 2 つ以上あり、最後の comment が `trusted` な人の返信で、`[from Claude Code]` か、返信の種類（`fixed`、`no change`、`deferred`、`question`）の Claude Code のバッジ（`(aside)` の行があればその次の行）で始まるとき true。thread を開いた comment は、同じバッジで始まっていても指摘で、返信ではない。`reply_kind` はその返信の種類（古い marker の返信は `marker`）で、resolve してよいのは `fixed`、`no_change`、`marker` だけ。名前の一覧は `scripts/lib/unresolved-threads.jq` にある
 - `reviews.submitted` は、最終 summary のために、レビュアーごとの最新の判定だけを残す。loop が使うのは `pr.review_decision` と `copilot.*`
 - `copilot.participant` は、Copilot がいま依頼中か、1 回以上 review したことがあれば true。loop は、Copilot が関わったことのない PR に Copilot を引き込まない。数えるのは review bot だけで、`copilot-swe-agent[bot]` は数えない
 - `copilot.request_age_seconds` は、出した依頼が答えられないまま過ぎた時間。pending の依頼がないときと、state file がこの field より古いときは null。stall の blocker は、誤報を出すより fail open する

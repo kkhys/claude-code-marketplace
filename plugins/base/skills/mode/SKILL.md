@@ -119,7 +119,7 @@ disable-model-invocation: true
 
 仕事とプライベートは repository の owner で分かれる。merge、Copilot review、外部の CLI、review の判定の送信のように owner で変わることは、`profiles.md` の該当の行を読んでから決める。
 
-セッション中の上書き：「止まらないで」「寝るので続けて」「終わるまで走って」と言われたら、取り消せることでは確認を求めずに最後まで進む。それでも、戻せない書き込み（force-push、deploy、データの削除、外の人への連絡）は止まる。
+セッション中の上書き：「止まらないで」「寝るので続けて」「終わるまで走って」と言われたら、取り消せることでは確認を求めずに最後まで進む。それでも、戻せない書き込み（force-push、deploy、データの削除、外の人への連絡）と、`profiles.md` が許していない merge は止まる。
 
 ## ユーザーが自分で投稿する文面（Slack、他チームへの依頼、Notion や PR の comment）
 

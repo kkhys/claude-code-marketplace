@@ -48,7 +48,7 @@ payload に `"attribution": "badge"` を足す。本文とすべての comment �
 
 ## 手順
 
-1. `gh pr diff` で、各 finding の行が PR の diff の中にあると確かめる。GitHub の API は diff の外の行への comment を拒否する。diff の外の行は、同じファイルのいちばん近い変更行に付け、実際の行番号を body に書く。そのファイルに diff 上の変更がなければ、行ごとの comment にせず、本文の `## Findings` に `path:line` と件名で載せる
+1. `gh pr diff` で、各 finding の行が PR の diff の中にあると確かめる。GitHub の API は diff の外の行への comment を拒否する。diff の外の行は、同じファイルのいちばん近い変更行に付け、実際の行番号を body に書く。そのファイルに diff 上の変更がなければ、行ごとの comment にせず、本文の `## Findings` に `path:line` と件名で載せ、中身（何が起きるか、直す方向、再現の command）を本文の折りたたみ `<details><summary>Outside the diff (N)</summary>` に 1 件 2 文以内で書く
 
 2. payload の JSON を作り、スクリプトに渡す。
 

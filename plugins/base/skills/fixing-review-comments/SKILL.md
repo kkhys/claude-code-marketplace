@@ -127,6 +127,6 @@ bash "${CLAUDE_SKILL_DIR}/scripts/resolve-pr-comments.sh" PRRT_kwDOAbc123 PRRT_k
   ```
 
 - thread ID を明示された：確認なしで実行する。
-- `babysitting-pr` から呼ばれた：この回に fixed か no change で返信した thread と、plan で `返信済み` だった thread の ID を渡す。deferred と question の thread は開いたままにする。確認は要らない。
+- `babysitting-pr` から呼ばれた：この回に fixed か no change で返信した thread と、plan で `返信済み` のうち `reply_kind` が `fixed`、`no_change`、`marker` の thread の ID を渡す。deferred と question の thread は、この回のものも前の回のものも、開いたままにする。確認は要らない。
 
 スクリプトの summary を報告し、resolve に失敗した thread があればエラーの詳細を見せる。
