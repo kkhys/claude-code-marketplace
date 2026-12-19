@@ -92,6 +92,17 @@ git -C "${repo}" remote set-url origin https://github.com/kkhys/claude-code-mark
 check 'an https origin without .git gives the same shape' \
   "${WORK}/state/base-mode/runs/kkhys-claude-code-marketplace-feature-add-thing.md" "$(paths note)"
 
+check 'repository prints owner and name' 'kkhys/claude-code-marketplace' "$(paths repository)"
+
+git -C "${repo}" remote set-url origin 'https://user:s3cr3t-token@github.com/acme-corp/duration-kit.git/'
+check 'credentials and a trailing slash in the URL never reach the name' \
+  "acme-corp/duration-kit ${WORK}/state/base-mode/runs/acme-corp-duration-kit-feature-add-thing.md" \
+  "$(paths repository) $(paths note)"
+git -C "${repo}" remote set-url origin 'https://user:s3cr3t-token@example.test/solo'
+check 'a URL that does not end in owner/name falls back to the directory, not to the URL' \
+  'repo' "$(paths repository)"
+git -C "${repo}" remote set-url origin https://github.com/kkhys/claude-code-marketplace
+
 git -C "${repo}" worktree add -q "${WORK}/tree" -b fix/other 2> /dev/null
 check 'a worktree shares the repository part and differs by branch' \
   "${WORK}/state/base-mode/runs/kkhys-claude-code-marketplace-fix-other.md" \
@@ -127,7 +138,7 @@ printf '#!/usr/bin/env bash\nexit 1\n' > "${WORK}/nogh/gh"
 chmod +x "${WORK}/nogh/gh"
 note_path="${WORK}/state2/base-mode/runs/acme-corp-duration-kit-feature-add-thing.md"
 progress() {
-  (cd "${repo}" && PATH="${GH_STUB:-${WORK}/nogh}:/usr/bin:/bin:$(dirname "$(command -v git)")" \
+  (cd "${repo}" && PATH="${GH_STUB:-${WORK}/nogh}:/usr/bin:/bin:$(dirname "$(command -v git)"):$(dirname "$(command -v jq)")" \
     XDG_STATE_HOME="${WORK}/state2" bash "${TEST_DIR}/progress-note.sh" "$@")
 }
 head_sha="$(git -C "${repo}" rev-parse --short HEAD)"
@@ -158,10 +169,16 @@ progress > /dev/null
 check 'a call without flags changes nothing' "${before}" "$(cat "${note_path}")"
 
 mkdir -p "${WORK}/ghstub"
-printf '#!/usr/bin/env bash\necho https://github.com/acme-corp/duration-kit/pull/12\n' > "${WORK}/ghstub/gh"
+# Answers like gh: the --jq filter is applied to the list, a fork's PR first.
+cat > "${WORK}/ghstub/gh" <<'STUB'
+#!/usr/bin/env bash
+while (($# > 0)); do [[ "$1" == --jq ]] && filter="$2"; shift; done
+jq -r "${filter}" <<< '[{"url":"https://github.com/fork/duration-kit/pull/99","isCrossRepository":true},
+  {"url":"https://github.com/acme-corp/duration-kit/pull/12","isCrossRepository":false}]'
+STUB
 chmod +x "${WORK}/ghstub/gh"
 GH_STUB="${WORK}/ghstub" progress --gotcha 'seed が要る' > /dev/null
-check 'the open PR of the branch is read from gh on every call' \
+check 'the open PR of the branch is read from gh on every call, and a fork PR of the same name is skipped' \
   "PR: https://github.com/acme-corp/duration-kit/pull/12、head: ${head_sha}|seed が要る" \
   "$(awk '/^## PR と head/ { getline; b = $0 } /^## 落とし穴/ { getline; a = $0 } END { print b "|" a }' "${note_path}")"
 

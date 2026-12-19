@@ -5,28 +5,34 @@ set -euo pipefail
 # composed by hand and a rerun, or a session after compaction, lands on the
 # same file.
 #
-# Usage: run-paths.sh note | log | transcript
+# Usage: run-paths.sh note | log | transcript | repository
 #   note        progress note of the current repository and branch (.md)
 #   log         show-me-your-work decision log of the same run (.tsv)
 #   transcript  this session's conversation history (.jsonl); exit 1 when the
 #               session id is unknown or the file does not exist
+#   repository  owner/repository of the origin remote, or the directory name
 #
 # note and log live under $XDG_STATE_HOME/base-mode/runs/ and are named
 # <owner>-<repository>-<branch>; nothing is created here.
 
 usage() {
-  printf 'usage: run-paths.sh note | log | transcript\n' >&2
+  printf 'usage: run-paths.sh note | log | transcript | repository\n' >&2
   exit 1
 }
 
 [[ "$#" -eq 1 ]] || usage
 
 # owner/repository from the origin URL, so a worktree and its main checkout
-# share one name; a repository without origin falls back to its directory.
+# share one name; a repository without origin, or with a URL this cannot
+# read, falls back to its directory. Only the two matched segments are ever
+# printed: a URL can carry credentials.
 repository() {
   local url top
-  if url="$(git remote get-url origin 2> /dev/null)" && [[ "${url}" =~ [:/]([^/:]+)/([^/]+)$ ]]; then
-    printf '%s-%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]%.git}"
+  url="$(git remote get-url origin 2> /dev/null || true)"
+  while [[ "${url}" == */ ]]; do url="${url%/}"; done
+  url="${url%.git}"
+  if [[ "${url}" =~ [:/]([^/:@]+)/([^/:@]+)$ ]]; then
+    printf '%s/%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
     return 0
   fi
   top="$(git rev-parse --show-toplevel 2> /dev/null)" || return 1
@@ -49,6 +55,10 @@ case "$1" in
     name="$(run_name)"
     [[ "$1" == note ]] && extension=md || extension=tsv
     printf '%s/%s.%s\n' "${RUNS_DIR}" "${name}" "${extension}"
+    ;;
+  repository)
+    name="$(repository)" || { printf 'run-paths.sh: not inside a git repository\n' >&2; exit 1; }
+    printf '%s\n' "${name}"
     ;;
   transcript)
     # The file is named by the session id, so the glob matches this session

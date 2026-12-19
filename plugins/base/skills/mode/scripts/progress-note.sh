@@ -71,7 +71,9 @@ fi
 branch="$(git branch --show-current)"
 head="$(git rev-parse --short HEAD 2> /dev/null || printf 'なし')"
 # gh may be missing, logged out or offline; the note is still worth writing.
-url="$(gh pr list --head "${branch}" --state open --json url --jq '.[0].url // empty' 2> /dev/null || true)"
+# A fork can open a PR from a branch of the same name; that one is not ours.
+url="$(gh pr list --head "${branch}" --state open --json url,isCrossRepository \
+  --jq 'map(select(.isCrossRepository | not)) | .[0].url // empty' 2> /dev/null || true)"
 values[5]="PR: ${url:-なし}、head: ${head}"
 
 name="$(basename -- "${note}" .md)"
@@ -82,7 +84,7 @@ tmp="$(mktemp "${note%/*}/.${name}.XXXXXX" 2> /dev/null)" || {
 trap 'rm -f -- "${tmp}"' EXIT
 
 {
-  printf '# %s %s\n' "$(git remote get-url origin 2> /dev/null | sed -E 's|^.*[:/]([^/:]+/[^/]+)$|\1|; s|\.git$||' || true)" "${branch}"
+  printf '# %s %s\n' "$(bash "${SCRIPT_DIR}/run-paths.sh" repository)" "${branch}"
   for i in "${!HEADINGS[@]}"; do
     printf '## %s\n%s\n' "${HEADINGS[i]}" "${values[i]:-なし}"
   done
