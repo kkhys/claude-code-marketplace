@@ -131,16 +131,17 @@ if [[ "${type}" == generic ]]; then
     || refuse "the first line must be: > ${ATTRIBUTION}"
 else
   [[ "${body}" == *"${ATTRIBUTION}"* ]] || refuse "the page must show the line: ${ATTRIBUTION}"
-  # A lint of our own pages, not a sandbox: the tab isolates a page itself and
-  # warns that previewing runs its code, and a page with no code keeps that
-  # warning idle. A Content-Security-Policy <meta> is not enforced there (an
-  # inline handler still ran), so the page is read instead. The check reads
-  # the value that is sent, not the file: bash drops a NUL, so a tag split by
-  # one in the file would be whole in the published body.
-  # base64 can spell /on…= by chance, so data: URLs are left out of the read.
+  # A lint that keeps our own pages free of code, not a filter against a
+  # hostile page: whoever writes the page also publishes it, and the tab runs
+  # a preview in its own sandbox after a warning. A Content-Security-Policy
+  # <meta> is not enforced there (an inline handler still ran), so the page is
+  # read instead. The read is of the value that is sent, not of the file: bash
+  # drops a NUL, so a tag split by one in the file would be whole in the body.
+  # Embedded images are left out, because base64 can spell /on…= by chance.
+  scanned="$(LC_ALL=C sed -E 's/(src=")data:image\/[a-z+]+;base64,[A-Za-z0-9+\/=]*"/\1"/g' <<< "${body}")" \
+    || refuse "${body_file} cannot be read as a page"
   found=0
-  sed -E 's/data:[A-Za-z0-9+\/=;,._-]*//g' <<< "${body}" \
-    | grep -qiE '<script|[[:space:]/"'"'"']on[a-z]+[[:space:]]*=|javascript:' || found=$?
+  LC_ALL=C grep -qiE '<script|[[:space:]/"'"'"']on[a-z]+[[:space:]]*=|javascript:' <<< "${scanned}" || found=$?
   ((found == 1)) || refuse 'an HTML artifact carries no script: no <script>, no on...= handler, no javascript: URL'
   ((${#attachments[@]} == 0)) || refuse 'an HTML artifact takes no attachments; embed images as data: URLs'
 fi
