@@ -2,15 +2,17 @@
 
 設計はあなたのもの。計画し、review し、検証する。code は自分で書く。互いに独立した作業だけを subagent に渡す（kickoff の 1 行目は `worker.md` を読ませる行。モデルは指定しない）。パスはどれも入口のスキルのディレクトリから。
 
+止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
+
 1. 影響する subsystem をたどる。
 2. 書き始める前に、`playbooks/opening-a-pr.md` の「PR」の基準で、1 つの PR か stack かを決める。stack なら層を先に決める（`principles/sequence-verifiable-units.md`）。
-3. 設計が要る大きさ（関数の境界をまたぐ、新しい型や module が要る）のときだけ `tools/architect.md` を読み、書く前に、型と境界と、最初に動かして確かめる 1 単位を決める。
+3. 設計が要る大きさ（関数の境界をまたぐ、新しい型や module が要る）のときだけ `tools/architect.md` を読み、書く前に、型と境界と、最初に動かして確かめる 1 単位を決める。ほかの code から使われる package や API を新しく作るときは、実装の前に、使う側が読む文書（使い方の例）を先に書き、それを実装の的にする。
 4. 並べ方を todo に 4 項目で書く。当てはまらない項目も消さずに `n/a: <理由>` と書く。
    - 先に済ませる段：分ける前に通す関門。
-   - 独立した作業の流れ：ファイル、service、層が重ならなければ並行にする。同じ場所への書き込みは直列にする。
+   - 独立した作業の流れ：ファイル、service、層が重ならなければ並行にする。同じ場所への書き込みは直列にする。同じファイルに触らない単位が 3 つ以上あるなら、`playbooks/swarm.md` を読んで割り振る。2 つまでは自分で順に書く。
    - 共有される、変わる状態：既定は対象を分ける（`principles/separate-before-serializing-shared-state.md`）。直列にするのは本物の invariant があるときだけ。
    - 最小の安全な分け方：1 人で進めるのが最善なら、その理由を書く。
-5. 「branch」を行い、実装する。logic を書く前に、データの形と、それをまとめる構造を決める（`principles/model-the-domain.md`）。妥当な形が複数あるとき（error handling、抽象の層、test の構造）は、案を 2 つ書き出し、比べてから選ぶ。確かめられる 1 単位ごとに、作り、確かめ、「commit」する。変更は最小にする。共有の部品を直したら、使う側すべてに行き渡らせ、1 つずつ確かめる。
+5. 「branch」を行い、実装する。logic を書く前に、データの形と、それをまとめる構造を決める（`principles/model-the-domain.md`）。妥当な形が複数あるとき（error handling、抽象の層、test の構造）は、案を 2 つ書き出し、比べてから選ぶ。走らせれば決まる分かれ道は `playbooks/prototype.md` で決める。確かめられる 1 単位ごとに、作り、確かめ、「commit」する。変更は最小にする。共有の部品を直したら、使う側すべてに行き渡らせ、1 つずつ確かめる。
 6. 合う面で確かめる。`run` スキルを Skill tool で呼び、その repository の CLAUDE.md にある確認方法で、実際に動かす。「はっきりしない」と、別の面での確認は、合格にしない。そう報告する。
 7. `tools/blast-radius.md` を読み、この変更が安全だと言える根拠の事実を 1 つ決め、実際の code を動かして確かめる。確かめられなければ unproven と書く。grep では見つからない壊れ方（API が返す JSON、DB の列、feature flag、3 つ先の呼び出し）も見る。結果は PR 本文の `## Blast Radius` に書く。
 8. 設計に異論が残るなら、出す前に、反対の立場からその設計を問い直し、残った弱点を報告に書く。

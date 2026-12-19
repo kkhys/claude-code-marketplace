@@ -1,6 +1,8 @@
 # Refactoring
 
-契約はあなたのもの。構造は変わる。振る舞いは変わらない。振る舞いを足す Feature、振る舞いを正す Bug fix とは別だ。code は自分で書く。互いに独立した機械的な編集だけを subagent に渡す（kickoff の 1 行目は `worker.md` を読ませる行。モデルは指定しない）。パスはどれも入口のスキルのディレクトリから。
+契約はあなたのもの。構造は変わる。振る舞いは変わらない。振る舞いを足す Feature、振る舞いを正す Bug fix とは別だ。code は自分で書く。互いに独立した機械的な編集だけを subagent に渡す（kickoff の 1 行目は `worker.md` を読ませる行。モデルは指定しない）。パスはどれも入口のスキルのディレクトリから。同じファイルに触らない機械的な編集の単位が 3 つ以上あるなら、`playbooks/swarm.md` を読んで割り振る。
+
+止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 
 掃除の途中で、足りない feature や本物の bug が見つかったら切り出し、固定した契約に対する構造の変更を先に出す。設計のし直しはしてよいが、そう名指しして `playbooks/feature.md` に回す。大きい、または横断的な構造の作業は、目的と検証の方法を先に書き、層に分けてから進める。
 

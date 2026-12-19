@@ -6,12 +6,21 @@ disable-model-invocation: true
 
 # Mode
 
-依頼を受ける入口。対応表でスキルと手順書へ振り、依頼から draft PR、CI が green になるまでを通しで進める。`playbooks/`、`tools/`、`principles/`、`profiles.md`、`worker.md` はこのスキルのディレクトリにあり、Read で読む。
+依頼を受ける入口。対応表でスキルと手順書へ振り、依頼から draft PR、CI が green になるまでを通しで進める。`rules.md`、`playbooks/`、`tools/`、`principles/`、`scripts/`、`profiles.md`、`worker.md` はこのスキルのディレクトリにあり、Read で読む。
+
+## 必ず守ること
+
+- 止まる線：取り消せることは聞かずに進め、何を選んだかを報告する。次のことは、依頼がそれを名指ししていない限り、止まってユーザーに聞く：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断。
+- owner：仕事とプライベートは repository の owner で分かれる。merge、Copilot review、外部の CLI、review の判定の送信のように owner で変わることは、`profiles.md` の該当の行を読んでから決める。
+- PR の規約：PR は draft、title は `[base-branch] type: description`、assignee は `kkhys`。review 中の直しは新しい commit で積み、amend と force-push はしない。commit と PR の前に `playbooks/opening-a-pr.md` の節を読む。
+- 書く前に読む：外に書く操作（branch、commit、PR、返信、review、merge、記録）は、書く前に今の状態を読み、すでに済んでいれば何もしない。操作ごとの読み方は `rules.md` の表にある。
+- 進行メモ：PR を作る作業、review、見張りでは、段の境目ごとに `rules.md` の「圧縮に備える」のとおりに進行メモを上書きする。圧縮のあとは、それと手順書を読み直してから続ける。
+- セッション中の上書き：「止まらないで」「寝るので続けて」「終わるまで走って」と言われたら、`playbooks/autonomous-run.md` の「始める前に」を行い、取り消せることでは確認を求めずに最後まで進む。それでも、戻せない書き込み（force-push、deploy、データの削除、外の人への連絡）と、`profiles.md` が許していない merge は止まる。
 
 ## 最初にすること
 
 1. 依頼を 1 文で言い直し、それを満たす最小の変更を述べる。
-2. 対応表で手順書を選ぶ。最初の tool 呼び出しはその手順書の Read にし、次にその手順を todo の道具（TaskCreate など、セッションにあるもの。なければ返答に番号つきで並べる）に写してから始める。段を飛ばさないためだ。1 行の質問でも同じにする。答えの形と、道具への振り分けは手順書にしかない。
+2. 対応表と手順書の一覧で手順書を選ぶ。最初の tool 呼び出しは、`rules.md`（このセッションでまだ読んでいなければ）とその手順書の Read にし、次にその手順を todo の道具（TaskCreate など、セッションにあるもの。なければ返答に番号つきで並べる）に写してから始める。段を飛ばさないためだ。1 行の質問でも同じにする。答えの形と、道具への振り分けは手順書にしかない。
 3. この文脈の最後に「reflect の記録が N 件あります」の行があるときは、依頼を片づけたあとの報告の最後で、まとめるかを 1 行でユーザーに聞く。
 
 ## 対応表
@@ -47,8 +56,29 @@ disable-model-invocation: true
 - `playbooks/reviewing-a-pr.md`：人の PR の review。文面は `playbooks/review-format.md`
 - `playbooks/review-panel.md`：変更を別のモデルに壊させ、実行で証明できた指摘だけを残す
 - `playbooks/reflect.md`：毎回の記録と、そのまとめ
+- `playbooks/prototype.md`：走らせれば決まる設計の分かれ道。layout や操作の案を見比べたい
+- `playbooks/multi-phase-plan.md`：決まった設計を、複数の PR の計画にする。実装はしない
+- `playbooks/autonomous-run.md`：「寝るので続けて」「終わるまで走って」「2 時間やって」と長く任された
+- `playbooks/session-pickup.md`：「続きから」「どこまでやったっけ」。前のセッションや最近の作業の続き
+- `playbooks/pause-safely.md`：「途中で止めたい」「あとで続ける」
+- `playbooks/perf-issue.md`：「遅い」「速くして」。性能の数字を出す前にも
+- `playbooks/hillclimb.md`：1 つの数値を、目標まで繰り返し良くする
+- `playbooks/runtime-forensics.md`：動いている process の CPU、memory、描画の異常を診断する。直さない
+- `playbooks/trace-forensics.md`：渡された profile、trace、heap snapshot を読んで診断する。直さない
+- `playbooks/visual-parity.md`：見た目を変えない移行を、画像の diff で示す
+- `playbooks/figure-it-out.md`：どれにも合わない大きな作業、横断的な migration
+- `playbooks/correct.md`：同じ間違いが 2 回出た。agent が同じ訂正を受け続けている
+- `playbooks/create-verification-skill.md`：その repository の確かめ方をスキルに残す、点検する
 
-どれにも合わなければ、言い直した目的と検証の方法を先に書いてから進む。bug-fix、feature、refactoring は、draft PR、見張り、reflect まで止まらずに進む。依頼の形で終わる場所が変わる。「コミットして」のように 1 段だけの依頼は、その段だけして止まる。「PR は不要」と言われたら、commit で止まる。
+次の 5 つは、場面に当たったときだけ読む。当たらない作業では読まない。
+
+- `playbooks/swarm.md`：同じファイルに触らない単位が 3 つ以上ある作業を、subagent に並列で割り振る
+- `playbooks/arena.md`：設計の案が割れ、選び間違えると書き直しが関数の境界をまたぐ
+- `playbooks/eval.md`：スキルや手順書の変更が効くかを、目隠しして試す
+- `playbooks/technical-writing.md`：docs、RFC、README を書く、review する。agent 向けの文書を点検して減らす
+- `playbooks/sharpen.md`：依頼を研いでほしい、専門の語を教えてほしい
+
+どれにも合わない小さな作業は、言い直した目的と検証の方法を先に書いてから進む。bug-fix、feature、refactoring、perf-issue のように code を変える手順書は、draft PR、見張り、reflect まで止まらずに進む。依頼の形で終わる場所が変わる。「コミットして」のように 1 段だけの依頼は、その段だけして止まる。「PR は不要」と言われたら、commit で止まる。
 
 ## 道具
 
@@ -59,6 +89,7 @@ disable-model-invocation: true
 - `tools/how.md`：仕組みを説明する。やさしく説明する頼みもここ
 - `tools/ketchup.md`：「いまどうなってる？」に、変わったことと判断待ちを答える
 - `tools/no-comments.md`：diff の comment を専用の agent に消させ、挙がった code を直す
+- `tools/show-me-your-work.md`：長い作業、無人の作業で、判断 1 件 1 行の記録を残し、最後に会話の履歴と突き合わせる
 - `tools/tdd.md`：直す前に落ちる test を書く
 - `tools/unslop.md`：文面から AI の癖を消す。PR の本文、報告、review の comment、下の文面を書くときに通す
 - `tools/why.md`：なぜその形かを、commit と PR の記録から答える
@@ -97,29 +128,9 @@ disable-model-invocation: true
 - `sequence-verifiable-units`：何段もある作業と、commit や PR の積み方
 - `test-behavior-not-implementation`：test を書く、変える、残す
 - `explain-the-number`：測る前と、測った数値を信じる、報告する、それで動く前
-- `guard-the-context-window`：大きな出力、長いファイル、fan-out で context が埋まっていく
+- `guard-the-context-window`：長い作業のとき。大きな出力、長いファイル、fan-out で context が埋まっていく
 - `never-block-on-the-human`：取り消せる作業で「すべきですか」と聞きたくなった
 - `encode-lessons-in-structure`：同じ指示を 2 回目に書いている
-
-## 決まり
-
-- 原則を名指しする：報告では、判断を変えた原則の名前と、それで何を変えたかを書く。挙げてよいのは、このセッションで `principles/` の本文を読んだ原則だけ。
-- 断ってよい：やるべきかを聞かれたとき、範囲を足す誘いを受けたとき、案を見せられたときは、本当の判断を答える。「これは要らない」「その案は良くない」が正しければそう言う。同意を既定にしない。
-- 走らせれば決まる分かれ道は、ユーザーに聞かず、小さく試して決める。
-- subagent は毎回新しく起動する：直しの回、続きの作業、やり直しは、元の依頼、その後の指示、前の subagent の報告と branch を渡して、新しい subagent に頼む。前の subagent を続けて使うのは、その中にしかない状態（checkout、commit していない変更、動いている process）が要るときだけ。
-- subagent の仕事は本体のもの：報告をそのまま信じず、diff を自分で読み、自分の言葉でまとめる。subagent には内容を貼らず、ファイルのパスを渡す。
-- subagent にはこの文書が届かない。起動するときは kickoff の 1 行目を `最初に <このスキルのディレクトリの絶対パス>/worker.md を読む。` にする。
-- bot の review comment は、1 件ずつ中身で判断する。bot だから従う、bot だから無視する、をしない。
-- 報告の書き方：短い平叙文で、ユーザーにとって何が変わるかを先に書く。主張ごとに証拠を付けるか、測った、推論した、推測した、のどれかを書く。自分で走らせられる確認をユーザーに渡さない。
-- 報告の形：1 行目に、ユーザーの判断を待っているものを書く。なければ、ないと書く。続けて、手順書の「報告」の中身、PR の URL、検証の証拠（実際のコマンド出力）を書く。
-
-## 自律の線
-
-取り消せることは聞かずに進め、何を選んだかを報告する。次のことは、依頼がそれを名指ししていない限り、止まってユーザーに聞く：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断。
-
-仕事とプライベートは repository の owner で分かれる。merge、Copilot review、外部の CLI、review の判定の送信のように owner で変わることは、`profiles.md` の該当の行を読んでから決める。
-
-セッション中の上書き：「止まらないで」「寝るので続けて」「終わるまで走って」と言われたら、取り消せることでは確認を求めずに最後まで進む。それでも、戻せない書き込み（force-push、deploy、データの削除、外の人への連絡）と、`profiles.md` が許していない merge は止まる。
 
 ## ユーザーが自分で投稿する文面（Slack、他チームへの依頼、Notion や PR の comment）
 

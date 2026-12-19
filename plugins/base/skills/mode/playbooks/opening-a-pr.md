@@ -2,6 +2,10 @@
 
 branch、commit、commit の分割、PR、PR のあとの 5 節。頼まれた節だけ行う。
 
+止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
+
+どの節も、書く前に今の状態を読み、すでに済んでいれば何もしない。同じ依頼が 2 回来ても、branch、commit、PR は増えない。
+
 - 「コミットして」：「commit」だけ。PR は作らない。
 - 「コミット分けて」：「commit の分割」だけ。
 - 「PR 作って」：commit していない変更があれば「commit」をしてから「PR」。
@@ -25,7 +29,7 @@ branch、commit、commit の分割、PR、PR のあとの 5 節。頼まれた�
 
 commit は意味ごとに細かく作る。頼まれなくてもそうする。実装は確かめられる 1 単位ずつ進め、1 単位が動いたらそこで commit する。1 つの commit は変える理由が 1 つで、できるだけその時点で test が通る。終わったあとに concern が混ざっていたら、「commit の分割」の表で分け直す（push 済みの commit はそのままにする）。
 
-1. `git branch --show-current`、`git status --short`、`git log --oneline -10` を見る。default branch にいるなら、先に「branch」を行う。default branch には commit しない。
+1. `git branch --show-current`、`git status --short`、`git log --oneline -10` を見る。`git status --short` が空なら、commit は作らず、そう伝えて終わる。default branch にいるなら、先に「branch」を行う。default branch には commit しない。
 2. 変更が "and" なしで subject 1 行に収まるなら concern は 1 つで、そのまま commit する。収まらないなら「commit の分割」へ進む。
 3. stage はファイルを指定して行う。`.env` のように名前から secret が疑われるファイルは stage せず、ユーザーに伝える。
 4. message は `<type>(<scope>): <description>`。type は主な意図で選ぶ。scope は codebase 内の領域で、直近の log から慣習を読む（この marketplace では plugin 名：`feat(base): …`、`chore(mcp): …`）。省略するのは root の横断的な変更だけ。subject は命令形、小文字、末尾の period なし、50 文字未満。body は、変更が自明でないときに理由を書く。
@@ -58,13 +62,13 @@ concern は意図の単位だ（bug fix、feature、refactoring、dependency の
 1. `git branch --show-current`、`git status --short`、`git log --oneline -15` を見る。commit していない変更があれば、先に「commit」を行う。commit していない変更も、base branch にない commit もなければ、出すものがないと伝えて止まる。
 2. base branch を決める。会話で指定された branch、現在の branch の作成元、既定の `main` の順。
 3. stack にするかを下の基準で決める。既定は 1 つの PR。
-4. 本文を一時ファイルに書き、`git push -u origin HEAD`、`gh pr create --draft --assignee kkhys --base <base> --title <title> --body-file <file>` の順に実行する。どの PR も draft で始める。この 2 つは、ほかのコマンドとつなげず、1 つずつ単独で実行する。許可の規則は単独のコマンドにしか当たらない。auto mode に拒否されたら、別の手段では作らず、拒否されたコマンドを報告して止まる。
+4. この branch の open な PR を探す（`gh pr list --head <branch> --state open --json number,url`）。あれば、新しく作らない。push していない commit があるときだけ `git push` し、その URL を 5 で示して 6 へ進む。なければ、本文を一時ファイルに書き、`git push -u origin HEAD`、`gh pr create --draft --assignee kkhys --base <base> --title <title> --body-file <file>` の順に実行する。どの PR も draft で始める。この 2 つは、ほかのコマンドとつなげず、1 つずつ単独で実行する。許可の規則は単独のコマンドにしか当たらない。auto mode に拒否されたら、別の手段では作らず、拒否されたコマンドを報告して止まる。
 5. 返ってきた PR の URL を、ユーザーがそのまま開ける形で表示する。
-6. `profiles.md` の「Copilot review の依頼」の行に従う。依頼する repository では、`bash <入口のスキルのディレクトリ>/../babysitting-pr/scripts/pr-watch.sh --request-copilot-review --copilot-effort adaptive` で依頼する。effort が拒否されると script は既定の effort で依頼し直して 1 行出すので、その行を報告に書く。依頼そのものが失敗したら、理由を 1 行で報告して先へ進む。指摘への対応と再依頼は、このあとの `babysitting-pr` の見張りが受け持つ。「PR 作って」だけの依頼でも、依頼した repository では続けて `babysitting-pr` を呼ぶ。
+6. `profiles.md` の「Copilot review の依頼」の行に従う。依頼する repository では、`bash <入口のスキルのディレクトリ>/../babysitting-pr/scripts/pr-watch.sh --request-copilot-review --copilot-effort adaptive` で依頼する。すでに依頼中か、今の head が review 済みなら、script は依頼せずに `skipped` を返すので、そのまま先へ進む。effort が拒否されると script は既定の effort で依頼し直して 1 行出すので、その行を報告に書く。依頼そのものが失敗したら、理由を 1 行で報告して先へ進む。指摘への対応と再依頼は、このあとの `babysitting-pr` の見張りが受け持つ。「PR 作って」だけの依頼でも、依頼した repository では続けて `babysitting-pr` を呼ぶ。
 
 title は `[base-branch] type: description`。角括弧に base branch 名、続けて Conventional Commits の type と、小文字の英語の description（`[develop] fix: resolve null pointer in login handler`）。body が何語でも title は英語にする。複数の type にまたがる変更は、この順で先に当てはまるものを選ぶ：feat > fix > perf > refactor > test > docs > style > ci > build > chore。body の言語は repository に従う。PR template があればその言語、なければ直近の merge 済み PR の言語（`gh pr list --state merged --limit 5 --json body --jq '.[].body'`）、履歴がなければ英語。
 
-body は、repository に PR template（`.github/pull_request_template.md` などの標準の場所）があれば、その構造に従い、実際の変更で各 section を埋める。複数あるなら既定の `pull_request_template.md`、それがなければ名前が変更の種類に最も合うものを選び、どれを選んだかを伝える。template がなければ、次の `##` 見出しをこの順に並べ、全体を 40 行以内にする。書くことのない見出しは落とす。
+body は、repository に PR template（`.github/pull_request_template.md` などの標準の場所）があれば、その構造に従い、実際の変更で各 section を埋める。複数あるなら既定の `pull_request_template.md`、それがなければ名前が変更の種類に最も合うものを選び、どれを選んだかを伝える。template がなければ、次の `##` 見出しをこの順に並べ、全体を 40 行以内にする。書くことのない見出しは落とす。見出しは一字一句このとおりにし、ほかの見出しを足さない。`gh pr create` の前に `bash <入口のスキルのディレクトリ>/scripts/check-pr-body.sh <file>` に通し、落ちたら本文を直す。
 
 - `## Why`：依頼の目的から書き始める
 - `## What changed`

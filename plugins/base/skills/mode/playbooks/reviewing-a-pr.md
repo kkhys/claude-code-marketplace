@@ -4,10 +4,18 @@ PR の URL を渡されて review を頼まれ、作者が自分でないとき�
 
 review はあなたのもの。ただし相手の code はあなたのものではない。相手の branch に push しない。code を直さない。パスはどれも入口のスキルのディレクトリから。
 
+## 止める線
+
+- 相手の branch に push しない。code を直さない。
+- 9 の条件と読み直しを済ませずに送信しない。
+- 見張り（`babysitting-pr`）の中では、approve も送信もしない。
+- 同じ head に 2 回送信しない。review、PENDING、証拠は、足さずに置き換える。
+
 ## 手順
 
 1. 読む。
    - `gh pr view <url> --json number,title,body,author,labels,baseRefName,headRefName,headRefOid,reviewRequests` と `gh api user --jq .login`（自分の login）を取る。作者が自分なら、この手順書は使わない。`base:reviewing-pr` で verdict block を出して終わり、何も送信しない。
+   - 自分の review をすでに送ったかを読む（9 の `reviews` の command）。送信済みの review の `commit_id` が今の `headRefOid` と同じなら、review をやり直さず、送り直さず、その review の URL（`html_url`）と判定を報告して終わる。head が進んでいれば「2 回目以降の review」の節で進める。
    - Skill tool で `base:reviewing-pr` を PR の URL で呼ぶ。その「対象」で stack の一連を集め、「review」の決まり（diff の先を読む、case のある指摘だけを残す）を 3 と 5 で使う。verdict block は 7 まで出さない。
    - 本文に issue やチケットの URL があり、このセッションにその接続（Notion など）があれば、それで仕様を読む。読めなければ「仕様は未確認」と書いて進む。
 2. PR の head を別の worktree に取り出す。`git worktree add --detach <dir> origin/<base>` のあと、その中で `gh pr checkout <number>` を実行する。今のディレクトリがその repository の clone でなければ、先に `gh repo clone <owner>/<repo> <一時ディレクトリ>` で取ってくる。以後の読む、動かす、script の実行は、すべてこの worktree で行う。取り出した commit（`git rev-parse HEAD`）を控える。これが「検証した commit」だ。PR の code を動かしてよいのは、head の branch がその repository の中にあるときだけだ（`gh pr view <url> --json isCrossRepository` が `false`）。そこへ push できるのは、書き込み権限のある人と bot だけだからだ。fork からの PR は、テストも app も動かさず、読むだけで確かめる。そのときは 9 の「検証を実行できなかった」に当たるので、PENDING で止まって聞く。
@@ -84,12 +92,6 @@ gh api --method POST repos/<owner>/<repo>/pulls/<number>/reviews/<review id>/eve
 - 前回から変わっていない部分に、新しい指摘を足さない。例外は、実行で再現できる bug を見つけたときだけで、前回見落としたことを書く。
 - 検証（テスト、動作の確認、必要なら録画）は今の head でやり直す。証拠は同じ名前で出し直す。
 - 差分が元の PR の半分を超えるか、設計が変わっていたら、1 回目と同じ扱いにし、変わっていない部分への指摘の制限も外す。そうしたことを報告に書く。
-
-## 止める線
-
-- 相手の branch に push しない。code を直さない。
-- 9 の条件と読み直しを済ませずに送信しない。
-- 見張り（`babysitting-pr`）の中では、approve も送信もしない。
 
 ## 報告
 

@@ -15,7 +15,7 @@ readonly SCRIPT="${TEST_DIR}/load-mode-skill.sh"
 readonly HOOKS_JSON="${TEST_DIR}/../hooks/hooks.json"
 readonly REAL_SKILL_DIR="${TEST_DIR}/../skills/mode"
 readonly MAX_CHARS=9000
-readonly MAX_SKILL_LINES=130
+readonly MAX_SKILL_LINES=150
 
 WORK="$(mktemp -d)"
 readonly WORK
@@ -23,6 +23,10 @@ trap 'rm -rf "${WORK}"' EXIT
 
 pass_count=0
 fail_count=0
+
+# A backtick from printf: written inside quotes it reads as a command substitution.
+tick="$(printf '\140')"
+readonly tick
 
 check() {
   local name="$1" expected="$2" actual="$3"
@@ -46,11 +50,12 @@ new_skill() {
 
 # Prints stdout; the exit code lands in ${WORK}/status, stderr in ${WORK}/stderr.
 # The second argument is the XDG_STATE_HOME holding the reflect log; without it
-# the hook sees an empty one, never the log of whoever runs the tests.
+# the hook sees an empty one, never the log of whoever runs the tests. The
+# third is the hook input Claude Code sends on stdin.
 run_hook() {
   local status=0
   MODE_SKILL_DIR="$1" XDG_STATE_HOME="${2:-${WORK}/no-state}" \
-    bash "${SCRIPT}" 2> "${WORK}/stderr" || status=$?
+    bash "${SCRIPT}" 2> "${WORK}/stderr" <<< "${3:-{\}}" || status=$?
   echo "${status}" > "${WORK}/status"
 }
 
@@ -200,6 +205,51 @@ out="$(run_hook "${dir}" "${state}")"
 check 'entries without a date are no reminder and no failed hook' \
   ' 0' "$(reminder "${out}") $(cat "${WORK}/status")"
 
+# The compaction line: only when the hook input says source: compact.
+compact_line() {
+  grep '^圧縮のあとです。' <<< "$1" || true
+}
+hook_input() {
+  printf '{"session_id":"s","hook_event_name":"SessionStart","source":"%s","cwd":"/x"}' "$1"
+}
+
+for source in startup resume clear fork; do
+  out="$(run_hook "${dir}" '' "$(hook_input "${source}")")"
+  check "source ${source} adds no compaction line" '' "$(compact_line "${out}")"
+done
+out="$(run_hook "${dir}" '' '')"
+check 'an empty hook input adds no compaction line and no failed hook' \
+  ' 0' "$(compact_line "${out}") $(cat "${WORK}/status")"
+
+# The note is looked up for the repository and branch the hook runs in, by
+# the real run-paths.sh, so the fixture skill directory links to it.
+ln -s "${REAL_SKILL_DIR}/scripts" "${dir}/scripts"
+git init -q -b main "${WORK}/project"
+git -C "${WORK}/project" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m init
+git -C "${WORK}/project" remote add origin https://github.com/acme-corp/duration-kit.git
+git -C "${WORK}/project" checkout -q -b feature/x
+state="$(new_state 10 "${today}" "${today}")"
+out="$(cd "${WORK}/project" && run_hook "${dir}" "${state}" "$(hook_input compact)")"
+check 'source compact without a note says what to read again' \
+  "圧縮のあとです。続ける前に ${tick}rules.md${tick} と、進めていた手順書を読み直す。PR の状態、head の SHA、CI、review thread、owner は、覚えている値を使わず gh と git で読み直す。" \
+  "$(compact_line "${out}")"
+check 'the compaction line comes after the body and before the reflect reminder' \
+  'reflect の記録が 10 件あります。' "$(tail -n 1 <<< "${out}")"
+
+mkdir -p "${state}/base-mode/runs"
+echo 'note' > "${state}/base-mode/runs/acme-corp-duration-kit-feature-x.md"
+out="$(cd "${WORK}/project" && run_hook "${dir}" "${state}" "$(hook_input compact)")"
+check 'source compact names the progress note of the current branch when it exists' \
+  '1' "$(compact_line "${out}" | grep -c "進行メモ ${state}/base-mode/runs/acme-corp-duration-kit-feature-x.md を読む。")"
+
+git -C "${WORK}/project" checkout -q -b feature/y
+out="$(cd "${WORK}/project" && run_hook "${dir}" "${state}" "$(hook_input compact)")"
+check 'the note of another branch is not named' '0' "$(compact_line "${out}" | grep -c '進行メモ' || true)"
+
+out="$(cd "${WORK}" && run_hook "${dir}" "${state}" "$(hook_input compact)")"
+check 'outside a repository the compaction line still prints, without a note' \
+  '1 0' "$(compact_line "${out}" | grep -c '^圧縮のあとです。') $(cat "${WORK}/status")"
+
 # The shipped skill, through the shipped script.
 out="$(run_hook "${REAL_SKILL_DIR}")"
 check 'the shipped skill loads' \
@@ -208,9 +258,15 @@ check 'the shipped skill loads' \
 check 'the shipped skill leaks no frontmatter key' \
   '0' "$(grep -c '^disable-model-invocation:' <<< "${out}" || true)"
 
-# The cap applies to everything the hook prints, so measure with the reminder
-# on, at a count far past any real log.
-out="$(run_hook "${REAL_SKILL_DIR}" "$(new_state 99999 "${today}" "${today}")")"
+# The cap applies to everything the hook prints, so measure with the compaction
+# line naming a note and the reminder both on, at a count far past any real log.
+state="$(new_state 99999 "${today}" "${today}")"
+mkdir -p "${state}/base-mode/runs"
+git -C "${WORK}/project" checkout -q -b feature/a-branch-name-as-long-as-a-real-one-gets
+echo 'note' > "${state}/base-mode/runs/acme-corp-duration-kit-feature-a-branch-name-as-long-as-a-real-one-gets.md"
+out="$(cd "${WORK}/project" && run_hook "${REAL_SKILL_DIR}" "${state}" "$(hook_input compact)")"
+check 'the shipped skill carries the compaction line with its note' \
+  '1' "$(compact_line "${out}" | grep -c '進行メモ')"
 check 'the shipped skill carries the reminder too' \
   'reflect の記録が 99999 件あります。' "$(tail -n 1 <<< "${out}")"
 chars="$(utf16_length <<< "${out}")"
@@ -224,17 +280,70 @@ check "the shipped SKILL.md fits ${MAX_SKILL_LINES} lines (is ${skill_lines})" \
 # The entry skill, its playbooks and tools, and worker.md name files relative
 # to the skill directory; other skills reach in as ../mode/<dir>/<name>.md. A
 # renamed or missing file would only show up as a failed Read in a session.
-# A backtick from printf: written inside quotes it reads as a command substitution.
-tick="$(printf '\140')"
 missing="$({
   grep -ohE "${tick}(playbooks|tools|principles|agents)/[a-z0-9-]+\.md${tick}" \
-    "${REAL_SKILL_DIR}/SKILL.md" "${REAL_SKILL_DIR}/worker.md" \
+    "${REAL_SKILL_DIR}/SKILL.md" "${REAL_SKILL_DIR}/worker.md" "${REAL_SKILL_DIR}/rules.md" \
     "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md | tr -d "${tick}"
+  # The entry skill's own scripts, named bare or after the skill directory.
+  grep -ohE "(${tick}|入口のスキルのディレクトリ>/)scripts/[a-z0-9-]+\.sh" \
+    "${REAL_SKILL_DIR}/SKILL.md" "${REAL_SKILL_DIR}/rules.md" "${REAL_SKILL_DIR}/profiles.md" \
+    "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md | sed 's|.*scripts/|scripts/|'
   grep -rohE --include='*.md' '\.\./mode/(playbooks|tools|principles)/[a-z0-9-]+\.md' \
     "${REAL_SKILL_DIR}/.." | sed 's|^\.\./mode/||'
 } | sort -u \
   | while read -r path; do [[ -f "${REAL_SKILL_DIR}/${path}" ]] || echo "${path}"; done)"
-check 'every playbook, tool and principle that a skill points at exists' '' "${missing}"
+check 'every playbook, tool, principle and script that a skill points at exists' '' "${missing}"
+
+# The entry skill is the only pointer to a playbook or a tool: one it does not
+# list is never read.
+unlisted="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md; do
+  name="${file#"${REAL_SKILL_DIR}/"}"
+  grep -qF "${tick}${name}${tick}" "${REAL_SKILL_DIR}/SKILL.md" || echo "${name}"
+done)"
+check 'every playbook and tool is listed in the entry skill' '' "${unlisted}"
+
+# rules.md is read by a step of the entry skill and again after a compaction;
+# the hook's compaction line and that step are one promise.
+check 'the entry skill tells the session to read rules.md first' \
+  'yes' "$(grep -q "最初の tool 呼び出しは、${tick}rules.md${tick}" "${REAL_SKILL_DIR}/SKILL.md" && echo yes || echo no)"
+check 'rules.md exists and says when it is read again' \
+  '1' "$(grep -c '圧縮のあとは読み直す' "${REAL_SKILL_DIR}/rules.md" || true)"
+check 'the entry skill carries the read-before-write rule in one line' \
+  '1' "$(grep -c '^- 書く前に読む：外に書く操作.*書く前に今の状態を読み、すでに済んでいれば何もしない。' "${REAL_SKILL_DIR}/SKILL.md")"
+
+# After a compaction only the head of a playbook may be left, so a playbook
+# that ends in a draft PR states the stop line before its first step, in the
+# same words everywhere.
+stop_line='止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。'
+no_stop_line="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
+  grep -q 'draft PR' "${file}" || continue
+  awk -v line="${stop_line}" '
+    index($0, line) == 1 { found = 1 }
+    /^1\. / { exit }
+    END { exit found ? 0 : 1 }
+  ' "${file}" || basename "${file}"
+done)"
+check 'every playbook that opens a draft PR states the stop line before its first step' '' "${no_stop_line}"
+check 'the entry skill states the same stop list' \
+  '1' "$(grep -c 'merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断。$' "${REAL_SKILL_DIR}/SKILL.md")"
+
+# profiles.md lists every threshold with the documents that use it. A number
+# changed in one place only would make two sessions decide differently.
+stale="$(awk -F ' *[|] *' '
+  /^## しきい値/ { on = 1; next }
+  /^## / { on = 0 }
+  on && NF >= 4 && $2 != "分かれ目" && $2 !~ /^-+$/ { print $3 "\t" $4 }
+' "${REAL_SKILL_DIR}/profiles.md" | while IFS=$'\t' read -r value files; do
+  grep -oE '[0-9]+' <<< "${value}" | while read -r number; do
+    grep -oE "${tick}[^${tick}]+${tick}" <<< "${files}" | tr -d "${tick}" | while read -r path; do
+      grep -qE "(^|[^0-9])${number}([^0-9]|$)" "${REAL_SKILL_DIR}/${path}" 2> /dev/null \
+        || echo "${path} does not carry ${number}"
+    done
+  done
+done)"
+check 'every threshold in profiles.md appears in the documents that use it' '' "${stale}"
+check 'profiles.md has a threshold table with rows' \
+  'yes' "$( (($(awk '/^## しきい値/ { on = 1; next } /^## / { on = 0 } on && /^[|] / { n++ } END { print n + 0 }' "${REAL_SKILL_DIR}/profiles.md") >= 5)) && echo yes || echo no)"
 
 # profiles.md is read by its rows, so the one rule no row may override has to
 # be the first thing in the file, and the entry skill has to point at it.
