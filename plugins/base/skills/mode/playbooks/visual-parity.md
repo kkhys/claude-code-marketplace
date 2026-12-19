@@ -9,7 +9,8 @@ pixel まで同じであることは、あなたのもの。baseline が仕様�
 3. `playbooks/opening-a-pr.md` の「branch」を行い、component を 1 つずつ移す。共有の部品は、先に済ませる段として最初に移す。そのあとの component が 3 つ以上あれば `playbooks/swarm.md` を読み、component ごとに持ち主を 1 人、別々の worktree で並行させる（`principles/separate-before-serializing-shared-state.md`）。
 4. component ごとに、baseline との画像の diff で確かめる。`run` スキルを Skill tool で呼び、その repository の CLAUDE.md にある確認方法で、合う面を実際に動かして撮る。0 でない diff は不合格だ。pixel の差を調べ、diff が 0 になるまで、component ごとに直して撮り直す。同じ component で 3 周続けて差が縮まらなければ、止まって、差の画像と試したことを報告する。
 5. 証拠（component ごとの diff の数値と、baseline、今、差の 3 枚）は、アーティファクト `ui-diff` に置く。アーティファクトが使えない間は、PR の本文の `## Verification` に、component ごとの diff の数値と、画像のパスを置く。どちらも、同じ名前、同じ見出しを置き換える。足さない。
-6. PR の前の関門。diff が 1 行でも、次の 2 つが済むまで push と `gh pr create` をしない。
+6. PR の前の関門。diff が 1 行でも、次の 3 つが済むまで push と `gh pr create` をしない。
+   - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 7. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。PR は component ごとか、安全なまとまりごとに分ける。本文は `tools/unslop.md` に通す。続けて「PR のあと」を行う。

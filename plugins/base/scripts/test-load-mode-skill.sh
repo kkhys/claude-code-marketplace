@@ -324,6 +324,22 @@ no_stop_line="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
   ' "${file}" || basename "${file}"
 done)"
 check 'every playbook that opens a draft PR states the stop line before its first step' '' "${no_stop_line}"
+# The gate is the one step both models never skip, so the progress note is
+# written there, before the two cleanups, in every playbook that has a gate.
+bad_gate="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
+  grep -q 'PR の前の関門。' "${file}" || continue
+  awk '
+    /PR の前の関門。.*次の 3 つが済むまで push と/ { gate = NR }
+    gate && NR == gate + 1 && /scripts\/progress-note\.sh --request/ { a = 1 }
+    gate && NR == gate + 2 && /simplify/ { b = 1 }
+    gate && NR == gate + 3 && /tools\/no-comments\.md/ { c = 1 }
+    END { exit (a && b && c) ? 0 : 1 }
+  ' "${file}" || basename "${file}"
+done)"
+check 'every gate before a PR lists the progress note, simplify and no-comments, in that order' '' "${bad_gate}"
+check 'there are gates to check' \
+  'yes' "$( (($(grep -l 'PR の前の関門。' "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 8)) && echo yes || echo no)"
+
 check 'the entry skill states the same stop list' \
   '1' "$(grep -c 'merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断。$' "${REAL_SKILL_DIR}/SKILL.md")"
 

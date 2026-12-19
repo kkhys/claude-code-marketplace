@@ -15,7 +15,8 @@
 7. 振る舞いが変わっていないことを、「compile が通る」ではなく、本物で証明する（`principles/prove-it-works.md`）。大きな形の変更では等価性を確かめる。新旧の出力を diff する script、記録した baseline の再生、`run` スキルを Skill tool で呼んで行う、その repository の CLAUDE.md にある確認方法での smoke のどれかだ。
 8. 残す価値があるかを確かめる。成功の尺度は reader load が減ることだ（`principles/minimize-reader-load.md`）。diff がどこの reader load も下げないなら、戻す。
 9. `tools/blast-radius.md` を読み、この変更が安全だと言える根拠の事実を 1 つ決め、実際の code を動かして確かめる。確かめられなければ unproven と書く。grep では見つからない壊れ方（API が返す JSON、DB の列、feature flag、3 つ先の呼び出し）も見る。結果は PR 本文の `## Blast Radius` に書く。
-10. PR の前の関門。diff が 1 行でも、次の 2 つが済むまで push と `gh pr create` をしない。
+10. PR の前の関門。diff が 1 行でも、次の 3 つが済むまで push と `gh pr create` をしない。
+   - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 11. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。

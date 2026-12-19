@@ -11,7 +11,7 @@ branch、commit、commit の分割、PR、PR のあとの 5 節。頼まれた�
 - 「PR 作って」：commit していない変更があれば「commit」をしてから「PR」。
 - 通しの依頼（「〜を直して PR まで」）：「branch」から「PR」までを順に行い、続けて「PR のあと」。
 
-通しの依頼は `playbooks/feature.md`、`playbooks/bug-fix.md`、`playbooks/refactoring.md` のどれかから来る。PR の前の関門（`simplify` と `tools/no-comments.md`）は、その手順書の段が持つ。「PR」の 4 で push する前に、その関門が済んでいることを確かめる。「PR のあと」は通しの依頼のときだけ行う。
+通しの依頼は `playbooks/feature.md`、`playbooks/bug-fix.md`、`playbooks/refactoring.md` のどれかから来る。PR の前の関門（進行メモ、`simplify`、`tools/no-comments.md`）は、その手順書の段が持つ。「PR」の 4 で push する前に、その関門が済んでいることを確かめる。「PR のあと」は通しの依頼のときだけ行う。
 
 クラウドのスレッド（`CLAUDE_CODE_REMOTE` が `true`）では、次の 3 つが変わる。
 
