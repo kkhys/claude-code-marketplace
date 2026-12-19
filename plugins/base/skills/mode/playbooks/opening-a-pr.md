@@ -7,7 +7,7 @@ branch、commit、commit の分割、PR の 4 節。頼まれた節だけ行う�
 - 「PR 作って」：commit していない変更があれば「commit」をしてから「PR」。
 - 通しの依頼（「〜を直して PR まで」）：4 節を順に。
 
-通しの依頼に限り、commit の前に `/simplify` で diff を掃除し、PR を作ったあとに `code-review` スキルで自分の変更を review して、問題と判断した指摘を新しい commit で直す。どちらも、利用できるスキルの一覧にあることを確かめてから呼ぶ。なければその手順を飛ばし、報告に書く。
+通しの依頼は `playbooks/feature.md`、`playbooks/bug-fix.md`、`playbooks/refactoring.md` のどれかから来る。PR の前の関門（`simplify` と `tools/no-comments.md`）と、PR のあとの review は、その手順書の段が持つ。「PR」の 4 で push する前に、その関門が済んでいることを確かめる。
 
 クラウドのスレッド（`CLAUDE_CODE_REMOTE` が `true`）では、次の 3 つが変わる。
 
@@ -58,7 +58,7 @@ concern は意図の単位だ（bug fix、feature、refactoring、dependency の
 1. `git branch --show-current`、`git status --short`、`git log --oneline -15` を見る。commit していない変更があれば、先に「commit」を行う。commit していない変更も、base branch にない commit もなければ、出すものがないと伝えて止まる。
 2. base branch を決める。会話で指定された branch、現在の branch の作成元、既定の `main` の順。
 3. stack にするかを下の基準で決める。既定は 1 つの PR。
-4. `git push -u origin HEAD` のあと、`gh pr create --draft --assignee kkhys --base <base> --title <title> --body <body>` を実行する。どの PR も draft で始める。
+4. 本文を一時ファイルに書き、`git push -u origin HEAD`、`gh pr create --draft --assignee kkhys --base <base> --title <title> --body-file <file>` の順に実行する。どの PR も draft で始める。この 2 つは、ほかのコマンドとつなげず、1 つずつ単独で実行する。許可の規則は単独のコマンドにしか当たらない。auto mode に拒否されたら、別の手段では作らず、拒否されたコマンドを報告して止まる。
 5. 返ってきた PR の URL を、ユーザーがそのまま開ける形で表示する。
 
 title は `[base-branch] type: description`。角括弧に base branch 名、続けて Conventional Commits の type と、小文字の英語の description（`[develop] fix: resolve null pointer in login handler`）。body が何語でも title は英語にする。複数の type にまたがる変更は、この順で先に当てはまるものを選ぶ：feat > fix > perf > refactor > test > docs > style > ci > build > chore。body の言語は repository に従う。PR template があればその言語、なければ直近の merge 済み PR の言語（`gh pr list --state merged --limit 5 --json body --jq '.[].body'`）、履歴がなければ英語。
