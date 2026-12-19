@@ -52,6 +52,6 @@ branch 起因と flaky の分け方は `${CLAUDE_SKILL_DIR}/../babysitting-pr/re
 
 ## 対応する
 
-- branch 起因：PR の head branch 上で直す。作業は、その branch を checkout した場所でする。別の branch にいるなら、branch の切り替えも worktree の追加もしない（worktree は Orca で開く）。head branch の名前と、それを持つ worktree があればその path（`git worktree list`）を伝えて止まる。修正は新しい commit にし（`formatting-commit`）、通常どおり push して、見るべき run を伝える。review 中は決して amend しない
+- branch 起因：PR の head branch 上で直す。作業は、その branch を checkout した場所でする。別の branch にいるなら、branch の切り替えも worktree の追加もしない（worktree は Orca で開く）。head branch の名前と、それを持つ worktree があればその path（`git worktree list`）を伝えて止まる。修正は新しい commit にし（`${CLAUDE_SKILL_DIR}/../mode/playbooks/opening-a-pr.md` の「commit」）、通常どおり push して、見るべき run を伝える。review 中は決して amend しない
 - flaky または無関係：その SHA のすべての job が終わってから `gh run rerun <run-id> --failed`。無関係な失敗を green にするために test、timeout、CI config を編集するのは、修正ではない
 - 自分が直すものではない（dependency の upgrade、infrastructure、PR の範囲外）：止まって、証拠とともにそう伝える
