@@ -449,13 +449,15 @@ check 'a type that differs from the published one is refused, because a type can
 
 reset_artifacts
 touch "${art}/no-extension"
-check 'without the extension a text artifact goes through REST' \
-  $'created\t9\t'"${PR_URL}/artifacts/9" "$(publish "${PR_URL}" verification "${art}/files/verification.md")"
+check 'without the extension nothing is published on a local machine: exit 2' \
+  '2 nothing' "$(status_of publish "${PR_URL}" verification "${art}/files/verification.md") $([[ -e "${art}/put.json" ]] && echo sent || echo nothing)"
+check 'a cloud thread publishes a text artifact through REST' \
+  $'created\t9\t'"${PR_URL}/artifacts/9" "$(CLAUDE_CODE_REMOTE=true publish "${PR_URL}" verification "${art}/files/verification.md")"
 check 'the REST body carries the type, the commit and one trailing newline' \
   "repos/acme-corp/duration-kit/pulls/12/artifacts/verification|generic|${HEAD_SHA}|true" \
   "$(cat "${art}/put.path")|$(jq -r '[.type, .commit_oid, (.body | test("合格\n$") | tostring)] | join("|")' "${art}/put.json")"
-check 'without the extension, attachments cannot be published: exit 2' \
-  '2' "$(cd "${art}/files" && status_of publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4)"
+check 'a cloud thread cannot publish attachments: exit 2' \
+  '2' "$(cd "${art}/files" && CLAUDE_CODE_REMOTE=true status_of publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4)"
 reset_artifacts
 CLAUDE_CODE_REMOTE=true publish "${PR_URL}" verification "${art}/files/verification.md" > /dev/null
 check 'a cloud thread uses REST even when the extension answers' \

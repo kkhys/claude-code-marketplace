@@ -12,9 +12,9 @@ set -euo pipefail
 # viewer's artifact of that name, or nothing when there is none.
 #
 # Exit 1: the input is refused; fix it and run again.
-# Exit 2: nothing can be published here (the feature is off, no access, an
-#         upload failed, attachments without the gh extension). The caller
-#         falls back to the pull request body.
+# Exit 2: nothing can be published here (the gh pr-artifact extension is
+#         missing, the feature is off, no access, an upload failed). The
+#         caller falls back to the pull request body.
 #
 # The version is tied to the commit that was verified: --commit, else the
 # pull request's head. A body file ending in .html or .htm is published as
@@ -177,8 +177,11 @@ else
   status=created
 fi
 
-# A cloud thread cannot use the extension, and its uploads are refused.
-if [[ "${CLAUDE_CODE_REMOTE:-}" != true ]] && gh pr-artifact --help > /dev/null 2>&1; then
+# A cloud thread cannot use the extension and its uploads are refused, so a
+# text artifact goes through REST there. On a local machine the extension is
+# the one way in: without it the evidence goes to the pull request body.
+if [[ "${CLAUDE_CODE_REMOTE:-}" != true ]]; then
+  gh pr-artifact --help > /dev/null 2>&1 || cannot 'the gh pr-artifact extension is not installed'
   # The body goes in on stdin, so the references resolve from the directory
   # the command runs in.
   record="$(cd -- "${body_dir}" && printf '%s\n' "${body}" \
@@ -188,7 +191,7 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" != true ]] && gh pr-artifact --help > /dev/null 
   IFS=$'\t' read -r _ number _ _ reason <<< "${record}"
   [[ "${number}" =~ ^[0-9]+$ && -z "${reason}" ]] || cannot "gh pr-artifact publish answered: ${record}"
 else
-  ((${#attachments[@]} == 0)) || cannot 'attachments need the gh pr-artifact extension on a local machine'
+  ((${#attachments[@]} == 0)) || cannot 'a cloud thread cannot upload attachments'
   number="$(jq -n --arg body "${body}"$'\n' --arg type "${type}" --arg commit "${commit}" \
     '{body: $body, type: $type, commit_oid: $commit}' \
     | gh api -X PUT "${api}/${name}" --input - --jq .number 2> /dev/null)" \

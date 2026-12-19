@@ -116,7 +116,7 @@ stack にするときは `base:creating-stacked-pr` に従う。各層は単独�
 - PR template がある repository でも、アーティファクトを使う。見出しは template のものを使い、template の checkbox やケースの一覧は今までどおり埋める。リンクは、template が証拠を置くと決めている見出し（`## Screenshot(s)` など）の最後の行に置く。そういう見出しがなければ、本文の最後に置く。`decisions` のリンクは、template があるときは本文の最後に置く。
 - 何度出しても同じ結果にする。script は出す前に今の版を読み、本文と commit が同じなら出さずに `unchanged` を返す。本文が 1 byte でも違えば版が 1 つ増えるので、本文は `artifact-templates.md` の型のとおりに、実行のたびに変わる値を入れずに作る。
 - script が 1 で終わったら、本文が型に合っていない。出た理由のとおりに本文を直して、やり直す。
-- script が 2 で終わったときだけ、証拠を PR の本文に置く。拡張 `gh pr-artifact` がないのに添付がある、機能が無効、権限がない、upload の失敗、のどれかだ。文字は該当の見出しの `<details>` に入れ、画像と動画は `gh pr edit <PR の URL> --body-file <file> --attach <file>` で置く。別の手段で publish し直さない。
+- script が 2 で終わったときだけ、証拠を PR の本文に置く。拡張 `gh pr-artifact` が入っていない、機能が無効、権限がない、upload の失敗、のどれかだ。文字は該当の見出しの `<details>` に入れ、画像と動画は `gh pr edit <PR の URL> --body-file <file> --attach <file>` で置く。別の手段で publish し直さない。
 - クラウドのスレッドでは拡張が使えない。script は文字だけのアーティファクトを REST で置き、添付があれば 2 で終わるので、画像と動画は本文に置く。
 - 公開の repository には、秘密の情報や顧客のデータが写った素材を載せない。写り込むときは載せずに、ユーザーに聞く。
 
