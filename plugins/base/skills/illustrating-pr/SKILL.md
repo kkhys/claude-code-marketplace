@@ -1,6 +1,6 @@
 ---
 name: illustrating-pr
-description: PR を engineer 向けの eli15 の絵 1 枚にして、gh --attach で PR description（または comment）に置く
+description: PR を、賢い 15 歳に通じる、絵が中心の 1 枚にして、gh --attach で PR description（または comment）に置く
 argument-hint: "[PR number | PR URL] [--comment]"
 disable-model-invocation: true
 allowed-tools:

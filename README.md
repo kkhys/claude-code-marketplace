@@ -6,7 +6,7 @@
 
 | Plugin | Description |
 |---|---|
-| `base` | Git/PR workflow skills (commit conventions, PR creation, review with a fixed verdict, review-comment handling, PR babysitting, CI diagnosis, conflict resolution, stacked PRs, Renovate PR merging in kkhys-owned repositories, a one-picture explainer placed in a PR description, a PR's manual test recorded on the PR or into its Qase run), Qase test case writing rules, message drafting, Devin automation management through the v3 API, and event hooks |
+| `base` | Git/PR workflow skills (commit conventions, PR creation, review with a fixed verdict, review-comment handling, PR babysitting, CI diagnosis, conflict resolution, stacked PRs, Renovate PR merging in kkhys-owned repositories, a one-picture explainer placed in a PR description, a PR's manual test recorded on the PR) and event hooks |
 
 ## Installation
 
@@ -42,9 +42,6 @@ python3 -m compileall -q plugins
 bash plugins/base/skills/babysitting-pr/scripts/test-pr-watch.sh
 bash plugins/base/skills/fixing-review-comments/scripts/test-reply-to-review-threads.sh
 bash plugins/base/skills/recording-pr-qa/scripts/test-qa-overlay.sh
-bash plugins/base/skills/managing-devin-automations/scripts/test-devin-api.sh
-bash plugins/base/skills/recording-qase-qa/scripts/test-qase-api.sh
-bash plugins/base/skills/recording-qase-qa/scripts/test-cut-case-clips.sh
 ```
 
 The same checks run in CI via `.github/workflows/validate.yml`.
@@ -55,4 +52,4 @@ See [CLAUDE.md](./CLAUDE.md) for the repository layout, plugin anatomy, and conv
 
 This marketplace and its included plugins are intended for personal use.
 
-Some `base` skills are adapted from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), [openai/codex](https://github.com/openai/codex) (Apache-2.0), and [anthropics/claude-plugins-community](https://github.com/anthropics/claude-plugins-community) (Apache-2.0) — see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+Some `base` skills are adapted from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT) and [openai/codex](https://github.com/openai/codex) (Apache-2.0) — see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
