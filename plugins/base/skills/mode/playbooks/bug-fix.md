@@ -2,6 +2,8 @@
 
 この作業はあなたのもの。計画し、review し、検証する。調査も修正も自分で行う。互いに独立した調査だけを subagent に渡す（kickoff の 1 行目は `worker.md` を読ませる行。モデルは指定しない）。パスはどれも入口のスキルのディレクトリから。
 
+止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
+
 科学的に進める。出す行はどれも、実行時の証拠にたどれる。「効くかもしれない」念のための策は仮説で、修正ではない。出さない。証拠が仮説を退けたら、その仮説で入れた変更を戻す。出すのは、証拠が正当化する最小の変更だけだ。
 
 1. 自分で再現する。`run` スキルを Skill tool で呼び、その repository の CLAUDE.md にある確認方法で、bug が出る面を実際に動かす。ユーザーに再現を頼むのは、自分の手がそこへ届かない具体的な理由を述べ、届くところまで動かしたあとだけ。そのまま再現しなければ、trigger を合成するか、条件を絞るか、計装して、出るまで追う。
@@ -11,7 +13,8 @@
 5. 直す。最初に誤った場所で直す（`principles/fix-root-causes.md`）。
 6. 同じ面で確かめる。1 の再現が、今度は通ること。「はっきりしない」と、別の面での確認は、合格にしない。そう報告する。unit test が示すのは分岐の振る舞いで、bug がないことではない。
 7. test と修正を同じ「commit」に入れる。落ちる状態では commit しない。先に落ちたことは、その出力を報告と PR の `## Verification` に貼って残す。
-8. PR の前の関門。diff が 1 行でも、次の 2 つが済むまで push と `gh pr create` をしない。
+8. PR の前の関門。diff が 1 行でも、次の 3 つが済むまで push と `gh pr create` をしない。
+   - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 9. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。

@@ -26,6 +26,24 @@ owner が kkhys でない repository では、この表、その repository の 
 
 行は足してよい。新しい分かれ道ができたら、手順書に条件を書かず、ここに行を足して手順書から指す。
 
+## しきい値
+
+判断の分かれ目は、この表の数字で決める。「大きければ」「必要なら」で決めない。値はどれも初期値で、変えるときは「使う場所」の文書とこの表を一緒に直す。owner では変わらない。
+
+| 分かれ目 | しきい値 | 使う場所 |
+| --- | --- | --- |
+| 自分の変更を review-panel に回さない | 50 行未満 | `playbooks/review-panel.md` |
+| 危ない変更と同じ扱いにする、stack を考える | 400 行を超える | `playbooks/review-panel.md`、`playbooks/opening-a-pr.md` |
+| PR の本文（template なし） | 40 行以内 | `playbooks/opening-a-pr.md`、`scripts/check-pr-body.sh` |
+| review の summary、行の comment | 12 行以内、4 文以内 | `playbooks/review-format.md` |
+| 頼まれた review を自動で送信する | PR ごとに 3 回まで | `playbooks/reviewing-a-pr.md` |
+| Copilot review を再依頼する | 5 回まで | `../babysitting-pr/SKILL.md` |
+| 繰り返しを止める | 同じ所で 3 周進まない | `playbooks/autonomous-run.md`、`playbooks/hillclimb.md` |
+| 性能の数字を出す | 両側を交互に 5 回以上 | `playbooks/perf-issue.md` |
+| subagent に並列で割り振る | 同じファイルに触らない単位が 3 つ以上 | `playbooks/swarm.md` |
+| subagent の `model` か `effort` を 1 段上げる | 2 回続けて確かめに落ちた | `rules.md` |
+| 進行メモ、resume note | 20 行以内 | `rules.md`、`playbooks/pause-safely.md` |
+
 ## まだ無いものを指す行
 
 `playbooks/shipping.md`、`base:verifier`、アーティファクトはまだ無い。入るまでは次のとおりにする。

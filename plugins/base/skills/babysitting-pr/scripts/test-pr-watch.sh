@@ -289,10 +289,13 @@ expect 'a Copilot review on an older SHA triggers a re-request' \
   "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
   '[.copilot.participant, .copilot.reviewed_head_sha, .ready, .actions]' \
   '[true,false,null,["request_copilot_review"]]'
+expect 'nothing blocks a request for a head Copilot has not reviewed' \
+  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
+  '.copilot.request_blocked_by' 'null'
 
 expect 'an in-flight Copilot request waits instead of re-requesting' \
   "$(jq '.reviewRequests.nodes += [{"requestedReviewer":{"__typename":"Bot","login":"copilot-pull-request-reviewer"}}]' <<< "${BASE}")" \
-  '[.copilot.review_pending, .ready, .actions]' '[true,null,["wait"]]'
+  '[.copilot.review_pending, .copilot.request_blocked_by, .ready, .actions]' '[true,"pending",null,["wait"]]'
 
 expect 'a Copilot review on the head SHA with no comments closes the loop' \
   "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-new"}}]' <<< "${BASE}")" \
@@ -300,7 +303,7 @@ expect 'a Copilot review on the head SHA with no comments closes the loop' \
 
 expect 'the Copilot round cap becomes a blocker' \
   "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
-  '[.blockers, .actions]' '[["copilot_round_cap"],["wait"]]' \
+  '[.blockers, .actions, .copilot.request_blocked_by]' '[["copilot_round_cap"],["wait"],"cap"]' \
   '{"copilot_rounds":5}'
 
 # A request that never yields a review changes nothing, so the watcher has
@@ -680,7 +683,7 @@ check 'no change before the deadline returns timed_out, still not terminal' \
 
 # shellcheck disable=SC2030,SC2031,SC2034  # read by action_request_copilot_review from the sourced script
 run_request() {
-  wait_setup "${BASE}"
+  wait_setup "${2:-${BASE}}"
   rm -f "${WAIT_DIR}/effort-calls.log"
   (
     PATH="${STUB_PATH}"
@@ -712,6 +715,21 @@ run_request
 check 'without an effort only the plain request is sent' \
   '[null,1], 1 plain, 0 with effort' \
   "$(jq -c '[.effort, .rounds_used]' "${WAIT_DIR}/out.json"), $(calls 'pr edit') plain, $(calls 'api --method') with effort"
+
+run_request adaptive "$(jq '.reviewRequests.nodes += [{"requestedReviewer":{"__typename":"Bot","login":"copilot-pull-request-reviewer"}}]' <<< "${BASE}")"
+check 'a request already in flight is not sent again and counts no round' \
+  '["pending",0,null,0], 0 with effort, 0 plain' \
+  "$(jq -c --slurpfile state "${WAIT_DIR}/state.json" '[.skipped, .rounds_used, .effort, ($state[0].copilot_rounds // 0)]' "${WAIT_DIR}/out.json"), $(calls 'api --method') with effort, $(calls 'pr edit') plain"
+
+run_request adaptive "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-new"}}]' <<< "${BASE}")"
+check 'a head Copilot already reviewed is not requested again' \
+  '["reviewed",0], 0 with effort, 0 plain' \
+  "$(jq -c '[.skipped, .rounds_used]' "${WAIT_DIR}/out.json"), $(calls 'api --method') with effort, $(calls 'pr edit') plain"
+
+run_request adaptive "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")"
+check 'a review of an older head still gets a request for the new one' \
+  '[null,1], 1 with effort' \
+  "$(jq -c '[.skipped, .rounds_used]' "${WAIT_DIR}/out.json"), $(calls 'api --method') with effort"
 
 # Stopping the watch (TaskStop sends TERM) must not leave a listener or a
 # subscription behind: each account has a limited number of them.

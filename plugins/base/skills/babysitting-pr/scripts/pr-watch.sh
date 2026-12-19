@@ -550,8 +550,20 @@ request_copilot_review() {
   gh pr edit "${pr_number}" --repo "${owner}/${repo}" --add-reviewer "@copilot" > /dev/null
 }
 
+copilot_request_result() {
+  jq -n \
+    --arg head "$1" \
+    --argjson rounds "$2" \
+    --arg effort "$3" \
+    --arg skipped "$4" \
+    --argjson cap "${copilot_cap}" \
+    '{action: "request_copilot_review", head_sha: $head, rounds_used: $rounds, rounds_cap: $cap,
+      effort: (if $effort == "" then null else $effort end)}
+     + (if $skipped == "" then {} else {skipped: $skipped} end)'
+}
+
 action_request_copilot_review() {
-  local gh_version snapshot head_sha rounds result
+  local gh_version snapshot head_sha rounds result blocked
   gh_version="$(gh --version | head -n 1 | awk '{print $3}')"
   if [[ "$(version_ge "${gh_version}" "${GH_MIN_VERSION_COPILOT}")" != "1" ]]; then
     printf 'Error: gh %s or newer is required to request a Copilot review (found %s).\n' \
@@ -561,23 +573,24 @@ action_request_copilot_review() {
   snapshot="$(build_snapshot)"
   head_sha="$(jq -r '.pr.head_sha' <<< "${snapshot}")"
   rounds="$(jq -r '.copilot.rounds_used' <<< "${snapshot}")"
-  if [[ "${rounds}" -ge "${copilot_cap}" ]]; then
-    printf 'Error: Copilot review round cap reached (%s/%s). Report the loop to the user instead.\n' \
-      "${rounds}" "${copilot_cap}" >&2
-    exit 3
-  fi
+  blocked="$(jq -r '.copilot.request_blocked_by // ""' <<< "${snapshot}")"
+  case "${blocked}" in
+    pending | reviewed)
+      copilot_request_result "${head_sha}" "${rounds}" "" "${blocked}"
+      return 0
+      ;;
+    cap)
+      printf 'Error: Copilot review round cap reached (%s/%s). Report the loop to the user instead.\n' \
+        "${rounds}" "${copilot_cap}" >&2
+      exit 3
+      ;;
+  esac
   if ! result="$(request_copilot_review)"; then
     printf 'Error: could not request a Copilot review.\n' >&2
     exit 4
   fi
   save_state "${snapshot}" 0 1
-  jq -n \
-    --arg head "${head_sha}" \
-    --arg effort "${result}" \
-    --argjson rounds "$((rounds + 1))" \
-    --argjson cap "${copilot_cap}" \
-    '{action: "request_copilot_review", head_sha: $head, rounds_used: $rounds, rounds_cap: $cap,
-      effort: (if $effort == "" then null else $effort end)}'
+  copilot_request_result "${head_sha}" "$((rounds + 1))" "${result}" ""
 }
 
 # Actions logs stamp every line with an ISO timestamp and end with ~20 lines of
