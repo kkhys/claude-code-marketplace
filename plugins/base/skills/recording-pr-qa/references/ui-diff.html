@@ -18,14 +18,14 @@
   .side { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .side figure { margin: 0; min-width: 0; }
   .side figcaption { margin-bottom: 4px; color: var(--muted); font-size: 12px; }
-  .side img { width: 100%; height: auto; border: 1px solid var(--line); }
+  .side img { width: 100%; border: 1px solid var(--line); }
   /* The top layer is resized by the browser itself (resize: horizontal), so the
      overlay needs no script. 100cqw keeps the Before image at the frame's full
      width while its layer is narrower. */
   .over { position: relative; container-type: inline-size; max-width: var(--w); border: 1px solid var(--line); overflow: hidden; }
-  .over > img { width: 100%; height: auto; }
+  .over > img { width: 100%; }
   .over .top { position: absolute; inset: 0 auto 0 0; width: 50%; min-width: 16px; max-width: 100%; overflow: hidden; resize: horizontal; border-right: 2px solid var(--accent); }
-  .over .top img { width: 100cqw; max-width: none; height: auto; }
+  .over .top img { width: 100cqw; }
   .hint { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 </style>
 </head>

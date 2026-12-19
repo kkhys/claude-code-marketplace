@@ -18,8 +18,9 @@ SKELETON = pathlib.Path(__file__).resolve().parent.parent / "references" / "ui-d
 PAIR_OPEN = "<!-- pair -->\n"
 PAIR_CLOSE = "<!-- /pair -->\n"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+MB = 1024 * 1024
 # 8 MB went through the API and 16 MB was refused; 6 MB leaves room.
-MAX_BYTES = 6 * 1024 * 1024
+MAX_BYTES = 6 * MB
 # Screenshots are taken at a device scale of 2.
 DEVICE_SCALE = 2
 
@@ -78,17 +79,14 @@ def main():
             )
         )
 
-    page = fill(
-        head + "".join(sections) + tail,
-        {"title": html.escape(args.title), "base": html.escape(args.base), "head": html.escape(args.head)},
-    )
-    size = len(page.encode("utf-8"))
-    if size > MAX_BYTES:
+    frame = {"title": html.escape(args.title), "base": html.escape(args.base), "head": html.escape(args.head)}
+    page = (fill(head, frame) + "".join(sections) + fill(tail, frame)).encode("utf-8")
+    if len(page) > MAX_BYTES:
         fail(
-            f"the page is {size // 1024 // 1024} MB, the limit is {MAX_BYTES // 1024 // 1024} MB; "
+            f"the page is {len(page) // MB} MB, the limit is {MAX_BYTES // MB} MB; "
             "halve the screenshots first: ffmpeg -i in.png -vf scale=iw/2:-2 out.png"
         )
-    pathlib.Path(args.out).write_text(page, encoding="utf-8")
+    pathlib.Path(args.out).write_bytes(page)
 
 
 if __name__ == "__main__":

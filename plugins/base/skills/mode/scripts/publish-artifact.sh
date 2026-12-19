@@ -22,19 +22,14 @@ set -euo pipefail
 # trailing newline, because one byte of difference is a new version.
 #
 # Before writing, the viewer's artifact of that name is read. When its commit
-# is the same and its body is the same, nothing is sent. Uploaded files get a
-# new URL on every upload, so the two bodies are compared with each upload
-# and each local reference replaced by one token.
+# is the same and its body was published from the same input, nothing is
+# sent. The published body differs from the input wherever a file was
+# uploaded, and every upload gets a new URL, so the two are not compared
+# directly: the body ends in a comment that carries the hash of the input.
 
 readonly NAMES=(verification in-pictures ui-diff decisions review-verification)
 readonly ATTRIBUTION='Claude Code が作成しました。'
-readonly TOKEN='ATTACHMENT'
-# shellcheck disable=SC2016 # $token is a jq variable, not a shell one
-readonly NORMALIZE='
-  def norm:
-    gsub("https://github\\.com/user-attachments/assets/[0-9A-Fa-f-]+"; $token)
-    | gsub("!\\[\\]\\(" + $token + "\\)"; $token)
-    | sub("\\n+$"; "");'
+readonly MARK='publish-artifact:'
 
 usage() {
   printf 'usage: publish-artifact.sh <pr-url> <name> <body-file> [--commit <sha>] [--attach <file>]...\n' >&2
@@ -64,30 +59,32 @@ fi
 readonly url="${1%/}" name="$2"
 [[ "${url}" =~ ^https://github\.com/([^/]+)/([^/]+)/pull/([0-9]+)$ ]] \
   || refuse "not a pull request URL: $1"
-readonly api="repos/${BASH_REMATCH[1]}/${BASH_REMATCH[2]}/pulls/${BASH_REMATCH[3]}/artifacts"
-
-known=0
-for candidate in "${NAMES[@]}"; do
-  [[ "${candidate}" == "${name}" ]] && known=1
-done
-((known)) || refuse "the name must be one of: ${NAMES[*]}"
+readonly pull="repos/${BASH_REMATCH[1]}/${BASH_REMATCH[2]}/pulls/${BASH_REMATCH[3]}"
+[[ " ${NAMES[*]} " == *" ${name} "* ]] || refuse "the name must be one of: ${NAMES[*]}"
 
 # Names can repeat across creators, and a PUT by name only ever touches the
-# caller's own artifact, so the one to compare with is the viewer's.
+# caller's own artifact, so the one to compare with is the viewer's. Versions
+# of an earlier commit leave the default list, hence commit_oid=all.
+# Prints <number> TAB <type> TAB <commit> TAB <hash of the input it was
+# published from>, with - for a value that is missing, or nothing.
 existing() {
   local login pages
   login="$(gh api user --jq .login 2> /dev/null)" || cannot 'gh is not logged in'
-  pages="$(gh api "${api}?commit_oid=all&per_page=100" --paginate 2> /dev/null)" \
+  pages="$(gh api "${pull}/artifacts?commit_oid=all&per_page=100" --paginate 2> /dev/null)" \
     || cannot "the artifacts of ${url} cannot be read (the feature is off, or no access)"
-  jq -s --arg name "${name}" --arg login "${login}" \
-    'add // [] | map(select(.name == $name and .creator.login == $login)) | .[0] // empty' <<< "${pages}"
+  jq -rs --arg name "${name}" --arg login "${login}" --arg mark "${MARK}" '
+    add // [] | map(select(.name == $name and .creator.login == $login)) | .[0] // empty
+    | [.number, .type, .commit_oid // "-",
+       ((.body | capture("<!-- " + $mark + " (?<hash>[0-9a-f]+) -->\\s*$").hash) // "-")]
+    | @tsv' <<< "${pages}"
 }
 
-current="$(existing)"
-
 if ((check_only)); then
-  [[ -z "${current}" ]] \
-    || jq -r --arg url "${url}" '[.number, .commit_oid // "", "\($url)/artifacts/\(.number)"] | @tsv' <<< "${current}"
+  current="$(existing)"
+  if [[ -n "${current}" ]]; then
+    IFS=$'\t' read -r number _ current_commit _ <<< "${current}"
+    printf '%s\t%s\t%s/artifacts/%s\n' "${number}" "${current_commit/#-/}" "${url}" "${number}"
+  fi
   exit 0
 fi
 
@@ -130,52 +127,47 @@ else
   [[ "${body}" == *"${ATTRIBUTION}"* ]] || refuse "the page must show the line: ${ATTRIBUTION}"
   # The preview pane warns that it runs the page's code; a page without any
   # script is one a reviewer can open without reading its source first.
-  ! grep -qi '<script' <<< "${body}" || refuse 'an HTML artifact carries no <script>'
+  ! grep -qi '<script' -- "${body_file}" || refuse 'an HTML artifact carries no <script>'
   ((${#attachments[@]} == 0)) || refuse 'an HTML artifact takes no attachments; embed images as data: URLs'
 fi
 
-temp_path="$(grep -nE '/var/folders/|/private/tmp/|(^|[^A-Za-z0-9_.-])/tmp/' <<< "${body}" | head -n 1 || true)"
-[[ -z "${temp_path}" ]] \
-  || refuse "a temporary path changes on every run and makes a new version; remove it (line ${temp_path%%:*})"
-
-# What the body looks like once every upload is a URL: the form to compare.
-comparable="${body}"
+# A reference is resolved from the body's directory, and an attachment the
+# body does not reference would be appended wherever the extension puts it.
 attach_flags=()
 for file in ${attachments[@]+"${attachments[@]}"}; do
   [[ "${file}" == "${body_dir}/"* ]] || refuse "the attachment must sit beside the body file: ${file}"
   relative="${file#"${body_dir}/"}"
   [[ "${body}" == *"](./${relative})"* || "${body}" == *"](${relative})"* ]] \
     || refuse "the body does not reference ./${relative}; write it as ![alt](./${relative})"
-  dotted="](./${relative})"
-  bare="](${relative})"
-  replaced="](${TOKEN})"
-  comparable="${comparable//"${dotted}"/${replaced}}"
-  comparable="${comparable//"${bare}"/${replaced}}"
   attach_flags+=(--attach "${file}")
 done
 
+[[ -z "${commit}" || "${commit}" =~ ^[0-9a-f]{40}$ ]] || refuse "the commit must be a full SHA: ${commit}"
 if [[ -z "${commit}" ]]; then
-  commit="$(gh pr view "${url}" --json headRefOid --jq .headRefOid 2> /dev/null)" \
-    || cannot "the head of ${url} cannot be read"
+  # REST, not `gh pr view`: a cloud thread is refused GraphQL.
+  commit="$(gh api "${pull}" --jq .head.sha 2> /dev/null)" || cannot "the head of ${url} cannot be read"
 fi
-[[ "${commit}" =~ ^[0-9a-f]{40}$ ]] || refuse "the commit must be a full SHA: ${commit}"
 readonly commit
 
+hash="$(printf '%s\n' "${body}" | git hash-object --stdin)"
+readonly hash
+
+status=created
+current="$(existing)"
 if [[ -n "${current}" ]]; then
-  current_type="$(jq -r .type <<< "${current}")"
+  IFS=$'\t' read -r number current_type current_commit current_hash <<< "${current}"
   [[ "${current_type}" == "${type}" ]] \
     || refuse "the ${name} artifact on this pull request is ${current_type}, and a type cannot change; publish it as ${current_type}"
-  same="$(jq -r --arg local "${comparable}" --arg commit "${commit}" --arg token "${TOKEN}" "${NORMALIZE}"'
-    (.commit_oid == $commit) and ((.body | norm) == ($local | norm))' <<< "${current}")"
-  if [[ "${same}" == true ]]; then
-    number="$(jq -r .number <<< "${current}")"
+  if [[ "${current_commit}" == "${commit}" && "${current_hash}" == "${hash}" ]]; then
     printf 'unchanged\t%s\t%s/artifacts/%s\n' "${number}" "${url}" "${number}"
     exit 0
   fi
   status=updated
-else
-  status=created
 fi
+
+signed() {
+  printf '%s\n\n<!-- %s %s -->\n' "${body}" "${MARK}" "${hash}"
+}
 
 # A cloud thread cannot use the extension and its uploads are refused, so a
 # text artifact goes through REST there. On a local machine the extension is
@@ -184,7 +176,7 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" != true ]]; then
   gh pr-artifact --help > /dev/null 2>&1 || cannot 'the gh pr-artifact extension is not installed'
   # The body goes in on stdin, so the references resolve from the directory
   # the command runs in.
-  record="$(cd -- "${body_dir}" && printf '%s\n' "${body}" \
+  record="$(cd -- "${body_dir}" && signed \
     | gh pr-artifact publish "${url}" --name "${name}" --type "${type}" --commit "${commit}" \
       --body-file - ${attach_flags[@]+"${attach_flags[@]}"})" \
     || cannot "gh pr-artifact publish failed${record:+: ${record}}"
@@ -192,10 +184,11 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" != true ]]; then
   [[ "${number}" =~ ^[0-9]+$ && -z "${reason}" ]] || cannot "gh pr-artifact publish answered: ${record}"
 else
   ((${#attachments[@]} == 0)) || cannot 'a cloud thread cannot upload attachments'
-  number="$(jq -n --arg body "${body}"$'\n' --arg type "${type}" --arg commit "${commit}" \
+  # --rawfile, not --arg: an HTML page is larger than one argument may be.
+  number="$(jq -n --rawfile body <(signed) --arg type "${type}" --arg commit "${commit}" \
     '{body: $body, type: $type, commit_oid: $commit}' \
-    | gh api -X PUT "${api}/${name}" --input - --jq .number 2> /dev/null)" \
-    || cannot "PUT ${api}/${name} was refused"
+    | gh api -X PUT "${pull}/artifacts/${name}" --input - --jq .number 2> /dev/null)" \
+    || cannot "PUT ${pull}/artifacts/${name} was refused"
 fi
 
 printf '%s\t%s\t%s/artifacts/%s\n' "${status}" "${number}" "${url}" "${number}"
