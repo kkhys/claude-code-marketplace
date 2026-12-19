@@ -2,12 +2,15 @@
 set -euo pipefail
 
 # Offline tests for pr-watch.sh: the snapshot.jq derivation layer (terminal
-# state, blockers, actions), state persistence, and the gh version gate.
+# state, the ready milestone, blockers, actions), state persistence, the gh
+# version gate, and --wait against a gh stub (woken by an event, by the
+# listener's timeout, and by the interval when events are not usable).
 #
 # The snapshot rules decide when babysitting stops, so a regression here either
 # strands a watcher forever or hands a PR back as "mergeable" while it still has
 # failing checks. State persistence guards the rerun and Copilot round budgets:
-# if it silently resets, a broken CI loop runs unbounded.
+# if it silently resets, a broken CI loop runs unbounded. The --wait tests guard
+# the watch itself: it must outlive a green PR and end on a merge or a close.
 
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly TEST_DIR
@@ -162,32 +165,39 @@ readonly BASE
 
 # --- terminal state ----------------------------------------------------------
 
-expect 'green + clean + MERGEABLE reaches the mergeable terminal' \
-  "${BASE}" '[.terminal, .actions]' '["mergeable",["stop_mergeable"]]'
+# Green is a milestone, not the end: the watch goes on until a merge or a close.
+expect 'green + clean + MERGEABLE is ready, reported once, and not terminal' \
+  "${BASE}" '[.terminal, .ready, .actions]' '[null,"mergeable",["report_ready"]]'
+
+expect 'a ready state already reported for this SHA goes back to waiting' \
+  "${BASE}" '[.ready, .actions]' '["mergeable",["wait"]]' '{"ready_sha":"sha-new"}'
+
+expect 'becoming ready again on a new SHA is reported again' \
+  "${BASE}" '.actions' '["report_ready"]' '{"ready_sha":"sha-old"}'
 
 expect 'BLOCKED on approval alone still counts as mergeable' \
   "$(jq '.mergeStateStatus = "BLOCKED" | .reviewDecision = "REVIEW_REQUIRED"' <<< "${BASE}")" \
-  '.terminal' '"mergeable"'
+  '.ready' '"mergeable"'
 
 expect 'a PR with no checks configured is treated as green' \
   "$(jq '.commits.nodes[0].commit.statusCheckRollup = null' <<< "${BASE}")" \
-  '[.ci.total, .ci.is_green, .terminal]' '[0,true,"mergeable"]'
+  '[.ci.total, .ci.is_green, .ready]' '[0,true,"mergeable"]'
 
-expect 'draft PR with nothing outstanding reaches its own terminal' \
+expect 'draft PR with nothing outstanding reaches its own ready state' \
   "$(jq '.isDraft = true | .mergeStateStatus = "DRAFT"' <<< "${BASE}")" \
-  '[.terminal, .actions]' '["draft_review_clean",["stop_draft_review_clean"]]'
+  '[.terminal, .ready, .actions]' '[null,"draft_review_clean",["report_ready"]]'
 
 expect 'UNKNOWN mergeability keeps the watcher polling' \
   "$(jq '.mergeable = "UNKNOWN" | .mergeStateStatus = "UNKNOWN"' <<< "${BASE}")" \
-  '[.terminal, .actions]' '[null,["wait"]]'
+  '[.ready, .actions]' '[null,["wait"]]'
 
 expect 'merged PR stops immediately' \
   "$(jq '.state = "MERGED"' <<< "${BASE}")" \
-  '[.terminal, .actions]' '["merged",["stop_pr_merged"]]'
+  '[.terminal, .ready, .actions]' '["merged",null,["stop_pr_merged"]]'
 
 expect 'closed PR stops immediately' \
   "$(jq '.state = "CLOSED"' <<< "${BASE}")" \
-  '[.terminal, .actions]' '["closed",["stop_pr_closed"]]'
+  '[.terminal, .ready, .actions]' '["closed",null,["stop_pr_closed"]]'
 
 # --- CI ----------------------------------------------------------------------
 
@@ -220,12 +230,12 @@ expect 'a failing legacy status context is bucketed as a failure' \
 
 expect 'an unresolved thread blocks the terminal and asks to be processed' \
   "$(jq --argjson t "$(copilot_thread)" '.reviewThreads.nodes += [$t]' <<< "${BASE}")" \
-  '[.reviews.unresolved_thread_count, .terminal, .actions]' \
+  '[.reviews.unresolved_thread_count, .ready, .actions]' \
   '[1,null,["process_review_comment"]]'
 
 expect 'comments belonging to a PENDING review are not surfaced' \
   "$(jq --argjson t "$(copilot_thread PENDING)" '.reviewThreads.nodes += [$t]' <<< "${BASE}")" \
-  '[.reviews.unresolved_thread_count, .terminal]' '[0,"mergeable"]'
+  '[.reviews.unresolved_thread_count, .ready]' '[0,"mergeable"]'
 
 expect 'already-seen threads are excluded from new_thread_ids' \
   "$(jq --argjson t "$(copilot_thread)" '.reviewThreads.nodes += [$t]' <<< "${BASE}")" \
@@ -233,7 +243,7 @@ expect 'already-seen threads are excluded from new_thread_ids' \
 
 expect 'a resolved thread is ignored' \
   "$(jq --argjson t "$(copilot_thread)" '.reviewThreads.nodes += [($t | .isResolved = true)]' <<< "${BASE}")" \
-  '[.reviews.unresolved_thread_count, .terminal]' '[0,"mergeable"]'
+  '[.reviews.unresolved_thread_count, .ready]' '[0,"mergeable"]'
 
 # Regression: a partial GraphQL response (null pullRequest) used to crash the
 # derivation with "Cannot iterate over null" and kill the watch loop.
@@ -244,16 +254,16 @@ expect 'a null pullRequest yields an empty snapshot instead of a jq crash' \
 
 expect 'a Copilot review on an older SHA triggers a re-request' \
   "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
-  '[.copilot.participant, .copilot.reviewed_head_sha, .terminal, .actions]' \
+  '[.copilot.participant, .copilot.reviewed_head_sha, .ready, .actions]' \
   '[true,false,null,["request_copilot_review"]]'
 
 expect 'an in-flight Copilot request waits instead of re-requesting' \
   "$(jq '.reviewRequests.nodes += [{"requestedReviewer":{"__typename":"Bot","login":"copilot-pull-request-reviewer"}}]' <<< "${BASE}")" \
-  '[.copilot.review_pending, .terminal, .actions]' '[true,null,["wait"]]'
+  '[.copilot.review_pending, .ready, .actions]' '[true,null,["wait"]]'
 
 expect 'a Copilot review on the head SHA with no comments closes the loop' \
   "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-new"}}]' <<< "${BASE}")" \
-  '[.copilot.reviewed_head_sha, .terminal]' '[true,"mergeable"]'
+  '[.copilot.reviewed_head_sha, .ready]' '[true,"mergeable"]'
 
 expect 'the Copilot round cap becomes a blocker' \
   "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
@@ -288,12 +298,12 @@ expect 'Copilot threads are counted separately from other reviewers' \
 
 expect 'a conflicting PR is a blocker, not something to auto-resolve' \
   "$(jq '.mergeable = "CONFLICTING" | .mergeStateStatus = "DIRTY"' <<< "${BASE}")" \
-  '[.blockers, .actions, .terminal]' \
+  '[.blockers, .actions, .ready]' \
   '[["merge_conflict"],["resolve_merge_conflict"],null]'
 
 expect 'a behind-base PR asks for a branch update' \
   "$(jq '.mergeStateStatus = "BEHIND"' <<< "${BASE}")" \
-  '[.actions, .terminal]' '[["update_branch"],null]'
+  '[.actions, .ready]' '[["update_branch"],null]'
 
 # --- change detection --------------------------------------------------------
 
@@ -334,7 +344,7 @@ expect 'superseded reviews from the same author are dropped' \
 
 expect 'the Copilot coding agent is not mistaken for the review bot' \
   "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-swe-agent[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
-  '[.copilot.participant, .terminal]' '[false,"mergeable"]'
+  '[.copilot.participant, .ready]' '[false,"mergeable"]'
 
 expect 'the bare "Copilot" login counts as the review bot' \
   "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"Copilot"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
@@ -389,7 +399,7 @@ check 'versions compare numerically, not lexically' \
 
 STATE_TMP="$(mktemp)"
 readonly STATE_TMP
-trap 'rm -f "${STATE_TMP}"' EXIT
+trap 'rm -rf "${STATE_TMP}"' EXIT
 # shellcheck disable=SC2034  # read by save_state from the sourced script
 state_file="${STATE_TMP}"
 
@@ -437,6 +447,182 @@ check 'a new head SHA starts its own rerun budget' \
   '{"sha-2":1,"sha-new":2}' "$(jq -cS '.retries' <<< "${prior}")"
 check 'known threads survive a SHA change' \
   '["THREAD_1"]' "$(jq -c '.known_thread_ids' <<< "${prior}")"
+
+# report_ready fires once per arrival only if the SHA it fired for is kept.
+check 'a ready snapshot records the SHA it was ready on' \
+  '"sha-2"' "$(jq -c '.ready_sha' <<< "${prior}")"
+prior="$(save_and_read "${SNAP_A}")"
+check 'leaving the ready state clears it, so the next arrival is reported' \
+  'null' "$(jq -c '.ready_sha' <<< "${prior}")"
+
+# --- target resolution -------------------------------------------------------
+
+# shellcheck disable=SC2034  # read by resolve_target from the sourced script
+check 'a PR URL yields the resource URL that events subscribe to' \
+  'https://github.com/o/r/pull/12' \
+  "$(pr_arg='https://github.com/o/r/pull/12/files'; state_file=x; resolve_target; printf '%s' "${pr_url}")"
+
+# --- --wait ------------------------------------------------------------------
+
+# gh stub: every snapshot read returns the next fixture (the last one repeats),
+# and `gh event listen` exits at once with the code under test. Calls are
+# logged, which is how the tests tell an event wake-up from a poll.
+WAIT_DIR="$(mktemp -d)"
+readonly WAIT_DIR
+trap 'rm -rf "${STATE_TMP}" "${WAIT_DIR}"' EXIT
+mkdir -p "${WAIT_DIR}/bin"
+cat > "${WAIT_DIR}/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+dir="${GH_STUB_DIR:?}"
+printf '%s %s %s\n' "${1:-}" "${2:-}" "${3:-}" >> "${dir}/calls.log"
+case "${1:-} ${2:-}" in
+  "--version "*) printf 'gh version %s (2026-12-10)\n' "${GH_STUB_VERSION:-2.107.0}" ;;
+  "repo view") printf 'o/r\n' ;;
+  # gh 2.105+ follows a successful `pr view` with a hint for agents on stderr.
+  "pr view")
+    printf '12\n'
+    printf 'hint: if you need to wait for this pull request, use gh event listen\n' >&2
+    ;;
+  "api graphql")
+    n=$(($(cat "${dir}/reads" 2> /dev/null || printf '0') + 1))
+    printf '%s' "${n}" > "${dir}/reads"
+    fixture="${dir}/read-${n}.json"
+    [[ -f "${fixture}" ]] || fixture="${dir}/read-last.json"
+    cat "${fixture}"
+    ;;
+  "event subscription")
+    if [[ "$3" == "create" ]]; then
+      printf '{"id":"sub_1","expiresAt":"2099-01-01T00:00:00.123456789Z"}\n'
+    fi
+    ;;
+  "event listen")
+    printf 'Listening for events.\n' >&2
+    if [[ -n "${GH_STUB_LISTEN_SLEEP:-}" ]]; then
+      printf '%s' "$$" > "${dir}/listener.pid"
+      exec sleep "${GH_STUB_LISTEN_SLEEP}"
+    fi
+    exit "${GH_STUB_LISTEN_RC:-0}"
+    ;;
+  *) printf 'gh stub: unexpected call: %s\n' "$*" >&2; exit 64 ;;
+esac
+EOF
+chmod +x "${WAIT_DIR}/bin/gh"
+readonly STUB_PATH="${WAIT_DIR}/bin:${PATH}"
+
+# Start from a state that has already seen (and reported) the green BASE, so
+# the first read is "nothing changed" and the watcher has to wait.
+wait_setup() {
+  local i=0 pr_json
+  rm -f "${WAIT_DIR}"/read-*.json "${WAIT_DIR}/reads" "${WAIT_DIR}/calls.log"
+  for pr_json in "$@"; do
+    i=$((i + 1))
+    jq -n --argjson pr "${pr_json}" '{data: {repository: {pullRequest: $pr}}}' \
+      > "${WAIT_DIR}/read-${i}.json"
+  done
+  cp "${WAIT_DIR}/read-${i}.json" "${WAIT_DIR}/read-last.json"
+  snapshot "${BASE}" | jq '{fingerprint, ready_sha: .pr.head_sha}' > "${WAIT_DIR}/state.json"
+}
+
+# Run --wait over the given snapshots; stdout and stderr land in WAIT_DIR. The
+# subshell gives each run its own copy of the script's globals, with the pauses
+# that only matter against the real API set to zero.
+# shellcheck disable=SC2030,SC2034  # read by action_wait from the sourced script
+run_wait() {
+  wait_setup "$@"
+  (
+    PATH="${STUB_PATH}"
+    export GH_STUB_DIR="${WAIT_DIR}"
+    owner=o repo=r pr_number=1 pr_url='https://github.com/o/r/pull/1'
+    state_file="${WAIT_DIR}/state.json"
+    interval=0 settle_secs=0 attach_wait=2 timeout_secs="${WAIT_TIMEOUT:-30}"
+    load_state
+    action_wait
+  ) > "${WAIT_DIR}/out.json" 2> "${WAIT_DIR}/err.txt"
+}
+
+calls() {
+  grep -c "^$1" "${WAIT_DIR}/calls.log" 2> /dev/null || true
+}
+
+# shellcheck disable=SC2030,SC2031,SC2034  # read by resolve_target from the sourced script
+check 'the current branch resolves to its PR despite the hint gh prints on stderr' \
+  'https://github.com/o/r/pull/12' \
+  "$(PATH="${STUB_PATH}"; export GH_STUB_DIR="${WAIT_DIR}"; pr_arg=auto; state_file=x
+     resolve_target 2> /dev/null; printf '%s' "${pr_url}")"
+
+NEW_SHA="$(jq '.headRefOid = "sha-newer" | .commits.nodes[0].commit.oid = "sha-newer"' <<< "${BASE}")"
+readonly NEW_SHA
+
+GH_STUB_LISTEN_RC=0 run_wait "${BASE}" "${NEW_SHA}"
+check 'an event (exit 0) wakes the watcher, and the snapshot names the change' \
+  '[["head_sha"],false]' "$(jq -c '[.changed, .timed_out]' "${WAIT_DIR}/out.json")"
+check 'the watcher slept on a listener, not on the interval' \
+  '2 listens, 2 reads, stderr: ' \
+  "$(calls 'event listen') listens, $(cat "${WAIT_DIR}/reads") reads, stderr: $(cat "${WAIT_DIR}/err.txt")"
+check 'the subscription is deleted on the way out' \
+  '1 created, 1 deleted' \
+  "$(calls 'event subscription create') created, $(calls 'event subscription delete') deleted"
+
+# Plain PR comments send no event; the listener's timeout is what reads them.
+GH_STUB_LISTEN_RC=8 run_wait "${BASE}" "${NEW_SHA}"
+check 'the listener timeout (exit 8) also leads to a fresh snapshot' \
+  '[["head_sha"],false], 2 listens, stderr: ' \
+  "$(jq -c '[.changed, .timed_out]' "${WAIT_DIR}/out.json"), $(calls 'event listen') listens, stderr: $(cat "${WAIT_DIR}/err.txt")"
+
+GH_STUB_LISTEN_RC=1 run_wait "${BASE}" "${BASE}" "${NEW_SHA}"
+check 'a failed listener (exit 1) falls back to polling and the watch goes on' \
+  '[["head_sha"],false], 1 listens, 3 reads' \
+  "$(jq -c '[.changed, .timed_out]' "${WAIT_DIR}/out.json"), $(calls 'event listen') listens, $(cat "${WAIT_DIR}/reads") reads"
+check 'the fallback is explained on stderr in exactly one line' \
+  '1 polling every 0s instead of gh event listen: gh event listen exited 1' \
+  "$(wc -l < "${WAIT_DIR}/err.txt" | tr -d ' ') $(sed -e 's/^pr-watch: //' -e 's/ (.*//' "${WAIT_DIR}/err.txt")"
+
+GH_STUB_VERSION=2.104.0 run_wait "${BASE}" "${BASE}" "${NEW_SHA}"
+check 'a gh without gh event polls from the start and never calls it' \
+  '[["head_sha"],false], 0 event calls, 3 reads' \
+  "$(jq -c '[.changed, .timed_out]' "${WAIT_DIR}/out.json"), $(calls 'event') event calls, $(cat "${WAIT_DIR}/reads") reads"
+check 'the missing command is explained on stderr in exactly one line' \
+  '1 polling every 0s instead of gh event listen: gh 2.104.0 has no gh event' \
+  "$(wc -l < "${WAIT_DIR}/err.txt" | tr -d ' ') $(sed -e 's/^pr-watch: //' -e 's/ (.*//' "${WAIT_DIR}/err.txt")"
+
+# The end of the watch. BASE is green and already reported: reads 1 and 2 give
+# the watcher every reason the old rules had to stop.
+run_wait "${BASE}" "${BASE}" "$(jq '.state = "MERGED"' <<< "${BASE}")"
+check 'a green PR does not end the watch; the merge does' \
+  '["merged",["stop_pr_merged"]], 3 reads' \
+  "$(jq -c '[.terminal, .actions]' "${WAIT_DIR}/out.json"), $(cat "${WAIT_DIR}/reads") reads"
+
+run_wait "${BASE}" "${BASE}" "$(jq '.state = "CLOSED"' <<< "${BASE}")"
+check 'a close ends the watch' \
+  '["closed",["stop_pr_closed"]], 3 reads' \
+  "$(jq -c '[.terminal, .actions]' "${WAIT_DIR}/out.json"), $(cat "${WAIT_DIR}/reads") reads"
+
+WAIT_TIMEOUT=1 GH_STUB_LISTEN_RC=8 run_wait "${BASE}"
+check 'no change before the deadline returns timed_out, still not terminal' \
+  '[true,null,[]]' "$(jq -c '[.timed_out, .terminal, .changed]' "${WAIT_DIR}/out.json")"
+
+# Stopping the watch (TaskStop sends TERM) must not leave a listener or a
+# subscription behind: each account has a limited number of them.
+# This one runs the script itself, so the signal reaches its own traps.
+wait_setup "${BASE}"
+PATH="${STUB_PATH}" GH_STUB_DIR="${WAIT_DIR}" GH_STUB_LISTEN_SLEEP=30 \
+  bash "${TEST_DIR}/pr-watch.sh" --pr 'https://github.com/o/r/pull/1' --wait \
+  --state-file "${WAIT_DIR}/state.json" > "${WAIT_DIR}/out.json" 2> "${WAIT_DIR}/err.txt" &
+WAIT_PID=$!
+for _ in $(seq 1 100); do
+  [[ -s "${WAIT_DIR}/listener.pid" && -s "${WAIT_DIR}/reads" ]] && break
+  sleep 0.1
+done
+sleep 0.5
+kill -TERM "${WAIT_PID}"
+wait "${WAIT_PID}" || true
+LISTENER_LEFT=0
+if kill -0 "$(cat "${WAIT_DIR}/listener.pid")" 2> /dev/null; then
+  LISTENER_LEFT=1
+fi
+check 'TERM while waiting deletes the subscription and stops the listener' \
+  '1 deleted, 0 listeners left' \
+  "$(calls 'event subscription delete') deleted, ${LISTENER_LEFT} listeners left"
 
 printf '\n%s passed, %s failed\n' "${pass_count}" "${fail_count}"
 [[ "${fail_count}" -eq 0 ]]
