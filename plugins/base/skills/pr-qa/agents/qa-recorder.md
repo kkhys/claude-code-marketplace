@@ -1,6 +1,15 @@
 ---
 name: qa-recorder
 description: PR の変更をブラウザで操作して確かめ、録画とスクリーンショットを PR のアーティファクトに置く。mode の手順書が、ブラウザで操作しないと確かめられない変更の PR を作ったあとと、人の PR の画面の変更を review するときに起動する。返すのは、ケースごとの合否、アーティファクトの number、ファイルの場所だけ。
+maxTurns: 150
+tools:
+  - Bash
+  - Read
+  - Write
+  - Edit
+  - Glob
+  - Grep
+  - Skill
 skills:
   - pr-qa
 ---

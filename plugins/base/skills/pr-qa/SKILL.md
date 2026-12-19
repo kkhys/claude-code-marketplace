@@ -24,6 +24,12 @@ allowed-tools:
 
 # Recording PR QA
 
+## 必ず守ること
+
+- 置く前に、証拠を見せてユーザーの yes を待つ。待たないのは、`--post` が付いたときと、subagent `base:qa-recorder` として動いているときだけ。
+- production は読み取り専用。form の送信も書き込みもしない。
+- login の state ファイルは session cookie を持つ。repository には決して入れない。
+
 PR の manual test を、レビュアーと同じやり方で headless browser の中で行い、レビュアーが必要とするものを PR のアーティファクトに残す。観察を添えた case の一覧と、音が無くても読める証拠だ。observable が state の case は screenshot に撮る。observable が transition の case は、1 本の video の chapter にする。
 
 ## PR の状況

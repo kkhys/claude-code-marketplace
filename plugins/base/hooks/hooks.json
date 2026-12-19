@@ -8,7 +8,7 @@
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/scripts/load-mode-skill.sh",
             "args": [],
-            "timeout": 5
+            "timeout": 10
           }
         ]
       }

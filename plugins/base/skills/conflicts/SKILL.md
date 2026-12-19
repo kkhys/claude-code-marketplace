@@ -17,6 +17,12 @@ allowed-tools:
 
 # Resolving Merge Conflicts
 
+## 必ず守ること
+
+- develop の commit を、main 向けの branch に届かせない。
+- branch の切り替えも worktree の追加もしない。要るときは、branch の名前と worktree の path を伝えて止まる。
+- abort はしない。2 つの意図が矛盾して解消できないなら、両方の hunk を見せて、どちらを取るかをユーザーに聞く。
+
 conflict は、どちらも意図のある 2 つの変更だ。text ではなく意図で解消する。`--ours` / `--theirs` を使うのは、両側を読み、ファイル全体の意図が片側にあると分かったときだけ。
 
 ## merge の目的
