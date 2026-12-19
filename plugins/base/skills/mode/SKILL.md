@@ -41,11 +41,11 @@ disable-model-invocation: true
 | PR を見張る | `babysit` |
 | 失敗した CI の URL を渡されて原因を聞かれた | `babysit`。見張らず、1 回診断し、直すか rerun して終わる |
 | review の指摘を見る、直す、resolve する | `fix-review`。頼まれた段まで行う |
-| PR の URL を渡されて review を頼まれた。「レビューして」「approve 相当？」「デグレの可能性は？」 | `playbooks/reviewing-a-pr.md`。作者が自分でなければ検証から判定の送信まで、自分の PR なら verdict だけ |
+| PR の URL を渡されて review を頼まれた。「レビューして」「approve 相当？」「デグレの可能性は？」"review this PR" | `playbooks/reviewing-a-pr.md`。作者が自分でなければ検証から判定の送信まで、自分の PR なら verdict だけ |
 | merge や rebase が conflict で止まった | `conflicts` |
-| スキル、手順書、agent 定義、CLAUDE.md を書く、直す。「スキルを書いて」「スキルを改善」「description を直して」「発火しない」 | `playbooks/authoring-a-skill.md` |
-| stacked PR、PR の分割。「スタックPR」「PR分割」「PRを分けて」 | `playbooks/stacking.md` |
-| Renovate の PR をまとめて merge する。「renovate の PR をマージして」 | `playbooks/renovate.md`。最初の tool 呼び出しで owner を確かめる |
+| スキル、手順書、agent 定義、CLAUDE.md を書く、直す。「スキルを書いて」「スキルを改善」「description を直して」「発火しない」"write a skill" | `playbooks/authoring-a-skill.md` |
+| stacked PR、PR の分割、大きくなりすぎた branch、1 つの PR でよいかの確認。「スタックPR」「PR分割」「PRを分けて」"gh stack" | `playbooks/stacking.md` |
+| Renovate や dependency の PR をまとめて merge する。「renovate の PR をマージして」「〜/pulls を全てマージして」 | `playbooks/renovate.md`。最初の tool 呼び出しで owner を確かめる |
 | 自分の PR を merge する、ready にする | `playbooks/shipping.md` |
 | 「reflect をまとめて」 | `playbooks/reflect.md` の「まとめ」 |
 

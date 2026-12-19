@@ -392,8 +392,8 @@ work_lines="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
     END { if (shipping_step) print (under_shipping != "" ? under_shipping : name ": no line under the shipping step") }
   ' "${file}"
 done | sort -u)"
-check 'the line under the shipping step is there, and the same, in every playbook that reads shipping.md' \
-  '1 1' "$(wc -l <<< "${work_lines}" | tr -d ' ') $(grep -c "^   - shipping の 1 で owner が ${tick}kkhys${tick} でなかったとき：ready にも merge にもしない。.*subagent_type: \"base:verifier\"${tick} で 1 回だけ起動する。kickoff は PR の URL と head の SHA の 2 行だけ.*${tick}FAIL${tick} は内容を報告して止まり、直しには戻らない。$" <<< "${work_lines}" || true)"
+check 'the line under the shipping step is there, and the same, in every playbook that reads shipping.md: no verifier before green, one after' \
+  '1 1' "$(wc -l <<< "${work_lines}" | tr -d ' ') $(grep -c "^   - shipping の 1 で owner が ${tick}kkhys${tick} でなかったとき：ready にも merge にもしない。.*${tick}ci.is_green${tick} が true でないか、.*見張りは green に着いていない。検証役を起動せず、止まっている理由を報告する。green に着いていて、.*subagent_type: \"base:verifier\"${tick} で 1 回だけ起動する。kickoff は PR の URL と head の SHA の 2 行だけ.*${tick}FAIL${tick} は内容を報告して止まり、直しには戻らない。$" <<< "${work_lines}" || true)"
 check 'profiles.md starts the verifier once in a work repository, without ready or merge' \
   '1' "$(grep -c "^| 検証役 ${tick}base:verifier${tick} | .* | draft が green になったあとに 1 回。判定を報告に書く。ready にも merge にもしない |$" "${REAL_SKILL_DIR}/profiles.md")"
 check 'there are watching playbooks to check' \
