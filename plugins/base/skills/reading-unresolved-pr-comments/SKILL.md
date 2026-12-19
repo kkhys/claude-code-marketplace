@@ -23,7 +23,7 @@ allowed-tools:
 ## comment を取得する
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/read-unresolved-pr-comments.sh"
+bash "${CLAUDE_SKILL_DIR}/../fixing-review-comments/scripts/read-unresolved-pr-comments.sh"
 ```
 
 現在の branch の open な PR について、PR の metadata と未解決の thread すべて（comment の全履歴付き）を JSON で返す。

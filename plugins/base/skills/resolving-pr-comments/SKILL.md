@@ -29,13 +29,13 @@ thread を resolve すると、レビュアーには指摘が処理されたと�
 処理した thread が分かっているなら、thread ID（`reading-unresolved-pr-comments` が返す）を明示する。どこからでも動く。
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/resolve-pr-comments.sh" PRRT_kwDOAbc123 PRRT_kwDOAbc456
+bash "${CLAUDE_SKILL_DIR}/../fixing-review-comments/scripts/resolve-pr-comments.sh" PRRT_kwDOAbc123 PRRT_kwDOAbc456
 ```
 
 引数なしは、現在の branch の PR にある未解決の thread すべて。作業中に届いた thread や、判断待ちであえて開けておいた thread も閉じる。
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/resolve-pr-comments.sh"
+bash "${CLAUDE_SKILL_DIR}/../fixing-review-comments/scripts/resolve-pr-comments.sh"
 ```
 
 スクリプトの summary を報告し、resolve に失敗した thread があればエラーの詳細を見せる。
