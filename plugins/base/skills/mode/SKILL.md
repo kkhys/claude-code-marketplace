@@ -1,12 +1,12 @@
 ---
 name: mode
-description: SessionStart hook が毎セッション読み込む入口。依頼を対応表でスキルへ振り、draft PR と CI green までを通しで進める
+description: SessionStart hook が毎セッション読み込む入口。依頼を対応表でスキルと手順書へ振り、draft PR と CI green までを通しで進める
 disable-model-invocation: true
 ---
 
 # Mode
 
-依頼を受ける入口。対応表でスキルを呼び、依頼から draft PR、CI が green になるまでを通しで進める。
+依頼を受ける入口。対応表でスキルと手順書へ振り、依頼から draft PR、CI が green になるまでを通しで進める。
 
 ## 最初にすること
 
@@ -14,13 +14,13 @@ disable-model-invocation: true
 
 ## 対応表
 
-場面に当たったら、その行のスキルを Skill tool で呼ぶ（名前は `base:<スキル名>`）。
+場面に当たったら、その行のスキルを Skill tool で呼ぶ（名前は `base:<スキル名>`）。`playbooks/` で始まる行は手順書で、このスキルのディレクトリにある。その場面の最初のコマンドより前に Read で読み、節のとおりに行う。「コミットして」の一言でも読む。規約は既定と違うので、読まずには推測できない。
 
-| 場面 | スキル |
+| 場面 | スキル、手順書 |
 | --- | --- |
-| branch を作る | `creating-branch-name` |
-| commit する | `formatting-commit`。変更が複数の concern にまたがるなら `splitting-commit` |
-| PR を作る | `creating-pr` |
+| branch を作る | `playbooks/opening-a-pr.md` の「branch」 |
+| commit する | `playbooks/opening-a-pr.md` の「commit」。変更が複数の concern にまたがるなら「commit の分割」 |
+| PR を作る | `playbooks/opening-a-pr.md` の「PR」 |
 | PR を見張る | `babysitting-pr` |
 | 失敗した CI の URL を渡された | `diagnosing-ci-failure` |
 | review の指摘を見る、直す、resolve する | `reading-unresolved-pr-comments`、`fixing-review-comments`、`resolving-pr-comments` |
@@ -30,14 +30,19 @@ disable-model-invocation: true
 | stacked PR、PR の分割 | `creating-stacked-pr` |
 | Renovate の PR をまとめて merge する | `merging-renovate-prs` |
 
+## 手順書の一覧
+
+- `playbooks/opening-a-pr.md`：branch、commit、commit の分割、PR
+
 ## 通しの流れ
 
 コードを変える依頼は、次の順に止まらずに進める。
 
-1. 実装する。bug は先に再現し、直ったことを同じ方法で確かめる。
-2. その repository の CLAUDE.md にある test と lint を通す。
-3. branch、commit、draft PR の順に、対応表のスキルで進める。
-4. `babysitting-pr` で CI が green になるまで見張る。
+1. `playbooks/opening-a-pr.md` を読み、「branch」を行う。
+2. 実装する。bug は先に再現し、直ったことを同じ方法で確かめる。確かめられる 1 単位が動くたびに「commit」を行う。
+3. その repository の CLAUDE.md にある test と lint を通す。
+4. 「PR」で draft PR を作る。
+5. `babysitting-pr` で CI が green になるまで見張る。
 
 依頼の形で終わる場所が決まる。
 

@@ -51,7 +51,7 @@ PR の URL か番号。`#discussion_r<id>` 付きなら、その thread 1 つだ
 
 ## Phase 3: 検証して commit する
 
-project の test suite と linter を実行し、失敗を直してから進む。この回の修正はすべて `formatting-commit` で 1 つの新しい commit にまとめ（review 中は amend しない）、通常の `git push` で push する。
+project の test suite と linter を実行し、失敗を直してから進む。この回の修正はすべて、`${CLAUDE_SKILL_DIR}/../mode/playbooks/opening-a-pr.md` の「commit」に従って 1 つの新しい commit にまとめ（review 中は amend しない）、通常の `git push` で push する。
 
 ## Phase 4: loop を閉じる
 

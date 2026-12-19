@@ -147,7 +147,7 @@ git fetch origin && git merge "origin/<base_ref>" && git push
 ## git の安全
 
 - PR の head branch だけで作業する
-- commit は `formatting-commit` に従う。review 中なので、修正 1 回につき新しい commit 1 つ。amend も rebase もしない
+- commit は `${CLAUDE_SKILL_DIR}/../mode/playbooks/opening-a-pr.md` の「commit」に従う。review 中なので、修正 1 回につき新しい commit 1 つ。amend も rebase もしない
 - 通常の `git push` で push する。reject されたら、ほかの誰かが push している。fetch して snapshot を取り直し、考え直す
 - 素の `gh pr comment` で投稿するものは `[from Claude Code]` で始める（reply と review のスクリプトは自分で付ける）
 
