@@ -6,7 +6,12 @@
 
 1. 安全な境目で止まる。今の 1 段を終えるか、取り消す。新しいことを始めない。自分が始めた subagent と background の command を止める。
 2. すでに出ている PR がなければ、PR も push もしない。出ている PR があるときだけ、3 の commit を通常の push で送る。
-3. 作業を残す。`git status --short` を見て、commit していない編集があれば、今の branch に `wip:` で始まる commit を 1 つ作る。差分がなければ作らない。default branch にいるなら、先に `playbooks/opening-a-pr.md` の「branch」を行う。tree が壊れているなら、commit の body に 1 行でそう書く。
+3. 作業を残す。`git status --short` を見て、commit していない編集がなければ何もしない。あれば、その repository の CLAUDE.md にある test と lint を走らせ、結果で分ける。default branch にいるなら、先に `playbooks/opening-a-pr.md` の「branch」を行う。
+
+   | test と lint | 残し方 |
+   | --- | --- |
+   | 通る | 今の branch に `wip:` で始まる commit を 1 つ作る |
+   | 落ちる、走らせられない | commit しない。落ちる状態の commit は作らない決まりだ。`git stash push --include-untracked -m "wip: <branch>"` で退避し、落ちている test を resume note に書く |
 4. resume note を会話の外に書く。置き場は `bash <入口のスキルのディレクトリ>/scripts/run-paths.sh note` が出すパスで、同じファイルを上書きする。下の形で 20 行以内。show-me-your-work の記録があれば、中身を重ねて書かずに、そのパスを指す。
 
 resume note の形。入口の `rules.md` の進行メモも同じ形で、同じファイルだ。見出しは一字一句このとおりに、この順で置く。
