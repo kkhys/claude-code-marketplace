@@ -25,5 +25,6 @@
 11. `playbooks/opening-a-pr.md` の「PR のあと」を行う。自分の変更を review し、問題と判断した指摘を新しい commit で直す段だ。変更の中身で、`code-review`、`security-review`、`playbooks/review-panel.md` のどれを呼ぶかが決まる。
 12. `babysit` を呼び、CI が green で未解決の thread がなくなるまで見張る。
 13. `playbooks/shipping.md` を Read で読み、1 から行う。merge したときも、止まったときも、続けて `playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
+   - shipping の 1 で owner が `kkhys` でなかったとき：ready にも merge にもしない。`verification` の `## Verifier` に今の head（`gh pr view <URL> --json headRefOid`）での判定がなければ、Agent tool を `subagent_type: "base:verifier"` で 1 回だけ起動する。kickoff は PR の URL と head の SHA の 2 行だけで、`worker.md` の行も `model` も付けない。返った block を `artifact-templates.md` の `## Verifier` のとおりに `verification` に書き足し（`verification` がない PR では報告にだけ載せる）、判定を報告に書く。`FAIL` は内容を報告して止まり、直しには戻らない。
 
 報告：何が壊れていたか、root cause、修正、どう確かめたか。再現で落ちた出力と、修正後に通った出力を、そのまま貼る。最後に、8 から 13 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。

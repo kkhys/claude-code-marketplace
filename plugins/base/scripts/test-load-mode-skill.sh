@@ -378,6 +378,19 @@ no_shipping="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
   ' "${file}" || basename "${file}"
 done)"
 check 'every playbook that watches its PR reads shipping.md in the next step' '' "${no_shipping}"
+work_line="   - shipping の 1 で owner が ${tick}kkhys${tick} でなかったとき：ready にも merge にもしない。"
+no_work_verifier="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
+  awk -v line="${work_line}" '
+    /^[0-9]+\. .playbooks\/shipping\.md. を Read で読み、1 から行う。/ { ship = NR }
+    ship && NR == ship + 1 && index($0, line) == 1 \
+      && /subagent_type: "base:verifier". で 1 回だけ起動する。kickoff は PR の URL と head の SHA の 2 行だけ/ \
+      && /.FAIL. は内容を報告して止まり、直しには戻らない。$/ { found = 1 }
+    END { exit (!ship || found) ? 0 : 1 }
+  ' "${file}" || basename "${file}"
+done)"
+check 'every playbook that reads shipping.md starts the verifier once where nothing is merged' '' "${no_work_verifier}"
+check 'profiles.md starts the verifier once in a work repository, without ready or merge' \
+  '1' "$(grep -c "^| 検証役 ${tick}base:verifier${tick} | merge の前に必須 | draft が green になったあとに 1 回。判定を報告に書く。ready にも merge にもしない |$" "${REAL_SKILL_DIR}/profiles.md")"
 check 'there are watching playbooks to check' \
   'yes' "$( (($(grep -lE "^[0-9]+\. ${tick}babysit${tick} を呼び、" "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 8)) && echo yes || echo no)"
 

@@ -77,7 +77,7 @@ PR のアーティファクトに置く文書の型。どの名前をいつ作�
 - `Result` の列は `pass` か `fail`。`Actual` は見えた事実と数字（件数、ms、文字列）で書き、「正しく動いた」と書かない。
 - テストや command だけで確かめた PR は、`## Cases` を置かず、`## Checks` と `Output` で示す。`Summary` の `Result` は check の数で書く（`3 check 中 3 合格`）。
 - `Not verified` は、なければ行ごと置かない。あるのに隠さない。
-- `## Verifier` は、`playbooks/shipping.md` の 5 で本体が書き足す。検証役 `base:verifier` が返した block を、言い換えずに 1 つの code fence に入れる。`FAIL` も書く。block の形は `agents/verifier.md` が持ち、判定は `VERDICT:` の行、判定した SHA は `head:` の行にある。今の本文は `gh pr-artifact view <アーティファクトの URL> --json body --jq .body > <file>` でファイルに落とし（URL は `scripts/publish-artifact.sh --check <PR の URL> verification` が返す）、最後の `<!-- publish-artifact: … -->` の行を除き、`## Verifier` がすでにあれば置き換えてから、head の SHA を `--commit` に付けて同じ名前で出し直す。
+- `## Verifier` は、`playbooks/shipping.md` の 5 で、merge しない repository では手順書の shipping の段で、本体が書き足す。検証役 `base:verifier` が返した block を、言い換えずに 1 つの code fence に入れる。`FAIL` も書く。block の形は `agents/verifier.md` が持ち、判定は `VERDICT:` の行、判定した SHA は `head:` の行にある。今の本文は `gh pr-artifact view <アーティファクトの URL> --json body --jq .body > <file>` でファイルに落とし（URL は `scripts/publish-artifact.sh --check <PR の URL> verification` が返す）、最後の `<!-- publish-artifact: … -->` の行を除き、`## Verifier` がすでにあれば置き換えてから、head の SHA を `--commit` に付けて同じ名前で出し直す。
 - `## Reproduction` は bug の修正、`## Performance` は性能の変更のときだけ置く。この 2 つのために別の名前のアーティファクトを作らない。
 
 ## decisions

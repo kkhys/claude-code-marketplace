@@ -39,5 +39,6 @@
 8. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。5 の記録から、形を決めた判断を選び、アーティファクト `decisions` にして、リンクを `## Tradeoffs` の最後に置く（「PR」の「証拠」）。続けて「PR のあと」を行う。
 9. `babysit` を呼び、CI が green で未解決の thread がなくなるまで見張る。
 10. `playbooks/shipping.md` を Read で読み、1 から行う。merge したときも、止まったときも、続けて `playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
+   - shipping の 1 で owner が `kkhys` でなかったとき：ready にも merge にもしない。`verification` の `## Verifier` に今の head（`gh pr view <URL> --json headRefOid`）での判定がなければ、Agent tool を `subagent_type: "base:verifier"` で 1 回だけ起動する。kickoff は PR の URL と head の SHA の 2 行だけで、`worker.md` の行も `model` も付けない。返った block を `artifact-templates.md` の `## Verifier` のとおりに `verification` に書き足し（`verification` がない PR では報告にだけ載せる）、判定を報告に書く。`FAIL` は内容を報告して止まり、直しには戻らない。
 
 報告：目的、終わりの条件、許可、回した周の数、着地したもの、捨てたもの、述語の最後の状態。止まったときは、試したこと、分かったこと、次に試すなら何か。7 から 10 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。最後に `tools/show-me-your-work.md` の「注意」の節を置く。

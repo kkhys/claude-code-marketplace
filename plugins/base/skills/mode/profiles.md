@@ -15,7 +15,7 @@ owner が kkhys でない repository では、この表、その repository の 
 | 自律の範囲 | merge まで | draft PR が green になるまで |
 | 自分の変更の review | `code-review` | `code-review` と、`playbooks/review-panel.md` で選んだ外部の CLI |
 | コードを外部の CLI に送る | 送らない | 送ってよい |
-| 検証役 `base:verifier` | merge の前に必須 | 起動しない（draft が green になったあとに 1 回起動して結果を報告に書く段は、まだ手順書に無い） |
+| 検証役 `base:verifier` | merge の前に必須 | draft が green になったあとに 1 回。判定を報告に書く。ready にも merge にもしない |
 | PR の本文 | 6 つの見出し | PR template があればその見出し、なければ 6 つの見出し |
 | PR と commit の言語 | その repository の既存の PR に合わせる | 同じ |
 | 証拠の置き場 | アーティファクト（`playbooks/opening-a-pr.md` の「証拠」） | アーティファクト。template があれば証拠の見出しに link |
