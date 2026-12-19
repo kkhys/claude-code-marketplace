@@ -6,7 +6,7 @@ const list = document.querySelector('#items');
 const count = document.querySelector('#count');
 
 function render() {
-  count.textContent = countLabel(list.children.length);
+  count.textContent = countLabel(list.querySelectorAll('[aria-pressed="false"]').length);
 }
 
 form.addEventListener('submit', (event) => {
@@ -14,7 +14,16 @@ form.addEventListener('submit', (event) => {
   const title = input.value.trim();
   if (!title) return;
   const item = document.createElement('li');
-  item.textContent = title;
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.textContent = title;
+  toggle.setAttribute('aria-pressed', 'false');
+  toggle.addEventListener('click', () => {
+    const done = toggle.getAttribute('aria-pressed') === 'true';
+    toggle.setAttribute('aria-pressed', String(!done));
+    render();
+  });
+  item.append(toggle);
   list.append(item);
   input.value = '';
   render();

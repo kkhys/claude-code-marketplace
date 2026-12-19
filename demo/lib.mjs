@@ -1,5 +1,5 @@
 export function countLabel(n) {
-  return `${n} 件`;
+  return `未完了 ${n} 件`;
 }
 
 export function slugify(title) {

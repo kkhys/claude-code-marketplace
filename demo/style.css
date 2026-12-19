@@ -8,4 +8,6 @@ input { padding: 8px; font: inherit; border: 1px solid #d0d7de; border-radius: 4
 .btn { padding: 8px 16px; font: inherit; color: #fff; background: var(--accent); border: 0; border-radius: 4px; cursor: pointer; }
 #count { color: #59636e; }
 #items { padding: 0; list-style: none; }
-#items li { padding: 8px 0; border-top: 1px solid #d0d7de; }
+#items li { border-top: 1px solid #d0d7de; }
+#items button { width: 100%; padding: 8px 0; font: inherit; color: inherit; text-align: start; overflow-wrap: anywhere; background: none; border: 0; cursor: pointer; }
+#items button[aria-pressed="true"] { color: #59636e; text-decoration: line-through; }
