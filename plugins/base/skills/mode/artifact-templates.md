@@ -93,19 +93,7 @@ PR のアーティファクトに置く文書の型。どの名前をいつ作�
 
 ## in-pictures
 
-```markdown
-> Claude Code が作成しました。
-
-## Before / After
-
-![<変更の前と後を 1 枚で>](./before-after.png)
-
-## Flow
-
-![<変わった流れの図>](./flow.png)
-```
-
-HTML で置くときも、見出しは同じ 2 つを同じ順に使う。絵は 1 枚で足りることが多い。合う見出しだけを置く。
+HTML の page 1 枚で、`base:illustrating-pr` が作る。body の最初の要素は `<p>Claude Code が作成しました。</p>`。見出しは `Before / After`（変更の前と後を 1 枚で）と `Flow`（変わった流れの図）の 2 つで、この順に、合うものだけを置く。絵は 1 枚で足りることが多い。
 
 ## ui-diff
 

@@ -62,6 +62,11 @@ readonly url="${1%/}" name="$2"
 readonly pull="repos/${BASH_REMATCH[1]}/${BASH_REMATCH[2]}/pulls/${BASH_REMATCH[3]}"
 [[ " ${NAMES[*]} " == *" ${name} "* ]] || refuse "the name must be one of: ${NAMES[*]}"
 
+# The forms in which the body names an attachment. One that is still in a
+# published body is an upload that failed: the extension saves the artifact
+# anyway and leaves the reference as it was.
+local_references=()
+
 # Names can repeat across creators, and a PUT by name only ever touches the
 # caller's own artifact, so the one to compare with is the viewer's. Versions
 # of an earlier commit leave the default list, hence commit_oid=all.
@@ -72,15 +77,18 @@ viewer_artifact_fields() {
     || cannot "the artifacts of ${url} cannot be read (the feature is off, or no access)"
   jq -rs --arg name "${name}" --arg login "${login}" --arg mark "${MARK}" '
     add // [] | map(select(.name == $name and .creator.login == $login)) | .[0] // empty
+    | (.body // "") as $body
     | {number, type, commit: (.commit_oid // "-"),
-       input_hash: ((.body | capture("<!-- " + $mark + " (?<hash>[0-9a-f]+) -->\\s*$").hash) // "-")}
-    | [.number, .type, .commit, .input_hash] | @tsv' <<< "${pages}"
+       input_hash: (($body | capture("<!-- " + $mark + " (?<hash>[0-9a-f]+) -->\\s*$").hash) // "-"),
+       uploads: (if any($ARGS.positional[]; . as $reference | $body | contains($reference)) then "incomplete" else "complete" end)}
+    | [.number, .type, .commit, .input_hash, .uploads] | @tsv' \
+    --args ${local_references[@]+"${local_references[@]}"} <<< "${pages}"
 }
 
 if ((check_only)); then
   current="$(viewer_artifact_fields)"
   if [[ -n "${current}" ]]; then
-    IFS=$'\t' read -r number _type current_commit _input_hash <<< "${current}"
+    IFS=$'\t' read -r number _type current_commit _input_hash _uploads <<< "${current}"
     printf '%s\t%s\t%s/artifacts/%s\n' "${number}" "${current_commit/#-/}" "${url}" "${number}"
   fi
   exit 0
@@ -123,13 +131,17 @@ if [[ "${type}" == generic ]]; then
     || refuse "the first line must be: > ${ATTRIBUTION}"
 else
   [[ "${body}" == *"${ATTRIBUTION}"* ]] || refuse "the page must show the line: ${ATTRIBUTION}"
-  # The preview pane warns that it runs the page's code; a page without any
-  # script is one a reviewer can open without reading its source first.
-  # The check reads the value that is sent, not the file: bash drops a NUL, so
-  # a tag split by one in the file would be whole in the published body.
+  # A lint of our own pages, not a sandbox: the tab isolates a page itself and
+  # warns that previewing runs its code, and a page with no code keeps that
+  # warning idle. A Content-Security-Policy <meta> is not enforced there (an
+  # inline handler still ran), so the page is read instead. The check reads
+  # the value that is sent, not the file: bash drops a NUL, so a tag split by
+  # one in the file would be whole in the published body.
+  # base64 can spell /on…= by chance, so data: URLs are left out of the read.
   found=0
-  grep -qi '<script' <<< "${body}" || found=$?
-  ((found == 1)) || refuse 'an HTML artifact carries no <script>'
+  sed -E 's/data:[A-Za-z0-9+\/=;,._-]*//g' <<< "${body}" \
+    | grep -qiE '<script|[[:space:]/"'"'"']on[a-z]+[[:space:]]*=|javascript:' || found=$?
+  ((found == 1)) || refuse 'an HTML artifact carries no script: no <script>, no on...= handler, no javascript: URL'
   ((${#attachments[@]} == 0)) || refuse 'an HTML artifact takes no attachments; embed images as data: URLs'
 fi
 
@@ -141,6 +153,7 @@ for file in ${attachments[@]+"${attachments[@]}"}; do
   relative="${file#"${body_dir}/"}"
   [[ "${body}" == *"](./${relative})"* || "${body}" == *"](${relative})"* ]] \
     || refuse "the body does not reference ./${relative}; write it as ![alt](./${relative})"
+  local_references+=("](./${relative})" "](${relative})")
   attach_flags+=(--attach "${file}")
 done
 
@@ -157,10 +170,10 @@ readonly input_hash
 status=created
 current="$(viewer_artifact_fields)"
 if [[ -n "${current}" ]]; then
-  IFS=$'\t' read -r number current_type current_commit current_input_hash <<< "${current}"
+  IFS=$'\t' read -r number current_type current_commit current_input_hash current_uploads <<< "${current}"
   [[ "${current_type}" == "${type}" ]] \
     || refuse "the ${name} artifact on this pull request is ${current_type}, and a type cannot change; publish it as ${current_type}"
-  if [[ "${current_commit}" == "${commit}" && "${current_input_hash}" == "${input_hash}" ]]; then
+  if [[ "${current_commit}" == "${commit}" && "${current_input_hash}" == "${input_hash}" && "${current_uploads}" == complete ]]; then
     printf 'unchanged\t%s\t%s/artifacts/%s\n' "${number}" "${url}" "${number}"
     exit 0
   fi

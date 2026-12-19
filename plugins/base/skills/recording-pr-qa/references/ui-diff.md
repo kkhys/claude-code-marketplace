@@ -29,5 +29,5 @@ UI の見た目が変わる変更で、base と head の同じ画面を撮り、
    ```
 
    本文のリンクは `references/artifacts.md` の「PR の本文に書く」のとおりに置く。HTML はタブで source が先に出て、目のアイコンを押すと表示される。
-7. HTML で置けないとき（6 MB に収まらない、5 で崩れていた、publish が HTML を拒んだ）は、同じ対を、画像を並べた Markdown にして、同じ名前 `ui-diff` で出す。`ui-diff.md` の 1 行目は `> Claude Code が作成しました。`、画面ごとに `## <n> <state>` の見出しと、`| Before | After |` の表を置き、cell に `![<n> <state> before](./<n>-<state>-before.png)` と `![<n> <state> after](./<n>-<state>-after.png)` を書く。画像はすべて `--attach` で渡す。script が 2 で終わったとき（アーティファクトそのものが使えない）は、`references/artifacts.md` の「出す」の最後の段落のとおり、verification と同じ方法で置く。
+7. HTML で置けないとき（半分にしても 6 MB に収まらない、5 で崩れていた）は、同じ対を、画像を並べた Markdown にして、同じ名前 `ui-diff` で出す。この PR に HTML の `ui-diff` がすでにあると、型は変えられず script が 1 で拒むので、対を減らして HTML のまま出し直す。`ui-diff.md` の 1 行目は `> Claude Code が作成しました。`、画面ごとに `## <n> <state>` の見出しと、`| Before | After |` の表を置き、cell に `![<n> <state> before](./<n>-<state>-before.png)` と `![<n> <state> after](./<n>-<state>-after.png)` を書く。画像はすべて `--attach` で渡す。script が 2 で終わったとき（アーティファクトそのものが使えない）は、`references/artifacts.md` の「出す」の最後の段落のとおり、verification と同じ方法で置く。
 8. base の session、server、worktree は、手順 7 で一緒に片づける。

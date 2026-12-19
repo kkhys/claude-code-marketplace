@@ -11,6 +11,7 @@ import argparse
 import base64
 import html
 import pathlib
+import re
 import struct
 import sys
 
@@ -36,9 +37,8 @@ def read_png(path):
 
 
 def fill(template, values):
-    for key, value in values.items():
-        template = template.replace("{{" + key + "}}", value)
-    return template
+    # One pass, so a value that itself contains {{name}} is left as it is.
+    return re.sub(r"\{\{(\w+)\}\}", lambda match: values.get(match[1], match[0]), template)
 
 
 def main():
@@ -62,6 +62,8 @@ def main():
     )
     parser.add_argument("--out", required=True, help="the HTML file to write")
     args = parser.parse_args()
+    if args.scale < 1:
+        parser.error("--scale must be 1 or more")
 
     skeleton = SKELETON.read_text(encoding="utf-8")
     head, rest = skeleton.split(PAIR_OPEN)

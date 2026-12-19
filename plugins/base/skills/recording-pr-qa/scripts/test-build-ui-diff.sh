@@ -72,6 +72,9 @@ check 'the title and the two commits are written, with HTML escaped' \
 check 'the overlay is as wide as the wider screenshot at a device scale of 2' \
   '--w: 1280px|--w: 320px' "$(grep -o -- '--w: [0-9]*px' <<< "${page}" | paste -sd '|' -)"
 check 'no placeholder is left in the page' '0' "$(grep -c '{{' <<< "${page}" || true)"
+python3 "${SCRIPT}" --title 't {{base}}' --base a --head b --pair '1 {{after}}' "${WORK}/2-before.png" "${WORK}/2-after.png" --out "${WORK}/g.html"
+check 'a label or title that looks like a placeholder is written as text, not filled in' \
+  '<h1>t {{base}}</h1>|<h2>1 {{after}}</h2>' "$(grep -o '<h1>.*</h1>' "${WORK}/g.html")|$(grep -o '<h2>.*</h2>' "${WORK}/g.html")"
 
 build "${WORK}/b.html"
 check 'the same screenshots give the same bytes' 'same' "$(cmp -s "${WORK}/a.html" "${WORK}/b.html" && echo same || echo differ)"
@@ -87,6 +90,8 @@ check 'a page past 6 MB is refused, with the command that halves a screenshot an
 python3 "${SCRIPT}" --title t --base a --head b --scale 1 --pair x "${WORK}/2-before.png" "${WORK}/2-after.png" --out "${WORK}/f.html"
 check '--scale 1 keeps the overlay as wide as a halved screenshot' \
   '--w: 640px' "$(grep -o -- '--w: [0-9]*px' "${WORK}/f.html")"
+check '--scale 0 is a usage error, not a division by zero' '2' \
+  "$(status_of python3 "${SCRIPT}" --title t --base a --head b --scale 0 --pair x "${WORK}/2-before.png" "${WORK}/2-after.png" --out "${WORK}/h.html")"
 check 'a build without a pair is a usage error' '2' \
   "$(status_of python3 "${SCRIPT}" --title t --base a --head b --out "${WORK}/e.html")"
 

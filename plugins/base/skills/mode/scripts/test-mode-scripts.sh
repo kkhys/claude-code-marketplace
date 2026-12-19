@@ -398,6 +398,9 @@ check 'another input on the same commit is an update' \
 jq --arg body "${verification}" '.[0].body = $body' "${art}/list.json" > "${art}/list.tmp" && mv "${art}/list.tmp" "${art}/list.json"
 check 'an artifact that was not published through the script is replaced' \
   'updated' "$(publish "${PR_URL}" verification "${art}/files/verification.md" | cut -f 1)"
+jq '.[0].body = null' "${art}/list.json" > "${art}/list.tmp" && mv "${art}/list.tmp" "${art}/list.json"
+check 'an artifact that comes back without a body is replaced, not an error' \
+  'updated' "$(publish "${PR_URL}" verification "${art}/files/verification.md" | cut -f 1)"
 stored verification someone-else "${HEAD_SHA}" generic "${verification}" > "${art}/list.json"
 check 'an artifact of the same name by another creator is not the one to compare with' \
   'created' "$(publish "${PR_URL}" verification "${art}/files/verification.md" | cut -f 1)"
@@ -418,6 +421,17 @@ https://github.com/user-attachments/assets/0a1b2c3d-0000-4000-8000-00000000aaaa
 check 'a body whose references became upload URLs is still the same input, so nothing is uploaded again' \
   'unchanged|no' \
   "$(cd "${art}/files" && publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4 | cut -f 1)|$(wrote publish.args)"
+stored verification viewer "${HEAD_SHA}" generic '> Claude Code が作成しました。
+
+## Recording
+
+![](./qa.mp4)
+
+## Screenshots
+
+![1 open](https://github.com/user-attachments/assets/0a1b2c3d-0000-4000-8000-00000000bbbb)' "$(cat "${art}/files/media.md")" > "${art}/list.json"
+check 'an artifact saved with a failed upload still names the local file, so the same input is sent again' \
+  'updated' "$(cd "${art}/files" && publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4 | cut -f 1)"
 echo '[]' > "${art}/list.json"
 (cd "${art}/files" && publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4 > /dev/null)
 check 'attachments are passed by absolute path' \
@@ -451,6 +465,16 @@ check 'an .html body is published as embedded_html' \
 reset_artifacts
 printf '<!doctype html><body><p>Claude Code が作成しました。</p><SCRIPT>1</SCRIPT></body>\n' > "${art}/files/script.html"
 check 'an HTML body with a script is refused' '1 nothing' "$(outcome ui-diff "${art}/files/script.html")"
+printf '<!doctype html><body><p>Claude Code が作成しました。</p><p onClick = "x()">y</p></body>\n' > "${art}/files/handler.html"
+check 'an HTML body with an inline handler is refused' '1 nothing' "$(outcome ui-diff "${art}/files/handler.html")"
+printf '<!doctype html><body><p>Claude Code が作成しました。</p><img src="x"onerror=x()></body>\n' > "${art}/files/handler2.html"
+check 'a handler that follows a quote instead of a space is refused too' '1 nothing' "$(outcome ui-diff "${art}/files/handler2.html")"
+printf '<!doctype html><body><p>Claude Code が作成しました。</p><img alt="x" src="data:image/png;base64,AAAA/onab="></body>\n' > "${art}/files/base64.html"
+check 'base64 that happens to spell a handler inside a data: URL is not one' \
+  'created' "$(publish "${PR_URL}" ui-diff "${art}/files/base64.html" | cut -f 1)"
+reset_artifacts
+printf '<!doctype html><body><p>Claude Code が作成しました。</p><a href="JavaScript:x()">y</a></body>\n' > "${art}/files/url.html"
+check 'an HTML body with a javascript: URL is refused' '1 nothing' "$(outcome ui-diff "${art}/files/url.html")"
 printf '<!doctype html><body><p>Claude Code が作成しました。</p><scr\0ipt>1</scr\0ipt></body>\n' > "${art}/files/nul.html"
 check 'a script tag split by a NUL in the file is refused, because the NUL is gone from what is sent' \
   '1 nothing' "$(outcome ui-diff "${art}/files/nul.html" 2> /dev/null)"
