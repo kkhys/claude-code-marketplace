@@ -21,13 +21,15 @@ def is_trusted:
       | trusted_bots | index($login) != null);
 
 # An agent's reply opens with the marker (older replies) or with a Claude Code
-# badge, which replaced it; an "(aside)" line may stand before the badge.
-# review-format.py leaves the marker off a reply only under this same badge.
+# badge of a reply kind, which replaced it; an "(aside)" line may stand before
+# the badge. A review comment carries a Claude Code badge too (needs fix,
+# optional), and that is a finding, not an answer. review-format.py leaves the
+# marker off a reply only when it opens with this same pattern.
 def is_agent_reply:
   startswith(marker)
   or ([ split("\n")[] | select(test("^\\s*$") | not) ]
       | (if .[0] == "(aside)" then .[1] else .[0] end) // ""
-      | test("^!\\[[^\\]]*\\]\\(https://img\\.shields\\.io/badge/Claude_Code-"));
+      | test("^!\\[[^\\]]*\\]\\(https://img\\.shields\\.io/badge/Claude_Code-(fixed|no_change|deferred|question)-"));
 
 def unresolved_threads:
   [ ((.nodes) // [])[]
@@ -55,4 +57,6 @@ def unresolved_threads:
     # The agent's reply is the last word until the reviewer writes again. The
     # marker or the badge alone is not enough: an outsider could type either to
     # hide a thread.
-    | .replied = (.comments[-1] | .trusted and ((.body // "") | is_agent_reply)) ];
+    # A reply answers something, so the comment that opens a thread never counts.
+    | .replied = ((.comments | length) > 1
+                  and (.comments[-1] | .trusted and ((.body // "") | is_agent_reply))) ];

@@ -23,7 +23,8 @@ import re
 import sys
 
 BADGE = re.compile(r"!\[[^\]]*\]\(https://img\.shields\.io/badge/([^)?\s]+)[^)\s]*\)")
-FENCE = re.compile(r"^\s*(```|~~~)")
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+DETAILS_OPEN = re.compile(r"<details\b([^>]*)>")
 HEADING = re.compile(r"^(#{1,6})\s")
 TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$")
 NESTED_BULLET = re.compile(r"^(\t+| {2,})([-*+]|\d+[.)])\s")
@@ -33,6 +34,9 @@ LINK = re.compile(r"!?\[[^\]]*\]\([^)]*\)")
 BARE_URL = re.compile(r"https?://\S+")
 LIST_MARKER = re.compile(r"^\s*([-*+]|\d+[.)])\s+")
 SENTENCE_END = re.compile(r"[。！？!?]+|\.(?=\s|$)")
+# Text whose full stops end no sentence: a quotation, a common abbreviation.
+QUOTED = re.compile(r"「[^」]*」|『[^』]*』")
+ABBREVIATION = re.compile(r"\b(e\.g|i\.e|etc|vs|cf)\.", re.IGNORECASE)
 
 # The right-hand side of a badge, by where the badge stands.
 VERDICTS = {
@@ -46,13 +50,18 @@ MAX_SENTENCES = {"comment": 4, "reply": 2}
 # that does not block approval. More of either is a review that was not finished.
 MAX_COMMENTS = {"question": 2, "optional": 1}
 
-# The one name a reply badge may carry in place of the marker. It is what
-# is_agent_reply in unresolved-threads.jq looks for, so a reply under any other
-# name keeps the marker and is still recognized as answered.
-REPLY_AGENT = "Claude Code"
+# The line a reply has to open with to go out without the marker. The same
+# pattern is what is_agent_reply in unresolved-threads.jq looks for, so a reply
+# under any other name keeps the marker and is still recognized as answered.
+REPLY_SIGNATURE = re.compile(
+    r"^!\[[^\]]*\]\(https://img\.shields\.io/badge/Claude_Code-(fixed|no_change|deferred|question)-"
+)
+# Badges on one line: Claude Code, then Codex, then the rest by name.
+BADGE_ORDER = {"Claude Code": 0, "Codex": 1}
 
-BLANK_BEFORE = {"badge", "heading", "details", "details-start", "details-end"}
-BLANK_AFTER = {"badge", "aside", "heading", "details", "summary", "details-end"}
+BLANK_BEFORE = {"badge", "heading", "details", "details-start", "details-end", "fold"}
+BLANK_AFTER = {"badge", "aside", "heading", "details", "summary", "details-end", "fold"}
+FOLD_ROLES = {"details", "details-start", "summary", "details-end", "fold"}
 
 
 def badge_parts(path):
@@ -65,31 +74,46 @@ def badge_parts(path):
     )
 
 
-def count_sentences(line):
-    text = INLINE_CODE.sub("", line)
-    text = LINK.sub("", text)
-    text = BARE_URL.sub("", text)
-    text = LIST_MARKER.sub("", text)
-    return sum(1 for part in SENTENCE_END.split(text) if re.search(r"\w", part))
+def prose(line):
+    """The line without what is not prose: inline code, links and bare URLs."""
+    return BARE_URL.sub("", LINK.sub("", INLINE_CODE.sub("", line)))
+
+
+def count_sentences(text):
+    text = ABBREVIATION.sub(r"\1", QUOTED.sub("quote", LIST_MARKER.sub("", prose(text))))
+    parts = SENTENCE_END.split(text)
+    return sum(1 for part in parts if re.search(r"\w", part))
 
 
 def check(text, kind):
     """Return (normalized text, violations, verdicts of the signing badge line, badged)."""
     violations = []
     rows = []  # (role, line)
-    in_fence = False
-    in_details = False
+    fence = ""  # the marker that opened the code block the line sits in
+    folds = []  # one entry per enclosing <details>: False for <details open>, which hides nothing
     awaiting_summary = False
     body_lines = 0
     sentences = 0
-    badge_lines = []  # (index into rows, folded, [(name, verdict)])
+    paragraph = []  # a sentence may wrap over lines, so prose is counted by paragraph
+    badge_lines = []  # (folded, [(name, verdict)])
 
-    for number, raw in enumerate(text.replace("\r\n", "\n").strip("\n").split("\n"), start=1):
-        line = raw.rstrip()
+    lines = [raw.rstrip() for raw in text.replace("\r\n", "\n").split("\n")]
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+
+    for number, line in enumerate(lines, start=1):
         role = "text"
-        if in_fence or FENCE.match(line):
-            if FENCE.match(line):
-                in_fence = not in_fence
+        opens, closes = DETAILS_OPEN.findall(line), line.count("</details>")
+        marker = FENCE.match(line)
+        if fence:
+            # Closed only by its own kind of marker, at least as long, alone on the line.
+            if marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence) and not marker.group(2).strip():
+                fence = ""
+            role = "code"
+        elif marker:
+            fence = marker.group(1)
             role = "code"
         elif not line:
             role = "blank"
@@ -97,23 +121,29 @@ def check(text, kind):
             if BADGE.sub("", line).strip():
                 violations.append(f"line {number}: a badge line holds other text; put the badges on a line of their own")
             else:
-                line = " ".join(match.group(0) for match in BADGE.finditer(line))
+                found = sorted(
+                    ((badge_parts(match.group(1)), match.group(0)) for match in BADGE.finditer(line)),
+                    key=lambda badge: (BADGE_ORDER.get(badge[0][0], 2), badge[0][0] or ""),
+                )
+                line = " ".join(image for _, image in found)
                 role = "badge"
-                badges = [badge_parts(match.group(1)) for match in BADGE.finditer(line)]
-                badge_lines.append((len(rows), in_details, badges))
+                badges = [parts for parts, _ in found]
+                badge_lines.append((any(folds), badges))
                 for _, verdict in badges:
                     if verdict not in VERDICTS[kind]:
                         allowed = ", ".join(sorted(VERDICTS[kind]))
                         violations.append(f"line {number}: badge verdict {verdict!r} is not one of: {allowed}")
         elif line.strip() == "(aside)":
+            line = "(aside)"
             role = "aside"
-        elif line.lstrip().startswith("<details"):
-            in_details = True
-            awaiting_summary = "<summary" not in line
-            role = "details-start" if awaiting_summary else "details"
-        elif "</details>" in line:
-            in_details = False
-            role = "details-end"
+        elif opens or closes:
+            folds += ["open" not in attributes.split() for attributes in opens]
+            del folds[max(len(folds) - closes, 0):]
+            if len(opens) > closes:
+                awaiting_summary = "<summary" not in line
+                role = "details-start" if awaiting_summary else "details"
+            else:
+                role = "details-end" if closes > len(opens) else "fold"
         elif awaiting_summary and "<summary" in line:
             awaiting_summary = False
             role = "summary"
@@ -123,19 +153,25 @@ def check(text, kind):
                 role = "heading"
                 if heading.group(1) != "##":
                     violations.append(f"line {number}: only ## headings are allowed")
-            elif TABLE_ROW.match(line) and not in_details:
+            elif TABLE_ROW.match(line) and not any(folds):
                 violations.append(f"line {number}: a table outside <details>")
             elif NESTED_BULLET.match(line):
                 violations.append(f"line {number}: a nested list item")
-            if BOLD.search(INLINE_CODE.sub("", line)):
+            if BOLD.search(prose(line)):
                 violations.append(f"line {number}: bold text")
 
-        folded = in_details or role in {"details", "details-start", "summary", "details-end"}
+        folded = any(folds) or role in FOLD_ROLES
         if not folded and role not in {"blank", "badge", "heading"}:
             body_lines += 1
-            if role == "text":
+        if not folded and role == "text" and not LIST_MARKER.match(line):
+            paragraph.append(line)
+        else:
+            sentences += count_sentences(" ".join(paragraph))
+            paragraph.clear()
+            if not folded and role == "text":
                 sentences += count_sentences(line)
         rows.append((role, line))
+    sentences += count_sentences(" ".join(paragraph))
 
     if kind == "body" and body_lines > MAX_BODY_LINES:
         violations.append(
@@ -154,12 +190,18 @@ def check(text, kind):
         out.append(line)
         after = role in BLANK_AFTER
 
+    # The opening line, read the way unresolved-threads.jq reads it: the first
+    # line that is not blank, or the one after a single "(aside)" line.
+    opening = [(role, line) for role, line in rows if role != "blank"][:2]
+    if opening and opening[0][0] == "aside":
+        opening = opening[1:]
+    lead_role, lead = opening[0] if opening else ("blank", "")
     if kind == "body":
-        signing = next((badges for _, folded, badges in badge_lines if not folded), [])
+        signing = next((badges for folded, badges in badge_lines if not folded), [])
+        badged = bool(signing)
     else:
-        lead = [index for index, (role, _) in enumerate(rows) if role not in {"blank", "aside"}][:1]
-        signing = next((badges for index, _, badges in badge_lines if [index] == lead), [])
-    badged = bool(signing) and (kind != "reply" or any(name == REPLY_AGENT for name, _ in signing))
+        signing = next((badges for _, badges in badge_lines), []) if lead_role == "badge" else []
+        badged = bool(signing) and (kind != "reply" or bool(REPLY_SIGNATURE.match(lead)))
     return "\n".join(out), violations, [verdict for _, verdict in signing], badged
 
 

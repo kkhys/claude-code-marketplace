@@ -318,6 +318,93 @@ run replies "$(replies "${FIXED/Claude_Code/Codex}
 直しました。")"
 check 'a reply under another agent name is not badged' 'false' "$(jq '.replies[0].badged' "${WORK}/out")"
 
+# --- where a rule ends -------------------------------------------------------
+
+accepts 'one sentence wrapped over three lines is one sentence' reply "Fixed in abc1234 by keying the cache on the
+speaker id instead of the call id, so a whisper
+no longer overwrites the main transcript."
+accepts 'a full stop inside a quotation or an abbreviation ends no sentence' reply \
+  "表示を「保存しました。」に変更しました。Fixed short inputs, e.g. an empty line."
+accepts 'underscores in a link target are not bold' comment \
+  "読み込みで落ちます。[\`__init__.py\`](https://github.com/o/r/blob/abc/pkg/__init__.py#L3) を直してください。"
+
+refuses 'a fold written on one line does not hide what follows it' reply '4 sentences outside <details>' \
+  "<details><summary>Why</summary>x</details>
+
+One. Two. Three. Four."
+accepts 'the outer fold still holds its table after an inner fold closes' body "<details><summary>A</summary>
+
+<details><summary>B</summary>
+
+x
+
+</details>
+
+| a | b |
+|---|---|
+
+</details>"
+refuses 'an open details hides nothing, so its lines count' body '13 lines outside <details>' \
+  "<details open><summary>Checked (13)</summary>
+
+${twelve}
+- 行 13
+
+</details>"
+refuses 'a fence is closed only by its own marker, so what follows it is still checked' comment 'bold text' \
+  "次のとおりです。
+
+\`\`\`\`markdown
+\`\`\`bash
+echo
+\`\`\`\`
+
+ここが **重要** です。"
+accepts 'a tilde line inside a backtick fence does not end it' comment "次のとおりです。
+
+\`\`\`md
+~~~
+### not a heading
+\`\`\`"
+
+run replies "$(replies "	
+${FIXED}
+
+直しました。")"
+once="$(jq -r '.replies[0].body' "${WORK}/out")"
+run replies "$(replies "${once}")"
+check 'a whitespace-only first line is dropped at once, not on the second pass' \
+  "${once}" "$(jq -r '.replies[0].body' "${WORK}/out")"
+
+# --- the reply signature, as the thread reader reads it ----------------------
+
+LIB_DIR="${TEST_DIR}/lib"
+# Assert that a reply leaves without the marker exactly when the reader will
+# take the posted text for the agent's reply.
+agrees() {
+  local label="$1" text="$2" badged recognized
+  run replies "$(replies "${text}")"
+  badged="$(jq '.replies[0].badged' "${WORK}/out")"
+  recognized="$(jq -L "${LIB_DIR}" 'include "unresolved-threads"; .replies[0].body | is_agent_reply' "${WORK}/out")"
+  check "${label}" "$3 $3" "${badged} ${recognized}"
+}
+agrees 'a Codex badge before the Claude Code one is moved behind it, and both sides agree' \
+  "${FIXED/Claude_Code/Codex} ${FIXED}
+
+直しました。" true
+agrees 'an indented aside line is normalized, and both sides agree' " (aside)
+
+${FIXED}
+
+直しました。" true
+agrees 'two aside lines are not a signature on either side' "(aside)
+
+(aside)
+
+${FIXED}
+
+直しました。" false
+
 refuses 'the refused text is named by its place in the payload' comment 'comments[0] (a.ts:1): ' \
   "ここが **重要** です。"
 
