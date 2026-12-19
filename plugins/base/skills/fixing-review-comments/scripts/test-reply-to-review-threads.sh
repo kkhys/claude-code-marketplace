@@ -167,6 +167,23 @@ check_posted 'a badge without the attribution item keeps the marker' \
 
 提案のとおり修正しました。")" | jq '.[0] | startswith("[from Claude Code] ")')"
 
+# Every reply this script posts has to be one the thread reader takes for the
+# agent's: a reply it does not recognize is answered a second time.
+recognized() {
+  jq -c -L "${LIB_DIR}" 'include "unresolved-threads"; map(is_agent_reply)'
+}
+check_posted 'a reply signed by the badge and one signed by the marker both read as the agent reply' \
+  '[true,true]' \
+  "$(posted "$(jq -n --arg b "${FIXED}" '{attribution: "badge", replies: [
+       {thread_id: "T1", body: ($b + "\n\n提案のとおり修正しました。")},
+       {thread_id: "T2", body: "提案のとおり修正しました。"}]}')" | recognized)"
+
+check_posted 'a reply under another agent name keeps the marker, so it is still recognized' \
+  '[true]' \
+  "$(posted "$(replies badge "${FIXED/Claude_Code/Codex}
+
+提案のとおり修正しました。")" | recognized)"
+
 check_posted 'a three-sentence reply rejects the whole batch before anything is posted' \
   '[] 1 1' \
   "$(posted "$(replies badge "${FIXED}

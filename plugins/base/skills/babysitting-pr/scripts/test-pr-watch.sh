@@ -255,6 +255,29 @@ expect 'a resolved thread is ignored' \
   "$(jq --argjson t "$(copilot_thread)" '.reviewThreads.nodes += [($t | .isResolved = true)]' <<< "${BASE}")" \
   '[.reviews.unresolved_thread_count, .ready]' '[0,"mergeable"]'
 
+# A replied thread is resolved, not answered again; the watcher reads the
+# marker or the badge that took its place, and only from someone it trusts.
+reply_thread() {
+  jq --arg association "$1" --arg body "$2" '.comments.nodes += [{
+    author: { login: "kkhys" }, authorAssociation: $association, body: $body,
+    url: "https://example.test/c2", createdAt: "2026-08-04T00:05:00Z",
+    pullRequestReview: { state: "SUBMITTED" }
+  }]' <<< "$(copilot_thread)"
+}
+readonly FIXED_BADGE='![Claude Code fixed](https://img.shields.io/badge/Claude_Code-fixed-2ea44f?style=flat-square)'
+
+expect 'a thread ending in a reply that opens with the Claude Code badge is replied' \
+  "$(jq --argjson t "$(reply_thread OWNER "${FIXED_BADGE}"$'\n\n修正しました。')" '.reviewThreads.nodes += [$t]' <<< "${BASE}")" \
+  '.reviews.threads[0].replied' 'true'
+
+expect 'an aside line before the badge does not hide the reply' \
+  "$(jq --argjson t "$(reply_thread OWNER $'(aside)\n\n'"${FIXED_BADGE}"$'\n\n修正しました。')" '.reviewThreads.nodes += [$t]' <<< "${BASE}")" \
+  '.reviews.threads[0].replied' 'true'
+
+expect 'the badge typed by someone without write access does not mark a thread replied' \
+  "$(jq --argjson t "$(reply_thread NONE "${FIXED_BADGE}"$'\n\n修正しました。')" '.reviewThreads.nodes += [$t]' <<< "${BASE}")" \
+  '.reviews.threads[0].replied' 'false'
+
 # Regression: a partial GraphQL response (null pullRequest) used to crash the
 # derivation with "Cannot iterate over null" and kill the watch loop.
 expect 'a null pullRequest yields an empty snapshot instead of a jq crash' \

@@ -11,9 +11,10 @@ nothing.
     review-format.py replies <payload.json>   # {replies: [{thread_id, body}]}
 
 Prints the payload with every body normalized and a `badged` flag: on a review
-when the summary and every comment carry a badge, on each reply when it opens
-with one. A badge names the agent behind the text, so the caller may leave out
-its own attribution marker for a badged body.
+when the summary carries a badge line outside its folds and every comment opens
+with one, on each reply when it opens with a Claude Code badge. A badge names
+the agent behind the text, so the caller may leave out its own attribution
+marker for a badged body.
 """
 
 import argparse
@@ -45,16 +46,23 @@ MAX_SENTENCES = {"comment": 4, "reply": 2}
 # that does not block approval. More of either is a review that was not finished.
 MAX_COMMENTS = {"question": 2, "optional": 1}
 
+# The one name a reply badge may carry in place of the marker. It is what
+# is_agent_reply in unresolved-threads.jq looks for, so a reply under any other
+# name keeps the marker and is still recognized as answered.
+REPLY_AGENT = "Claude Code"
+
 BLANK_BEFORE = {"badge", "heading", "details", "details-start", "details-end"}
 BLANK_AFTER = {"badge", "aside", "heading", "details", "summary", "details-end"}
 
 
-def badge_verdict(path):
-    """`Claude_Code-needs_fix-d73a49` -> `needs fix`; None when not name-verdict-color."""
+def badge_parts(path):
+    """`Claude_Code-needs_fix-d73a49` -> (`Claude Code`, `needs fix`); Nones when not name-verdict-color."""
     parts = path.replace("--", "\0").split("-")
     if len(parts) != 3:
-        return None
-    return parts[1].replace("\0", "-").replace("__", "\0").replace("_", " ").replace("\0", "_")
+        return None, None
+    return tuple(
+        part.replace("\0", "-").replace("__", "\0").replace("_", " ").replace("\0", "_") for part in parts[:2]
+    )
 
 
 def count_sentences(line):
@@ -66,7 +74,7 @@ def count_sentences(line):
 
 
 def check(text, kind):
-    """Return (normalized text, violations, verdicts of the opening badge line, badged)."""
+    """Return (normalized text, violations, verdicts of the signing badge line, badged)."""
     violations = []
     rows = []  # (role, line)
     in_fence = False
@@ -74,7 +82,7 @@ def check(text, kind):
     awaiting_summary = False
     body_lines = 0
     sentences = 0
-    badge_lines = []  # (index into rows, verdicts)
+    badge_lines = []  # (index into rows, folded, [(name, verdict)])
 
     for number, raw in enumerate(text.replace("\r\n", "\n").strip("\n").split("\n"), start=1):
         line = raw.rstrip()
@@ -91,9 +99,9 @@ def check(text, kind):
             else:
                 line = " ".join(match.group(0) for match in BADGE.finditer(line))
                 role = "badge"
-                verdicts = [badge_verdict(match.group(1)) for match in BADGE.finditer(line)]
-                badge_lines.append((len(rows), verdicts))
-                for verdict in verdicts:
+                badges = [badge_parts(match.group(1)) for match in BADGE.finditer(line)]
+                badge_lines.append((len(rows), in_details, badges))
+                for _, verdict in badges:
                     if verdict not in VERDICTS[kind]:
                         allowed = ", ".join(sorted(VERDICTS[kind]))
                         violations.append(f"line {number}: badge verdict {verdict!r} is not one of: {allowed}")
@@ -147,11 +155,12 @@ def check(text, kind):
         after = role in BLANK_AFTER
 
     if kind == "body":
-        opening = badge_lines[0][1] if badge_lines else []
+        signing = next((badges for _, folded, badges in badge_lines if not folded), [])
     else:
         lead = [index for index, (role, _) in enumerate(rows) if role not in {"blank", "aside"}][:1]
-        opening = next((verdicts for index, verdicts in badge_lines if [index] == lead), [])
-    return "\n".join(out), violations, opening, bool(opening)
+        signing = next((badges for index, _, badges in badge_lines if [index] == lead), [])
+    badged = bool(signing) and (kind != "reply" or any(name == REPLY_AGENT for name, _ in signing))
+    return "\n".join(out), violations, [verdict for _, verdict in signing], badged
 
 
 def check_review(payload):

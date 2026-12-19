@@ -298,6 +298,26 @@ ${FIXED}")"
 check 'a reply is badged when it opens with a badge line, an aside line before it allowed' \
   '[true,true,false]' "$(jq -c '[.replies[].badged]' "${WORK}/out")"
 
+run review "$(review "問題ありません。
+
+<details><summary>Checked (1)</summary>
+
+${APPROVED}
+
+- 確認しました。
+
+</details>" "${OPTIONAL}
+
+任意です。")"
+check 'a badge only inside a fold does not sign the summary' 'false' "$(jq '.badged' "${WORK}/out")"
+
+# The watcher recognizes an answered thread by the marker or the Claude Code
+# badge; a reply signed by any other name has to keep the marker.
+run replies "$(replies "${FIXED/Claude_Code/Codex}
+
+直しました。")"
+check 'a reply under another agent name is not badged' 'false' "$(jq '.replies[0].badged' "${WORK}/out")"
+
 refuses 'the refused text is named by its place in the payload' comment 'comments[0] (a.ts:1): ' \
   "ここが **重要** です。"
 
