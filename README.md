@@ -6,7 +6,7 @@
 
 | Plugin | Description |
 |---|---|
-| `base` | Git/PR workflow skills (commit conventions, PR creation, review with a fixed verdict, review-comment handling, PR babysitting, CI diagnosis, conflict resolution, stacked PRs, Renovate PR merging in kkhys-owned repositories, a one-picture explainer placed in a PR description, a PR's manual test recorded on the PR), an entry skill that a SessionStart hook loads into every session to route requests to them and to its playbooks (investigation, bug fix, feature, refactoring, branch, commit and PR creation, reviewing someone else's PR through to the submitted verdict, an adversarial review panel, reflect), with the principles and tools those playbooks read and one table of what differs between private and work repositories, and a Stop hook that cleans up merged branches |
+| `base` | An entry skill that a SessionStart hook loads into every session. It routes a request in words to its playbooks (investigation, bug fix, feature, refactoring, branch, commit and PR creation, reviewing a PR through to the submitted verdict, stacked PRs, merging Renovate PRs in kkhys-owned repositories, shipping, writing a skill, reflect) and to six tool skills: `babysit` (watch a PR, diagnose a failed CI run), `fix-review` (review comments, from reading to resolving), `post-review` (a pending review on GitHub), `conflicts` (merge and rebase conflicts), `pr-qa` (a PR's manual test, recorded on the PR) and `illustrate` (a one-picture explainer on a PR). With the principles and tools the playbooks read, one table of what differs between private and work repositories, and a Stop hook that cleans up merged branches |
 
 ## Installation
 
