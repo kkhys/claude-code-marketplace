@@ -1,0 +1,23 @@
+# Refactoring
+
+契約はあなたのもの。構造は変わる。振る舞いは変わらない。振る舞いを足す Feature、振る舞いを正す Bug fix とは別だ。code は自分で書く。互いに独立した機械的な編集だけを subagent に渡す（kickoff の 1 行目は `worker.md` を読ませる行。モデルは指定しない）。パスはどれも入口のスキルのディレクトリから。
+
+掃除の途中で、足りない feature や本物の bug が見つかったら切り出し、固定した契約に対する構造の変更を先に出す。設計のし直しはしてよいが、そう名指しして `playbooks/feature.md` に回す。大きい、または横断的な構造の作業は、目的と検証の方法を先に書き、層に分けてから進める。
+
+1. 先に振る舞いの契約を固定する。影響する subsystem をたどって契約を知り、構造を動かす前に、今の振る舞いを捕まえる characterization test、snapshot、等価性の harness を書く。coverage のない領域なら、構造に触る前に固定を書く。type check と lint は固定にならない。
+2. code に欠けている構造を名指しする（`principles/model-the-domain.md`）。形がすでに明らかで局所的なら、退屈な code は残す。形の変更は、分岐か不正な状態を消すもので、間接を足すものではない。
+3. 目標の形を名指しする。今日作るなら、module の配置、型、call graph はどうあるべきかを述べる（`principles/foundational-thinking.md`、`principles/redesign-from-first-principles.md`）。関数の境界をまたぐなら、動かす前に `tools/architect.md` で形を決める。
+4. 書き始める前に、`playbooks/opening-a-pr.md` の「PR」の基準で、1 つの PR か stack かを決める。stack なら層を先に決める（`principles/sequence-verifiable-units.md`）。「branch」を行う。
+5. 足す前に引く。dead code を消し、caller が 1 つの wrapper をつぶし、余分な validator を落とし、宙に浮いた参照を消してから、新しい形を入れる（`principles/subtract-before-you-add.md`）。目標の形に届く最小の変更を出す（`principles/laziness-protocol.md`）。「効くかもしれない」推測の掃除は戻す。
+6. 振る舞いを保つ小さな段で動かし、どの段でも固定を green に保つ。API の形を変えるなら、caller をすべて移し、古い API を同じ波で消す（`principles/migrate-callers-then-delete-legacy-apis.md`）。互換の shim も、新旧の並走も作らない。rename は 1 つずつ実際のファイルで確かめる。文字列、文章、逆向きの参照の中の使用は、黙って漏れる。引き算、形の変更、続きの掃除の順に「commit」する。
+7. 振る舞いが変わっていないことを、「compile が通る」ではなく、本物で証明する（`principles/prove-it-works.md`）。大きな形の変更では等価性を確かめる。新旧の出力を diff する script、記録した baseline の再生、`run` スキルを Skill tool で呼んで行う、その repository の CLAUDE.md にある確認方法での smoke のどれかだ。
+8. 残す価値があるかを確かめる。成功の尺度は reader load が減ることだ（`principles/minimize-reader-load.md`）。diff がどこの reader load も下げないなら、戻す。
+9. `tools/blast-radius.md` を読み、この変更が安全だと言える根拠の事実を 1 つ決め、実際の code を動かして確かめる。確かめられなければ unproven と書く。grep では見つからない壊れ方（API が返す JSON、DB の列、feature flag、3 つ先の呼び出し）も見る。結果は PR 本文の `## Blast Radius` に書く。
+10. PR の前の関門。diff が 1 行でも、次の 2 つが済むまで push と `gh pr create` をしない。
+   - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
+   - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
+11. `playbooks/opening-a-pr.md` を通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。
+12. `code-review` スキルを Skill tool で呼んで自分の変更を review し、問題と判断した指摘を新しい commit で直す。認証、権限、秘密情報に触る変更なら `security-review` スキルも呼ぶ。
+13. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
+
+報告：変わった構造、それを支えた固定、等価性の証明、reader load の差、出したものと戻したもの。新しい振る舞いはない。最後に、10 から 13 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。

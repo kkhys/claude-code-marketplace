@@ -1,0 +1,24 @@
+# Feature
+
+設計はあなたのもの。計画し、review し、検証する。code は自分で書く。互いに独立した作業だけを subagent に渡す（kickoff の 1 行目は `worker.md` を読ませる行。モデルは指定しない）。パスはどれも入口のスキルのディレクトリから。
+
+1. 影響する subsystem をたどる。
+2. 書き始める前に、`playbooks/opening-a-pr.md` の「PR」の基準で、1 つの PR か stack かを決める。stack なら層を先に決める（`principles/sequence-verifiable-units.md`）。
+3. 設計が要る大きさ（関数の境界をまたぐ、新しい型や module が要る）のときだけ `tools/architect.md` を読み、書く前に、型と境界と、最初に動かして確かめる 1 単位を決める。
+4. 並べ方を todo に 4 項目で書く。当てはまらない項目も消さずに `n/a: <理由>` と書く。
+   - 先に済ませる段：分ける前に通す関門。
+   - 独立した作業の流れ：ファイル、service、層が重ならなければ並行にする。同じ場所への書き込みは直列にする。
+   - 共有される、変わる状態：既定は対象を分ける（`principles/separate-before-serializing-shared-state.md`）。直列にするのは本物の invariant があるときだけ。
+   - 最小の安全な分け方：1 人で進めるのが最善なら、その理由を書く。
+5. 「branch」を行い、実装する。logic を書く前に、データの形と、それをまとめる構造を決める（`principles/model-the-domain.md`）。妥当な形が複数あるとき（error handling、抽象の層、test の構造）は、案を 2 つ書き出し、比べてから選ぶ。確かめられる 1 単位ごとに、作り、確かめ、「commit」する。変更は最小にする。共有の部品を直したら、使う側すべてに行き渡らせ、1 つずつ確かめる。
+6. 合う面で確かめる。`run` スキルを Skill tool で呼び、その repository の CLAUDE.md にある確認方法で、実際に動かす。「はっきりしない」と、別の面での確認は、合格にしない。そう報告する。
+7. `tools/blast-radius.md` を読み、この変更が安全だと言える根拠の事実を 1 つ決め、実際の code を動かして確かめる。確かめられなければ unproven と書く。grep では見つからない壊れ方（API が返す JSON、DB の列、feature flag、3 つ先の呼び出し）も見る。結果は PR 本文の `## Blast Radius` に書く。
+8. 設計に異論が残るなら、出す前に、反対の立場からその設計を問い直し、残った弱点を報告に書く。
+9. PR の前の関門。diff が 1 行でも、次の 2 つが済むまで push と `gh pr create` をしない。
+   - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
+   - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
+10. `playbooks/opening-a-pr.md` を通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。
+11. `code-review` スキルを Skill tool で呼んで自分の変更を review し、問題と判断した指摘を新しい commit で直す。認証、権限、秘密情報に触る変更なら `security-review` スキルも呼ぶ。
+12. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
+
+報告：何を作ったか、何を選び、なぜか、並べ方の 4 項目、決まっていないこと。設計の代替案は表にする。最後に、6 から 12 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。

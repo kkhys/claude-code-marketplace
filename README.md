@@ -6,7 +6,7 @@
 
 | Plugin | Description |
 |---|---|
-| `base` | Git/PR workflow skills (commit conventions, PR creation, review with a fixed verdict, review-comment handling, PR babysitting, CI diagnosis, conflict resolution, stacked PRs, Renovate PR merging in kkhys-owned repositories, a one-picture explainer placed in a PR description, a PR's manual test recorded on the PR), an entry skill that a SessionStart hook loads into every session to route requests to them and to its playbooks (branch, commit, and PR creation), and a Stop hook that cleans up merged branches |
+| `base` | Git/PR workflow skills (commit conventions, PR creation, review with a fixed verdict, review-comment handling, PR babysitting, CI diagnosis, conflict resolution, stacked PRs, Renovate PR merging in kkhys-owned repositories, a one-picture explainer placed in a PR description, a PR's manual test recorded on the PR), an entry skill that a SessionStart hook loads into every session to route requests to them and to its playbooks (investigation, bug fix, feature, refactoring, branch, commit and PR creation, reflect), with the principles and tools those playbooks read, and a Stop hook that cleans up merged branches |
 
 ## Installation
 
@@ -53,4 +53,4 @@ See [CLAUDE.md](./CLAUDE.md) for the repository layout, plugin anatomy, and conv
 
 This marketplace and its included plugins are intended for personal use.
 
-Some `base` skills are adapted from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT) and [openai/codex](https://github.com/openai/codex) (Apache-2.0) — see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+Some `base` skills are adapted from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), [openai/codex](https://github.com/openai/codex) (Apache-2.0), [dietrichgebert/ponytail](https://github.com/dietrichgebert/ponytail) (MIT) and [backnotprop/pstack](https://github.com/backnotprop/pstack) (MIT) — see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

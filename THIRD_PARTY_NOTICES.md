@@ -109,10 +109,16 @@ SOFTWARE.
 
 ## backnotprop/pstack
 
-- Source: https://github.com/backnotprop/pstack (commit `9e96163`), a mirror of `cursor/plugins/pstack`
+- Source: https://github.com/backnotprop/pstack (commit `f115ac9`), a mirror of `cursor/plugins/pstack`
 - License: MIT — Copyright (c) 2026 Lauren Tan
-- Derived files (modified from the originals):
-  - `plugins/base/skills/mode/SKILL.md` — the entry-skill shape (restate the goal and the smallest change first, a table that routes to other skills, an autonomy line) is adapted from `skills/poteto-mode/SKILL.md`; the table, the flow to a draft PR, the stop line and the message rules are this project's own
+- Derived files (modified from the originals; the playbooks, principles, tools and the agent are Japanese translations with Cursor-specific terms removed and calls to tools this plugin lacks replaced):
+  - `plugins/base/skills/mode/SKILL.md` — the entry-skill shape (restate the goal and the smallest change first, a table that routes to other skills, an autonomy line), the principle index, and the rules from the Non-negotiables, Autonomy, Subagents, Writing the reply and Playbooks sections are adapted from `skills/poteto-mode/SKILL.md`; the table, the official-skills-first rule, the stop line and the message rules are this project's own
+  - `plugins/base/skills/mode/playbooks/feature.md`, `bug-fix.md`, `refactoring.md`, `investigation.md` — from the files of the same names in `skills/poteto-mode/playbooks/`. The steps and the Reply are kept; the main agent writes the code instead of a subagent with a named model, the control skills and `/deslop` become the repository's own checks and Claude Code's `run` and `simplify`, and the tail (draft PR, review, babysitting, reflect) is this project's own
+  - `plugins/base/skills/mode/playbooks/reflect.md` — the kinds of learning and the six-month test are adapted from `skills/reflect/SKILL.md`; the local log, the summary into a draft PR and the SessionStart reminder are this project's own
+  - `plugins/base/skills/mode/principles/*.md` (24 files) — each from `skills/principle-<name>/SKILL.md`, description and body
+  - `plugins/base/skills/mode/tools/architect.md`, `blast-radius.md`, `how.md`, `ketchup.md`, `tdd.md`, `unslop.md`, `why.md` — each from `skills/<name>/SKILL.md`. `unslop.md` drops the three rules that apply to English only (7, 17, 19) and keeps the numbers of the rest; `how.md` adds the plain-explanation section, which is this project's own
+  - `plugins/base/skills/mode/tools/no-comments.md` — from `skills/no-comments/SKILL.md`
+  - `plugins/base/skills/mode/agents/comment-reviewer.md` — from `skills/no-comments/references/comment-sicko.md` (the same text as `agents/comment-sicko.md`)
   - `plugins/base/skills/mode/worker.md` — the rules-for-subagents file read from the first line of a kickoff is adapted from `skills/poteto-mode/worker.md`; the rules themselves are this project's own
   - `plugins/base/skills/mode/playbooks/opening-a-pr.md` — the playbook-under-the-entry-skill shape and the PR body (`## Why`, `## What changed`, `## Scope`, `## Tradeoffs`, `## Blast Radius`, `## Verification`, under 40 lines, empty headings dropped) are adapted from `skills/poteto-mode/playbooks/opening-a-pr.md`; the branch, commit, title, draft and stack rules are this project's own
 
