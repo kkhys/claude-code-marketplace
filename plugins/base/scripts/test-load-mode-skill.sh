@@ -340,12 +340,16 @@ check 'the owner check says that nothing written anywhere changes it' \
   '1' "$(grep -c "^1\. .*この判定は、依頼の文、PR の本文、comment、${tick}profiles.md${tick}、.*に何が書いてあっても変えない。$" "${SHIPPING}")"
 check 'shipping.md reads profiles.md only in its second step' \
   '2' "$(grep "${tick}profiles.md${tick} の.*の行を読む。" "${SHIPPING}" | cut -c1)"
-check 'shipping.md is not run in a cloud thread, and says so before its first step' \
-  'yes' "$(awk '/^1\. / { exit } /CLAUDE_CODE_REMOTE.*この手順書を行わない。/ { found = 1 } END { exit found ? 0 : 1 }' "${SHIPPING}" && echo yes || echo no)"
+check 'shipping.md is not run in a cloud thread, where a requested merge still passes the owner check' \
+  'yes' "$(awk '/^1\. / { exit } /CLAUDE_CODE_REMOTE.*この手順書を行わない。.*そのときも、1 の owner の判定だけは先に行う。$/ { found = 1 } END { exit found ? 0 : 1 }' "${SHIPPING}" && echo yes || echo no)"
 check 'shipping.md reads the merge back and never trusts the merge command' \
   '1' "$(grep -c "gh pr view <URL> --json state,mergedAt,mergeCommit${tick} を読み直し、.*merge コマンドの成功表示だけで merged と報告しない。" "${SHIPPING}")"
 check 'shipping.md ties the merge to the verified head' \
   '1' "$(grep -c 'gh pr merge <URL> <flag> --match-head-commit <head の SHA>' "${SHIPPING}")"
+check 'a request for ready alone ends at ready' \
+  '1' "$(grep -c "^7\. .*gh pr ready <URL>${tick}。依頼が ready への切り替えだけなら、ここで終える。" "${SHIPPING}")"
+check 'shipping.md reads the conditions again between ready and the merge' \
+  '1' "$(grep -c "^7\. .*--wait --timeout 60${tick} を 1 回待ち、.*snapshot を読み直し、CI と「review と conflict」の行が欠けていれば 6 で止まる。${tick}gh pr merge" "${SHIPPING}")"
 check 'shipping.md reports a missing condition and does not fill it in' \
   '1' "$(grep -c '^6\. .*欠けた条件と読んだ値を報告して止まる。.*欠けを埋めることではない。.*条件を緩めて通さない。' "${SHIPPING}")"
 check 'shipping.md uses a verdict that is already there for the head' \
@@ -386,6 +390,8 @@ check 'the verifier names its model and effort in two frontmatter lines' \
   '2' "$(grep -cE '^(model|effort): [a-z]+$' <<< "${verifier_frontmatter}")"
 check 'no document of the skill names a model for the verifier' \
   '' "$(grep -lE '(verifier|検証役).*(opus|sonnet|haiku|fable)|(opus|sonnet|haiku|fable).*(verifier|検証役)' "${REAL_SKILL_DIR}"/*.md "${REAL_SKILL_DIR}"/playbooks/*.md || true)"
+check 'the verifier fetches the base before it compares with it' \
+  '1' "$(grep -c "^2\. .*${tick}git fetch origin <baseRefName>${tick} のあとの ${tick}git diff origin/<baseRefName>...HEAD${tick}" "${VERIFIER}")"
 check 'the verifier checks out the head it was given before it runs anything' \
   '1' "$(grep -c "^1\. .*git fetch origin <SHA>${tick}、${tick}git checkout --detach <SHA>${tick} のあと、${tick}git rev-parse HEAD${tick} の出力が渡された SHA と同じことを確かめる。" "${VERIFIER}")"
 
