@@ -24,7 +24,7 @@
 ## 形としきい値
 
 - 判断の分かれ目は数字と表で決める。「大きければ」「必要なら」で決めない。しきい値の一覧は `profiles.md` の「しきい値」にあり、新しい分かれ目はそこに行を足す。
-- 形は template と script が決める。PR の本文の見出しと長さは `scripts/check-pr-body.sh`、GitHub に出す review と返信の文面は投稿の script、verdict block は `base:reviewing-pr`、アーティファクトの名前と本文の型は `scripts/publish-artifact.sh` と `artifact-templates.md`、進行メモの見出しと長さは `scripts/progress-note.sh`、記録の置き場は `scripts/run-paths.sh`、記録の 1 行は `scripts/log.sh`。見出しと名前は一字一句変えない。script が落としたら、script を迂回せず、文面を直す。
+- 形は template と script が決める。PR の本文の見出しと長さは `scripts/check-pr-body.sh`、GitHub に出す review と返信の文面は投稿の script、verdict block は `playbooks/reviewing-a-pr.md`、アーティファクトの名前と本文の型は `scripts/publish-artifact.sh` と `artifact-templates.md`、進行メモの見出しと長さは `scripts/progress-note.sh`、記録の置き場は `scripts/run-paths.sh`、記録の 1 行は `scripts/log.sh`。見出しと名前は一字一句変えない。script が落としたら、script を迂回せず、文面を直す。
 - 文面と、どの指摘を拾うかは、回ごとに少し変わってよい。変えないのは、形、置き場、しきい値、外への書き込みの回数だ。
 - 同じ間違いが 2 回出たら、文を足さずに `playbooks/correct.md` を読み、構造、型か lint、test、文書の順で、効くいちばん上の段に直す。
 

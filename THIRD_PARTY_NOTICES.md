@@ -9,8 +9,8 @@ their licenses. Each entry lists the upstream source and the derived files here.
 - License: MIT — Copyright (c) 2026 Matt Pocock
 - Derived files:
   - `plugins/base/skills/conflicts/SKILL.md` — from `skills/engineering/resolving-merge-conflicts/SKILL.md`
-  - `plugins/base/skills/writing-for-agents/SKILL.md` — from `skills/productivity/writing-for-agents/SKILL.md`
-  - `plugins/base/skills/writing-for-agents/references/skill-mechanics.md` — from `skills/productivity/writing-for-agents/SKILL-MECHANICS.md`
+  - `plugins/base/skills/mode/playbooks/authoring-a-skill.md` — its lever section condenses `skills/productivity/writing-for-agents/SKILL.md` to what neither Anthropic's `skill-creator` nor pstack's playbook says
+  - `plugins/base/skills/mode/references/skill-mechanics.md` — from `skills/productivity/writing-for-agents/SKILL-MECHANICS.md`; the sections on frontmatter and substitutions are this project's own, from the Claude Code documentation
 
 ```
 MIT License
@@ -80,7 +80,7 @@ limitations under the License.
 - Source: https://github.com/dietrichgebert/ponytail (commit `96608e0`)
 - License: MIT — Copyright (c) 2026 DietrichGebert
 - Derived file (modified from the original):
-  - `plugins/base/skills/reviewing-pr/SKILL.md` — the read-past-the-diff step, the assumed-load line, the concrete-case rule and the problem / fix / if-skipped shape of a finding are adapted from `skills/ponytail-review/SKILL.md`; the verdict block is this project's own
+  - `plugins/base/skills/mode/playbooks/reviewing-a-pr.md` (its review rules and verdict block sections) — the read-past-the-diff step, the assumed-load line, the concrete-case rule and the problem / fix / if-skipped shape of a finding are adapted from `skills/ponytail-review/SKILL.md`; the verdict block is this project's own
 - The always-on coding rules (`AGENTS.md` upstream) are condensed into the `## Code` section of the global `AGENTS.md` in the dotfiles repository, not in this marketplace
 
 ```
@@ -123,6 +123,7 @@ SOFTWARE.
   - `plugins/base/skills/mode/playbooks/review-panel.md` — from `skills/interrogate/SKILL.md`: the brief to the adversaries, the rerun-to-verify rule and the report are kept; the arena fan-out becomes a table that picks Claude subagents or external CLIs by repository owner and by change, and the CLI invocations are this project's own
   - `plugins/base/skills/fix-review/references/reply-format.md` — the triage before replying (fix, dismiss, ask), push before the reply cites the commit, a concrete disproof for a dismissal, and never dismissing billing, data, auth or security findings are adapted from `skills/poteto-mode/playbooks/babysit.md` and `skills/poteto-mode/references/bugbot-triage.md`; the badge, the four kinds and the wording are this project's own
   - `plugins/base/skills/mode/playbooks/prototype.md`, `multi-phase-plan.md`, `autonomous-run.md`, `pause-safely.md`, `hillclimb.md`, `runtime-forensics.md`, `trace-forensics.md`, `visual-parity.md`, `eval.md` — from the files of the same names in `skills/poteto-mode/playbooks/`. The steps and the Reply are kept; named models, cloud agents and the control skills are replaced as in the playbooks above, `/loop` is Claude Code's `loop` skill, and the tail from the gate to the watch is this project's own. `autonomous-run.md` adds the four things to settle before a long run and the stop after three stuck iterations, adapted from `docs/guide/07-overnight.md` and `docs/guide/10-recipes-and-pitfalls.md`; `pause-safely.md` fixes the resume note's headings and path, which are this project's own
+  - `plugins/base/skills/mode/playbooks/authoring-a-skill.md` — the four steps and the closing paragraph are from `skills/poteto-mode/playbooks/authoring-a-skill.md`; the skill-authoring skill it hands the writing to is Anthropic's `skill-creator`, and the validation commands are this project's own
   - `plugins/base/skills/mode/playbooks/session-pickup.md` — from `skills/poteto-mode/playbooks/session-pickup.md`, with the scope lock, the shared record and the brief of `skills/recall/SKILL.md`
   - `plugins/base/skills/mode/playbooks/perf-issue.md` — from `skills/poteto-mode/playbooks/perf-issue.md`; its last section condenses `skills/benchmark-checklist/SKILL.md`
   - `plugins/base/skills/mode/playbooks/figure-it-out.md`, `correct.md`, `swarm.md`, `arena.md` — each from `skills/<name>/SKILL.md`. `swarm.md` and `arena.md` run Claude Code subagents (workers that write get `isolation: worktree`) in place of cloud agents and named models

@@ -1,6 +1,6 @@
 # Technical writing と no-prose
 
-2 節ある。「書く」は、docs、RFC、README、PR の本文、commit message を書くときと review するときに読む。「文を減らす」は、agent 向けの文書（CLAUDE.md、AGENTS.md、スキル、rules）を点検して減らすよう頼まれたときに読む。スキルを新しく書くのは `base:writing-for-agents` だ。パスはどれも入口のスキルのディレクトリから。
+2 節ある。「書く」は、docs、RFC、README、PR の本文、commit message を書くときと review するときに読む。「文を減らす」は、agent 向けの文書（CLAUDE.md、AGENTS.md、スキル、rules）を点検して減らすよう頼まれたときに読む。スキルを新しく書くのは `playbooks/authoring-a-skill.md` だ。パスはどれも入口のスキルのディレクトリから。
 
 ## 書く
 

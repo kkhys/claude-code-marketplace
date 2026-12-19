@@ -18,7 +18,7 @@
    - 分離：2 つの instance を並べて動かせるか（port、データのディレクトリ、profile）。できないなら、スキルにそう書く。共有の instance を二重に操作して壊すより、断るほうがよい。
 
    checkout がそのままでは build も起動もできないなら、先にそれを直すか、正確に報告する。壊れた土台に対して書いたスキルは、誤った手順を教える。
-2. `.claude/skills/verify-<app>/SKILL.md` を書く。frontmatter は `name: verify-<app>` と、app、面、いつ使うかを名指しする `description`。書く前に `base:writing-for-agents` を Skill tool で呼ぶ。節は次の 6 つで、どれも 1 で実際に見つけたことで埋め、placeholder を残さない。
+2. `.claude/skills/verify-<app>/SKILL.md` を書く。frontmatter は `name: verify-<app>` と、app、面、いつ使うかを名指しする `description`。書く前に `playbooks/authoring-a-skill.md` を読む。節は次の 6 つで、どれも 1 で実際に見つけたことで埋め、placeholder を残さない。
    - Launch：検証のために app を始める正確な command と、準備ができたことの見分け方（log の行、prompt）。空のデータのディレクトリから、migration と seed を含めて、使える状態まで届くこと。準備ができたとは、process が応えることではなく、使えることだ。止め方も書く。短命な CLI や TUI では、build を 1 回行い、操作のたびに分離した PTY か tmux の session を始める。
    - Doctor：「この instance は操作する価値があるか」に答える、読み取りだけの確認を 1 つ。process が上がっているか、正しい build か、port は自分のものか、認証は有効か。何かおかしいときに最初に走らせる。
    - Drive：この repository の本物の selector と command で書いた操作のやり方。座標や tab の順番ではなく、安定した手がかり（ARIA の label、data 属性、prompt の文字列、route の path）を使う。

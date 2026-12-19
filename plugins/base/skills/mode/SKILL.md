@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Mode
 
-依頼を受ける入口。対応表でスキルと手順書へ振り、依頼から draft PR、CI が green になるまでを通しで進める。`rules.md`、`playbooks/`、`tools/`、`principles/`、`scripts/`、`profiles.md`、`worker.md`、`artifact-templates.md` はこのスキルのディレクトリにあり、Read で読む。
+依頼を受ける入口。対応表でスキルと手順書へ振り、依頼から draft PR、CI が green になるまでを通しで進める。`rules.md`、`playbooks/`、`tools/`、`principles/`、`references/`、`scripts/`、`profiles.md`、`worker.md`、`artifact-templates.md` はこのスキルのディレクトリにあり、Read で読む。
 
 ## 必ず守ること
 
@@ -38,14 +38,14 @@ disable-model-invocation: true
 | PR を作る | `playbooks/opening-a-pr.md` の「PR」 |
 | コードを変えた PR を、ブラウザで操作して確かめる | Agent tool で subagent `base:qa-recorder` を起動する（`pr-qa` を読み込んでいる。録画の出力を本体に入れない） |
 | 差分だけでは仕組みがつかみにくい PR に図を付ける | `illustrate` |
-| PR を見張る | `babysit` |
+| PR を見張る。「PR 見張って」「CI 見てて」 | `babysit` |
 | 失敗した CI の URL を渡されて原因を聞かれた | `babysit`。見張らず、1 回診断し、直すか rerun して終わる |
 | review の指摘を見る、直す、resolve する | `fix-review`。頼まれた段まで行う |
-| PR の URL を渡されて review を頼まれた | `playbooks/reviewing-a-pr.md`。作者が自分でなければ検証から判定の送信まで、自分の PR なら verdict だけ |
+| PR の URL を渡されて review を頼まれた。「レビューして」「approve 相当？」「デグレの可能性は？」 | `playbooks/reviewing-a-pr.md`。作者が自分でなければ検証から判定の送信まで、自分の PR なら verdict だけ |
 | merge や rebase が conflict で止まった | `conflicts` |
-| スキルや CLAUDE.md を書く | `writing-for-agents` |
-| stacked PR、PR の分割 | `creating-stacked-pr` |
-| Renovate の PR をまとめて merge する | `merging-renovate-prs` |
+| スキル、手順書、agent 定義、CLAUDE.md を書く、直す。「スキルを書いて」「スキルを改善」「description を直して」「発火しない」 | `playbooks/authoring-a-skill.md` |
+| stacked PR、PR の分割。「スタックPR」「PR分割」「PRを分けて」 | `playbooks/stacking.md` |
+| Renovate の PR をまとめて merge する。「renovate の PR をマージして」 | `playbooks/renovate.md`。最初の tool 呼び出しで owner を確かめる |
 | 自分の PR を merge する、ready にする | `playbooks/shipping.md` |
 | 「reflect をまとめて」 | `playbooks/reflect.md` の「まとめ」 |
 
