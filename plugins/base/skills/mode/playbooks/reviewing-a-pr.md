@@ -19,7 +19,7 @@ review はあなたのもの。ただし相手の code はあなたのもので�
    - 仕様と合っているかを、PR の本文とチケットから確かめる。
    - 画面の変更は録画する。`../recording-pr-qa/SKILL.md` を Read で読み（人が打つ slash command なので Skill tool では呼べない。文中の `${CLAUDE_SKILL_DIR}` はそのファイルのディレクトリ）、`--review` の経路で、撮るところまでを行う。置く段は 8 のあとに回す。
    - 画面の変更でなければ、実行した command と結果を残す。
-7. `base:reviewing-pr` の verdict block を会話に出す。見出しは一字一句変えない。
+7. `base:reviewing-pr` の verdict block を書く。見出しは一字一句変えない。この block は最後の報告にもそのまま載せる。bot が起動した session では、最後の message しか人に届かない。
 8. PENDING の review を作る。`playbooks/review-format.md` を読んで文面を作り、Skill tool で `base:posting-pr-review` を呼んで投稿する。本文に判定と確かめた範囲、指摘は行ごとの comment。録画があれば、このあとで recording-pr-qa の置く段（`place-qa-review.sh`）を行う。順番は変えられない。GitHub は 1 人に PENDING の review を PR ごとに 1 つしか許さず、投稿の script は新しく作るからだ。
 9. 送信するかを決める（次の節）。
 10. worktree を消す（`git worktree remove <dir>`）。2 で clone したなら、それも消す。
@@ -60,7 +60,7 @@ gh api "repos/<owner>/<repo>/pulls/<number>/reviews?per_page=100" \
   --jq '[.[] | select(.user.login == "<自分の login>")] | {submitted: map(select(.state != "PENDING")) | length, pending: map(select(.state == "PENDING")) | map(.id)}'
 ```
 
-作者が自分でない、`headRefOid` が 2 の commit と同じ、`submitted` が 3 未満。3 つとも成り立てば、`pending` の id を使って送信する。head が進んでいたら送信しない。進んだ分を読むか、ユーザーに聞く。
+作者が自分でない、`headRefOid` が 2 の commit と同じ、`submitted` が 3 未満。3 つとも成り立てば、`pending` の id を使って送信する。1 つでも成り立たなければ、review を PENDING のまま残して止まり、ユーザーに聞く。head が進んでいたときも同じだ。review を作り直さず、検証をやり直して送信することもしない。進んだ commit と、増えた差分の要約を報告の 1 行目に書く。
 
 ```bash
 gh api --method POST repos/<owner>/<repo>/pulls/<number>/reviews/<review id>/events -f event=<APPROVE|REQUEST_CHANGES|COMMENT>
@@ -93,4 +93,4 @@ gh api --method POST repos/<owner>/<repo>/pulls/<number>/reviews/<review id>/eve
 
 ## 報告
 
-1 行目は、ユーザーに決めてほしいことがあればそれを書く。なければ、判定と、送信したか PENDING で止めたかを書く。続けて、review の URL、証拠の場所、読ませたモデル（`playbooks/review-panel.md` の最後の 1 行）、検証した commit を書く。review の文面について言われたこと（長い、短い、読みにくい）は、`playbooks/reflect.md` の「毎回の記録」に残す。
+1 行目は、ユーザーに決めてほしいことがあればそれを書く。なければ、判定と、送信したか PENDING で止めたかを書く。続けて、7 の verdict block を省かずに載せ、そのあとに review の URL、証拠の場所、読ませたモデル（`playbooks/review-panel.md` の最後の 1 行）、検証した commit を書く。review の文面について言われたこと（長い、短い、読みにくい）は、`playbooks/reflect.md` の「毎回の記録」に残す。

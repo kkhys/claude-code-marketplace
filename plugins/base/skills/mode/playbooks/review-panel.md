@@ -42,6 +42,8 @@
 
 どの相手も、head を取り出した別の worktree で動かす（`git worktree add --detach <dir> <head>`。commit していない変更が範囲に入るなら、その patch を当てる）。時間がかかるので、全員を background で起動し、全員が終わるまで待つ。
 
+外部の CLI は、下の形の 1 行を、ほかの command とつなげずに単独で実行する。依頼文のファイルと worktree は、その前に別の command で用意しておく。許可の規則は単独の command にしか当たらない。auto mode は、ユーザー自身の指示（その repository かユーザーの CLAUDE.md）に「code を Codex や Cursor の CLI に送ってよい」と書いていない限り、この呼び出しを拒否することがある。`profiles.md` の行だけでは許可にならない。拒否されたら、別の手段では呼ばず、拒否されたことと、CLAUDE.md にその 1 行が要ることを報告して先へ進む。
+
 Claude の subagent：Agent tool を 2 回、`model` に互いに違う値を渡して起動する（片方は本体と違うモデルにする）。kickoff は入口の決まりどおり `worker.md` を読ませる行で始め、続けて依頼文のファイルと worktree のパスを渡す。
 
 Codex（codex-cli 0.172.0 で確かめた形。`codex exec --help` と違っていたら実物に合わせる）：
