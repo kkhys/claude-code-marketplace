@@ -56,15 +56,15 @@ A technique one playbook step needs, with no script, is a tool: one file in `ski
 
 **Skills** (`skills/*/SKILL.md`). The keys are on the skills page of the Claude Code docs; how each takes effect is in `plugins/base/skills/mode/references/skill-mechanics.md`. What this plugin fixes, and `scripts/test-skill-frontmatter.sh` checks:
 
-- `name` is the directory. `description` leads with the primary use and `when_to_use` carries the trigger phrases; together they are cut at 1,536 characters and aim at 300 here
-- No `model` and no `effort`: a skill's model applies only when the user types `/name`. A role that needs its own model is an agent
+- `name` is the directory. `description` leads with the primary use and `when_to_use` carries the trigger phrases; together they aim at 300 characters
+- No `model` and no `effort`. A role that needs its own model is an agent
 - `disable-model-invocation: true` on `mode` alone; no `user-invocable: false`, no `context: fork`
-- `allowed-tools` pre-approves tools and restricts nothing: a narrow YAML list, never `Bash(*)`
-- The body stays under 500 lines and opens with the rules that must survive a compaction, which keeps only the head of an invoked skill
+- `allowed-tools` is a narrow YAML list, never `Bash(*)`
+- The body stays under 500 lines and opens with the rules that must survive a compaction
 
 **Hooks** (`hooks/hooks.json`). Events and handler fields are on the hooks page of the docs. Here: exec form (`command` + `args`, no shell) unless a pipe or a redirect is needed, and a handler stays synchronous when its output has to reach the same turn.
 
-**Agents**. An agent lives under the skill that dispatches it (`skills/{skill}/agents/*.md`) and is registered by listing its file in the manifest's `agents` array, which replaces the default scan of `agents/` at the plugin root. Whatever the file's location, the agent is addressed as `{plugin}:{agent-name}`, so names stay unique across the plugin. A plugin agent ignores `hooks`, `mcpServers` and `permissionMode`. Every agent lists its `tools` and has a `maxTurns`; only the verifier names a `model` and an `effort`.
+**Agents**. An agent lives under the skill that dispatches it (`skills/{skill}/agents/*.md`) and is registered by listing its file in the manifest's `agents` array, which replaces the default scan of `agents/` at the plugin root. Whatever the file's location, the agent is addressed as `{plugin}:{agent-name}`, so names stay unique across the plugin. Every agent lists its `tools` and has a `maxTurns`; only the verifier names a `model` and an `effort`.
 
 ## Common Commands
 
@@ -113,7 +113,7 @@ bash plugins/base/scripts/test-cleanup-merged-branches.sh
 # Frontmatter stripping, the non-blocking failure, the reflect reminder, the line added after a compaction, the 9,000-character and 150-line budgets, the existence of every file the entry skill points at and the listing of every playbook and tool, the stop line at the head of every playbook that opens a PR, the shipping step after every watch, what shipping.md must never lose (the owner check first, no cloud thread, the merge tied to the head and read back, no merge without checks, 30 lines), the verifier's frontmatter and its registration, the threshold table of profiles.md against the documents that use each number, the merge rule on the first line of profiles.md, every path into another skill, the verifier line after shipping, renovate's owner check and the verdict block's headings, for the SessionStart hook that loads the mode skill
 bash plugins/base/scripts/test-load-mode-skill.sh
 
-# Frontmatter of every skill and agent: the name rules, no model or effort in a skill, disable-model-invocation on mode alone, tools and a turn limit on every agent, the hook's exec form and timeout
+# Frontmatter of every skill and agent: the name rules, no model or effort in a skill, disable-model-invocation on mode alone, tools and a turn limit on every agent
 bash plugins/base/scripts/test-skill-frontmatter.sh
 
 # The entry skill's scripts: the append-only decision log row (log.sh), the fixed paths of a run's progress note, log and transcript (run-paths.sh), the progress note's fixed headings, kept sections, 20-line limit and --clear (progress-note.sh), the headings and length of a PR body written without a template (check-pr-body.sh), and the fixed names, the attribution line, the one trailing newline, the unchanged-means-nothing-sent rule and the two exit codes of the artifact publish, against a gh stub (publish-artifact.sh)

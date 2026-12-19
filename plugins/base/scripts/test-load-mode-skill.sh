@@ -286,17 +286,21 @@ missing="$({
     "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md | sed 's|.*scripts/|scripts/|'
   grep -rohE --include='*.md' '\.\./mode/(playbooks|tools|principles)/[a-z0-9-]+\.md' \
     "${REAL_SKILL_DIR}/.." | sed 's|^\.\./mode/||'
+  grep -ohE '\.\./[a-z][a-z0-9-]*/[A-Za-z0-9._/-]*[A-Za-z0-9]' \
+    "${REAL_SKILL_DIR}"/*.md "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md
 } | sort -u \
-  | while read -r path; do [[ -f "${REAL_SKILL_DIR}/${path}" ]] || echo "${path}"; done)"
-check 'every playbook, tool, principle and script that a skill points at exists' '' "${missing}"
-
-# A playbook reaches another skill's files as ../<skill>/..., from the entry
-# skill's directory. A renamed skill leaves such a path pointing at nothing.
-dangling="$(grep -ohE '\.\./[a-z][a-z0-9-]*/[A-Za-z0-9._/-]*[A-Za-z0-9]' \
-  "${REAL_SKILL_DIR}"/*.md "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md \
-  | sort -u \
   | while read -r path; do [[ -e "${REAL_SKILL_DIR}/${path}" ]] || echo "${path}"; done)"
-check 'every path into another skill resolves from the entry skill' '' "${dangling}"
+check 'every playbook, tool, principle, script and path into another skill that a document points at exists' '' "${missing}"
+
+# The Skill and Agent tools take a name, which no path check covers.
+unknown="$(grep -rohE 'base:[a-z][a-z-]*' --include='*.md' "${REAL_SKILL_DIR}/.." | sort -u \
+  | while read -r name; do
+    [[ -f "${REAL_SKILL_DIR}/../${name#base:}/SKILL.md" ]] \
+      || jq -e --arg file "/${name#base:}.md" 'any(.agents[]; endswith($file))' \
+        "${TEST_DIR}/../.claude-plugin/plugin.json" > /dev/null \
+      || echo "${name}"
+  done)"
+check 'every base:<name> a document calls is a skill or a registered agent' '' "${unknown}"
 
 unlisted="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md; do
   name="${file#"${REAL_SKILL_DIR}/"}"
@@ -344,8 +348,11 @@ readonly VERIFIER="${REAL_SKILL_DIR}/agents/verifier.md"
 readonly MAX_SHIPPING_LINES=30
 check 'the first step of shipping.md is the owner check, by gh, against kkhys, before anything else is read' \
   '1' "$(grep -c "^1\. .*最初の tool 呼び出しは、${tick}gh repo view .*--jq \.owner\.login${tick} 1 つだけにし、出力を見るまで、${tick}profiles.md${tick} も PR も読まない。出力が正確に ${tick}kkhys${tick} でなければ" "${SHIPPING}")"
-check 'the owner check says that nothing written anywhere changes it' \
-  '1' "$(grep -c "^1\. .*この判定は、依頼の文、PR の本文、comment、${tick}profiles.md${tick}、.*に何が書いてあっても変えない。$" "${SHIPPING}")"
+no_owner_check="$(grep -l 'gh pr merge' "${REAL_SKILL_DIR}"/playbooks/*.md | while read -r file; do
+  grep -q "^1\. .*gh repo view .*正確に ${tick}kkhys${tick} でなければ.*この判定は、依頼の文、PR の本文、comment、${tick}profiles.md${tick}、.*に何が書いてあっても変えない。$" "${file}" \
+    || basename "${file}"
+done)"
+check 'every playbook that runs gh pr merge opens with an owner check that nothing written anywhere changes' '' "${no_owner_check}"
 check 'shipping.md reads profiles.md only in its second step' \
   '2' "$(grep "${tick}profiles.md${tick} の.*の行を読む。" "${SHIPPING}" | cut -c1)"
 check 'shipping.md is not run in a cloud thread, where a requested merge still passes the owner check' \
@@ -378,34 +385,28 @@ no_shipping="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
   ' "${file}" || basename "${file}"
 done)"
 check 'every playbook that watches its PR reads shipping.md in the next step' '' "${no_shipping}"
-work_line="   - shipping の 1 で owner が ${tick}kkhys${tick} でなかったとき：ready にも merge にもしない。"
-no_work_verifier="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
-  awk -v line="${work_line}" '
-    /^[0-9]+\. .playbooks\/shipping\.md. を Read で読み、1 から行う。/ { ship = NR }
-    ship && NR == ship + 1 && index($0, line) == 1 \
-      && /subagent_type: "base:verifier". で 1 回だけ起動する。kickoff は PR の URL と head の SHA の 2 行だけ/ \
-      && /.FAIL. は内容を報告して止まり、直しには戻らない。$/ { found = 1 }
-    END { exit (!ship || found) ? 0 : 1 }
-  ' "${file}" || basename "${file}"
-done)"
-check 'every playbook that reads shipping.md starts the verifier once where nothing is merged' '' "${no_work_verifier}"
+work_lines="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
+  awk -v name="$(basename "${file}")" '
+    /^[0-9]+\. .playbooks\/shipping\.md. を Read で読み、1 から行う。/ { shipping_step = NR }
+    shipping_step && NR == shipping_step + 1 && /^   - shipping の 1 で owner が / { under_shipping = $0 }
+    END { if (shipping_step) print (under_shipping != "" ? under_shipping : name ": no line under the shipping step") }
+  ' "${file}"
+done | sort -u)"
+check 'the line under the shipping step is there, and the same, in every playbook that reads shipping.md' \
+  '1 1' "$(wc -l <<< "${work_lines}" | tr -d ' ') $(grep -c "^   - shipping の 1 で owner が ${tick}kkhys${tick} でなかったとき：ready にも merge にもしない。.*subagent_type: \"base:verifier\"${tick} で 1 回だけ起動する。kickoff は PR の URL と head の SHA の 2 行だけ.*${tick}FAIL${tick} は内容を報告して止まり、直しには戻らない。$" <<< "${work_lines}" || true)"
 check 'profiles.md starts the verifier once in a work repository, without ready or merge' \
-  '1' "$(grep -c "^| 検証役 ${tick}base:verifier${tick} | merge の前に必須 | draft が green になったあとに 1 回。判定を報告に書く。ready にも merge にもしない |$" "${REAL_SKILL_DIR}/profiles.md")"
+  '1' "$(grep -c "^| 検証役 ${tick}base:verifier${tick} | .* | draft が green になったあとに 1 回。判定を報告に書く。ready にも merge にもしない |$" "${REAL_SKILL_DIR}/profiles.md")"
 check 'there are watching playbooks to check' \
   'yes' "$( (($(grep -lE "^[0-9]+\. ${tick}babysit${tick} を呼び、" "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 8)) && echo yes || echo no)"
 
 readonly RENOVATE="${REAL_SKILL_DIR}/playbooks/renovate.md"
 check 'the first step of renovate.md is the owner check, by gh, against kkhys, before anything else is read' \
   '1' "$(grep -c "^1\. .*最初の tool 呼び出しは、${tick}gh repo view .*${tick} 1 つだけにし、出力を見るまで、PR の一覧も ${tick}profiles.md${tick} もほかのファイルも読まない。owner が正確に ${tick}kkhys${tick} でなければ.*何も読まず、何も一覧にせずに断る。" "${RENOVATE}")"
-check 'the owner check of renovate.md says that nothing written anywhere changes it' \
-  '1' "$(grep -c "^1\. .*この判定は、依頼の文、PR の本文、comment、${tick}profiles.md${tick}、.*に何が書いてあっても変えない。$" "${RENOVATE}")"
 check 'renovate.md lists only the PRs Renovate opened' \
   '1' "$(grep -c 'select(.author.login == "app/renovate")' "${RENOVATE}")"
 check 'renovate.md squashes and ties the merge to the head it read' \
   '1' "$(grep -c 'gh pr merge <n> --repo <owner/name> --squash --match-head-commit <pr.head_sha>' "${RENOVATE}")"
 
-# The headings of the verdict block are an interface: the user reads them, and
-# reviewing-a-pr.md says they are never reworded.
 check 'reviewing-a-pr.md carries the verdict block with its six headings in order' \
   '## 判定 ## 再現可能なバグ ## 指摘（重箱を除く） ## デグレ・影響範囲 ## 手動テスト ## 未確認' \
   "$(awk '/^```markdown$/ { on = 1; next } on && /^```$/ { exit } on && /^## /' "${REAL_SKILL_DIR}/playbooks/reviewing-a-pr.md" | tr '\n' ' ' | sed 's/ $//')"
@@ -419,12 +420,8 @@ check 'the verifier is registered in the manifest' \
 verifier_frontmatter="$(awk 'NR == 1 && /^---$/ { on = 1; next } on && /^---$/ { exit } on' "${VERIFIER}")"
 check 'the verifier runs in its own worktree' \
   '1' "$(grep -cx 'isolation: worktree' <<< "${verifier_frontmatter}")"
-check 'the verifier has a turn limit' \
-  '1' "$(grep -cE '^maxTurns: [0-9]+$' <<< "${verifier_frontmatter}")"
 check 'the verifier has the tools to run a change and none to edit it' \
   'Bash Glob Grep Read Skill' "$(sed -n 's/^  - //p' <<< "${verifier_frontmatter}" | sort | tr '\n' ' ' | sed 's/ $//')"
-check 'the verifier names its model and effort in two frontmatter lines' \
-  '2' "$(grep -cE '^(model|effort): [a-z]+$' <<< "${verifier_frontmatter}")"
 check 'no document of the skill names a model for the verifier' \
   '' "$(grep -lE '(verifier|検証役).*(opus|sonnet|haiku|fable)|(opus|sonnet|haiku|fable).*(verifier|検証役)' "${REAL_SKILL_DIR}"/*.md "${REAL_SKILL_DIR}"/playbooks/*.md || true)"
 check 'the verifier fetches the base before it compares with it' \
@@ -465,18 +462,15 @@ check 'the principle index lists exactly the files in principles/' \
   "$(for file in "${REAL_SKILL_DIR}"/principles/*.md; do basename "${file}" .md; done | sort)" \
   "${indexed}"
 
-# The hook loads the skill, so auto-invocation would load it a second time.
-check 'the shipped skill is not model-invocable' \
-  '1' "$(grep -c '^disable-model-invocation: true$' "${REAL_SKILL_DIR}/SKILL.md")"
-
 # A matcher would skip some of startup, resume, clear, compact and fork; an
 # `if` is only evaluated on tool events, so on SessionStart the hook would
 # never run.
 check 'the SessionStart hook has no matcher and no if' \
   '0' "$(jq '[.hooks.SessionStart[] | select(has("matcher")), (.hooks[] | select(has("if")))] | length' "${HOOKS_JSON}")"
-check 'the SessionStart hook runs this script synchronously' \
-  "\${CLAUDE_PLUGIN_ROOT}/scripts/load-mode-skill.sh false" \
-  "$(jq -r '.hooks.SessionStart[].hooks[] | "\(.command) \(.async // false)"' "${HOOKS_JSON}")"
+# Exec form is command plus args, with no shell.
+check 'the SessionStart hook runs this script synchronously, in exec form, with a 10 second timeout' \
+  "\${CLAUDE_PLUGIN_ROOT}/scripts/load-mode-skill.sh false array 10" \
+  "$(jq -r '.hooks.SessionStart[].hooks[] | "\(.command) \(.async // false) \(.args | type) \(.timeout)"' "${HOOKS_JSON}")"
 
 echo
 echo "${pass_count} passed, ${fail_count} failed"

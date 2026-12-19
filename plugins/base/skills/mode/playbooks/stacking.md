@@ -1,6 +1,6 @@
 # Stacking
 
-層の切り方はあなたのもの。stack は、1 つの大きな変更を、依存する PR の鎖に分けたものだ。各 PR は自分の層の差分だけを見せる。stack にするかの基準はここにはない。`playbooks/opening-a-pr.md` の「PR」にあり、既定は 1 つの PR だ。レビュアーに要らなかった stack は、得より損が大きい。パスはどれも入口のスキルのディレクトリから。
+層の切り方はあなたのもの。stack は、1 つの大きな変更を、依存する PR の鎖に分けたものだ。各 PR は自分の層の差分だけを見せる。既定は 1 つの PR だ。レビュアーに要らなかった stack は、得より損が大きい。パスはどれも入口のスキルのディレクトリから。
 
 止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 

@@ -14,7 +14,7 @@ review はあなたのもの。ただし相手の code はあなたのもので�
 ## 手順
 
 1. 読む。
-   - `gh pr view <url> --json number,title,body,author,labels,baseRefName,headRefName,headRefOid,reviewRequests` と `gh api user --jq .login`（自分の login）を取る。作者が自分なら、「対象」で一連を集め、`code-review` スキルを Skill tool で PR 番号を対象に呼び（stack は `--stack`。`--comment` と `--fix` は付けず、`max` と `ultra` は使わない）、「review の決まり」で確かめた指摘から「verdict block」を出して終わる。2 と 4 から先は行わず、何も送信しない。
+   - `gh pr view <url> --json number,title,body,author,labels,baseRefName,headRefName,headRefOid,reviewRequests` と `gh api user --jq .login`（自分の login）を取る。作者が自分なら、「対象」で一連を集め、3 を行い、「review の決まり」で確かめた指摘から「verdict block」を出して終わる。2 と 4 から先は行わない。GitHub への投稿は、ユーザーが求めたときだけ `base:post-review` で行う。
    - この手順で review をすでに送ったかを読む（9 の `reviews` の command）。数えるのは、本文が Claude Code のバッジか `[from Claude Code]` で始まる送信済みの review だけだ。ユーザーが画面から返信した comment も、GitHub は同じ login の review として記録する。その review の `commit_id` が今の `headRefOid` と同じなら、review をやり直さず、送り直さず、その review の URL（`html_url`）と判定を報告して終わる。head が進んでいれば「2 回目以降の review」の節で進める。
    - 下の「対象」で stack の一連を集める。「review の決まり」（diff の先を読む、case のある指摘だけを残す）は 3 と 5 で使う。verdict block は 7 まで出さない。
    - 本文に issue やチケットの URL があり、このセッションにその接続（Notion など）があれば、それで仕様を読む。読めなければ「仕様は未確認」と書いて進む。
@@ -28,7 +28,7 @@ review はあなたのもの。ただし相手の code はあなたのもので�
    - 画面の変更は録画する。Agent tool を `subagent_type: "base:qa-recorder"` で起動する。kickoff は、`worker.md` を読ませる行、PR の URL、`--review`、2 の commit、`<入口のスキルのディレクトリ>/../pr-qa` の絶対パス。subagent は録画をアーティファクト `review-verification` に置き、ケースごとの合否と、その number と URL だけを返す。review には触らない。
    - 画面の変更でなければ、実行した command と結果を `artifact-templates.md` の型でファイルに書き、`bash <入口のスキルのディレクトリ>/scripts/publish-artifact.sh <PR の URL> review-verification <file> --commit <2 の commit>` で出す。
    - どちらも、返った URL を 8 の本文の `Evidence` に置く。置けなかったとき（script が 2 で終わった、subagent が `BLOCKED: publish` を返した）は、`playbooks/review-format.md` の「証拠の置き場」の、アーティファクトが使えないときの形にする。
-7. 下の「verdict block」を書く。見出しは一字一句変えない。この block は最後の報告にもそのまま載せる。bot が起動した session では、最後の message しか人に届かない。
+7. 下の「verdict block」を書く。この block は最後の報告にもそのまま載せる。bot が起動した session では、最後の message しか人に届かない。
 8. PENDING の review を作る。自分の PENDING の review がこの PR にすでにあれば（9 の `reviews` の読み方で分かる）、先に片づける。本文に Claude Code のバッジがあるものは前回のこの手順の残りなので、`gh api --method DELETE repos/<owner>/<repo>/pulls/<number>/reviews/<id>` で消し、消したことを報告に書く。バッジのないものはユーザーが書きかけた下書きなので、触らずに止まって聞く。`playbooks/review-format.md` を読んで文面を作り、Skill tool で `base:post-review` を呼んで投稿する。本文に判定と確かめた範囲、指摘は行ごとの comment。録画をアーティファクトに置けなかったときだけ、このあとで `bash <入口のスキルのディレクトリ>/../pr-qa/scripts/place-qa-review.sh` で、review の本文に録画を置く。順番は変えられない。GitHub は 1 人に PENDING の review を PR ごとに 1 つしか許さず、投稿の script は新しく作るからだ。
 9. 送信するかを決める（次の節）。
 10. worktree を消す（`git worktree remove <dir>`）。2 で clone したなら、それも消す。
@@ -156,8 +156,6 @@ approve 相当 / 要修正 — 決め手を 1 行
 - デグレ には、diff が触る既存の振る舞いと、それがまだ成り立つかを書く。feature flag の裏にあるなら、flag のない tenant に何が見えるかを書く。PR が production に向けて merge されるなら、何が production に届くかを書く。安全の根拠の事実を 1 つ挙げ、動かして確かめたのか、行を指しただけなのかを書く。
 - 手動テスト：レビュアーが確かめる振る舞い 1 つにつき checkbox 1 つ、1 行ずつ、1〜3 項目。click で済むなら console は使わない。
 - 未確認 には、重要なのに読めなかったもの、動かせなかったものを書く。別の repository にある caller、production の data が要る経路など。もっと読めば確かめられた finding を、ここに隠してはならない。
-
-自分の PR では、GitHub への投稿は、ユーザーが求めたときだけ行う。そのときは `base:post-review` が 指摘 の項目を運ぶ。
 
 ## 報告
 
