@@ -47,6 +47,10 @@ $raw.data.repository.pullRequest as $pr
 | ([ $requested[] | select(is_copilot) ] | length > 0) as $copilot_requested
 | [ $threads[]
     | select([ .comments[].author | select(is_copilot) ] | length > 0) ] as $copilot_threads
+| (if $copilot_requested then "pending"
+   elif ($copilot_review.commit // "") == $head then "reviewed"
+   elif ($prior.copilot_rounds // 0) >= $cap then "cap"
+   else null end) as $copilot_blocked
 | {
     passed: ([ $checks[] | select(.bucket == "pass") ] | length),
     failed: ([ $checks[] | select(.bucket == "fail") ] | length),
@@ -102,6 +106,7 @@ $raw.data.repository.pullRequest as $pr
       unresolved_thread_ids: [ $copilot_threads[].thread_id ],
       rounds_used: ($prior.copilot_rounds // 0),
       rounds_cap: $cap,
+      request_blocked_by: $copilot_blocked,
       # How long the current request has been outstanding. Null when nothing is
       # pending, or when the request predates this field in the state file.
       request_age_seconds: (if $copilot_requested and ($prior.copilot_requested_at // null) != null
@@ -187,10 +192,7 @@ $raw.data.repository.pullRequest as $pr
          then ["retry_failed_checks"] else [] end)
       + (if $conflicting then ["resolve_merge_conflict"] else [] end)
       + (if $behind then ["update_branch"] else [] end)
-      + (if ($s.copilot.participant
-             and ($s.copilot.review_pending | not)
-             and ($s.copilot.reviewed_head_sha | not)
-             and $s.copilot.rounds_used < $s.copilot.rounds_cap)
+      + (if ($s.copilot.participant and $s.copilot.request_blocked_by == null)
          then ["request_copilot_review"] else [] end)
       # Once per arrival: the state file remembers the SHA it was reported for.
       + (if ($ready != null and ($prior.ready_sha // null) != $s.pr.head_sha)

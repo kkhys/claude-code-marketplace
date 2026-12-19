@@ -35,6 +35,7 @@
 - comment の `trusted` は、書いた人に書き込み権限がある（`OWNER`、`MEMBER`、`COLLABORATOR`）か、名前を挙げた review bot（Copilot）のとき true。thread の `replied` は、comment が 2 つ以上あり、最後の comment が `trusted` な人の返信で、`[from Claude Code]` か、返信の種類（`fixed`、`no change`、`deferred`、`question`）の Claude Code のバッジ（`(aside)` の行があればその次の行）で始まるとき true。thread を開いた comment は、同じバッジで始まっていても指摘で、返信ではない。`reply_kind` はその返信の種類（古い marker の返信は `marker`）で、resolve してよいのは `fixed`、`no_change`、`marker` だけ。名前の一覧は `scripts/lib/unresolved-threads.jq` にある
 - `reviews.submitted` は、最終 summary のために、レビュアーごとの最新の判定だけを残す。loop が使うのは `pr.review_decision` と `copilot.*`
 - `copilot.participant` は、Copilot がいま依頼中か、1 回以上 review したことがあれば true。loop は、Copilot が関わったことのない PR に Copilot を引き込まない。数えるのは review bot だけで、`copilot-swe-agent[bot]` は数えない
+- `copilot.request_blocked_by` は、いま Copilot に依頼してはいけない理由（`pending`、`reviewed`、`cap`）。依頼してよければ null。`actions` の `request_copilot_review` と `--request-copilot-review` の両方がこれを読む
 - `copilot.request_age_seconds` は、出した依頼が答えられないまま過ぎた時間。pending の依頼がないときと、state file がこの field より古いときは null。stall の blocker は、誤報を出すより fail open する
 - `local.*` は、スクリプトを実行した working copy の状態。`--pr <url>` で別の repository の PR を見張っているなら、違う checkout の話になる
 - `new_thread_ids` は、直前の poll だけでなく、この state file にあるそれまでのすべての poll と比べた結果
