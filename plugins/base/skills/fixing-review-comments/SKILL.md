@@ -85,7 +85,7 @@ project の test suite と linter を実行し、失敗を直してから進む�
 
 ## 4. 返信する
 
-扱った thread ごとに、日本語 1 文で返信する。何を変えたかを、レビュアーが diff を読まずに確かめられるほど具体的に書き、commit があればその link を付ける。変更が不要だった comment には、その証拠を書く。plan で `返信済み` だった thread と、ユーザーの判断を待つ thread には返信しない。
+返信の前に `${CLAUDE_SKILL_DIR}/references/reply-format.md` を Read で読み、その形で書く。扱った thread を fixed、no change、deferred、question のどれかに決め、バッジの行、空行、2 文以内の文で返信する。何を変えたかを、レビュアーが diff を読まずに確かめられるほど具体的に書き、commit の link を付ける。変更が不要だった comment には、その証拠を書く。plan で `返信済み` だった thread と、ユーザーの判断を待つ thread には返信しない。push が済んでから返信する。
 
 ```bash
 COMMIT_URL="$(gh api "repos/$(gh repo view --json nameWithOwner -q '.nameWithOwner')/commits/$(git rev-parse HEAD)" --jq '.html_url')"
@@ -99,16 +99,17 @@ bash "${CLAUDE_SKILL_DIR}/scripts/reply-to-review-threads.sh" /path/to/replies.j
 
 ```json
 {
+  "attribution": "badge",
   "replies": [
     {
       "thread_id": "<plan の thread_id>",
-      "body": "<COMMIT_URL> で修正しました。[具体的な修正内容]"
+      "body": "![Claude Code fixed](https://img.shields.io/badge/Claude_Code-fixed-2ea44f?style=flat-square)\n\n[<短い SHA>](<COMMIT_URL>) で修正しました。<具体的な修正内容を 1 文>"
     }
   ]
 }
 ```
 
-`[from Claude Code]` はスクリプトが各返信の先頭に付けるので、body には書かない。
+`"attribution": "badge"` があると、スクリプトは Claude Code のバッジの行で始まる返信に `[from Claude Code]` を付けない。バッジがその代わりになる。バッジのない返信には、今までどおり先頭に付ける。返信が 2 文を超えるか、バッジと文が同じ行にあると、スクリプトは何も投稿せずに失敗する。挙げられた返信を削って、やり直す。
 
 ## 5. resolve する
 
@@ -126,6 +127,6 @@ bash "${CLAUDE_SKILL_DIR}/scripts/resolve-pr-comments.sh" PRRT_kwDOAbc123 PRRT_k
   ```
 
 - thread ID を明示された：確認なしで実行する。
-- `babysitting-pr` から呼ばれた：この回に直して返信した thread と、plan で `返信済み` だった thread の ID を渡す。確認は要らない。
+- `babysitting-pr` から呼ばれた：この回に fixed か no change で返信した thread と、plan で `返信済み` のうち `reply_kind` が `fixed`、`no_change`、`marker` の thread の ID を渡す。deferred と question の thread は、この回のものも前の回のものも、開いたままにする。確認は要らない。
 
 スクリプトの summary を報告し、resolve に失敗した thread があればエラーの詳細を見せる。

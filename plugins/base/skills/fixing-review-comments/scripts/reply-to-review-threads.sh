@@ -4,11 +4,17 @@ set -euo pipefail
 # Reply to GitHub PR review threads in bulk.
 # Usage: reply-to-review-threads.sh <replies.json>
 #
-# Payload: { replies: [{ thread_id: string, body: string }] }
+# Payload: { attribution?: "badge", replies: [{ thread_id: string, body: string }] }
+#
+# Every reply goes through scripts/lib/review-format.py first: it adds the blank
+# lines the format asks for and refuses the whole batch when a reply is longer
+# than two sentences or breaks a rule of the look, naming the reply.
 #
 # Every reply is prefixed with an attribution marker (scripts/lib/attribution.jq)
 # so reviewers can tell an agent's reply from the user's own. It is applied here
-# rather than left to the caller so it cannot be forgotten.
+# rather than left to the caller so it cannot be forgotten. With
+# `attribution: "badge"`, a reply that opens with a badge line is left without
+# the marker: the badge names the agent.
 #
 # Exits non-zero when any reply failed to post, so a caller can tell a clean
 # run from a partial one.
@@ -56,16 +62,24 @@ if [[ "${REPLY_COUNT}" -eq 0 ]]; then
   exit 0
 fi
 
+if ! CHECKED="$(python3 "${LIB_DIR}/review-format.py" replies "${PAYLOAD_FILE}")"; then
+  echo "Error: a reply breaks the reply format (listed above); nothing was posted. Cut the text and run again" >&2
+  exit 1
+fi
+readonly CHECKED
+
 echo "Replying to ${REPLY_COUNT} thread(s)..."
 
 success=0
 failed=0
 
 for i in $(seq 0 $(( REPLY_COUNT - 1 ))); do
-  thread_id="$(jq -r ".replies[$i].thread_id" "${PAYLOAD_FILE}")"
+  thread_id="$(jq -r ".replies[$i].thread_id" <<< "${CHECKED}")"
   body="$(jq -r -L "${LIB_DIR}" --argjson i "${i}" \
-    'include "attribution"; .replies[$i].body | attribute' \
-    "${PAYLOAD_FILE}")"
+    'include "attribution";
+     (.attribution == "badge") as $by_badge
+     | .replies[$i] | if $by_badge and .badged then .body else (.body | attribute) end' \
+    <<< "${CHECKED}")"
 
   # Capture stderr only: the failure reason (already-resolved thread, rate
   # limit, bad ID) is the part the caller needs to act on.

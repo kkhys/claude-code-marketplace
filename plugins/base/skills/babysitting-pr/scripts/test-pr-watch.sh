@@ -255,6 +255,29 @@ expect 'a resolved thread is ignored' \
   "$(jq --argjson t "$(copilot_thread)" '.reviewThreads.nodes += [($t | .isResolved = true)]' <<< "${BASE}")" \
   '[.reviews.unresolved_thread_count, .ready]' '[0,"mergeable"]'
 
+# A replied thread is resolved, not answered again; the watcher reads the
+# marker or the badge that took its place, and only from someone it trusts.
+reply_thread() {
+  jq --arg association "$1" --arg body "$2" '.comments.nodes += [{
+    author: { login: "kkhys" }, authorAssociation: $association, body: $body,
+    url: "https://example.test/c2", createdAt: "2026-08-04T00:05:00Z",
+    pullRequestReview: { state: "SUBMITTED" }
+  }]' <<< "$(copilot_thread)"
+}
+readonly FIXED_BADGE='![Claude Code fixed](https://img.shields.io/badge/Claude_Code-fixed-2ea44f?style=flat-square)'
+
+expect 'a thread ending in a reply that opens with the Claude Code badge is replied' \
+  "$(jq --argjson t "$(reply_thread OWNER "${FIXED_BADGE}"$'\n\n修正しました。')" '.reviewThreads.nodes += [$t]' <<< "${BASE}")" \
+  '.reviews.threads[0].replied' 'true'
+
+expect 'an aside line before the badge does not hide the reply' \
+  "$(jq --argjson t "$(reply_thread OWNER $'(aside)\n\n'"${FIXED_BADGE}"$'\n\n修正しました。')" '.reviewThreads.nodes += [$t]' <<< "${BASE}")" \
+  '.reviews.threads[0].replied' 'true'
+
+expect 'the badge typed by someone without write access does not mark a thread replied' \
+  "$(jq --argjson t "$(reply_thread NONE "${FIXED_BADGE}"$'\n\n修正しました。')" '.reviewThreads.nodes += [$t]' <<< "${BASE}")" \
+  '.reviews.threads[0].replied' 'false'
+
 # Regression: a partial GraphQL response (null pullRequest) used to crash the
 # derivation with "Cannot iterate over null" and kill the watch loop.
 expect 'a null pullRequest yields an empty snapshot instead of a jq crash' \
@@ -511,6 +534,17 @@ case "${1:-} ${2:-}" in
     fi
     cat "${fixture}"
     ;;
+  # The Copilot review request that carries an effort; refused on demand.
+  "api --method")
+    printf '%s\n' "$*" >> "${dir}/effort-calls.log"
+    if [[ "${GH_STUB_EFFORT_RC:-0}" != "0" ]]; then
+      printf '{"message":"Review effort is not available","failure_reason":"INVALID_REVIEW_EFFORT"}\n'
+      printf 'gh: Review effort is not available (HTTP 422)\n' >&2
+      exit 1
+    fi
+    printf '{"node_id":"N","state":"PENDING"}\n'
+    ;;
+  "pr edit") ;;
   "event subscription")
     if [[ "$3" == "create" ]]; then
       printf '{"id":"sub_1","expiresAt":"2099-01-01T00:00:00.123456789Z"}\n'
@@ -641,6 +675,43 @@ check 'the third failed read in a row ends it with an error and no snapshot' \
 WAIT_TIMEOUT=1 GH_STUB_LISTEN_RC=8 run_wait "${BASE}"
 check 'no change before the deadline returns timed_out, still not terminal' \
   '[true,null,[]]' "$(jq -c '[.timed_out, .terminal, .changed]' "${WAIT_DIR}/out.json")"
+
+# --- Copilot review request ---------------------------------------------------
+
+# shellcheck disable=SC2030,SC2031,SC2034  # read by action_request_copilot_review from the sourced script
+run_request() {
+  wait_setup "${BASE}"
+  rm -f "${WAIT_DIR}/effort-calls.log"
+  (
+    PATH="${STUB_PATH}"
+    export GH_STUB_DIR="${WAIT_DIR}"
+    owner=o repo=r pr_number=1 pr_url='https://github.com/o/r/pull/1'
+    state_file="${WAIT_DIR}/state.json"
+    copilot_effort="${1:-}"
+    load_state
+    action_request_copilot_review
+  ) > "${WAIT_DIR}/out.json" 2> "${WAIT_DIR}/err.txt"
+}
+
+run_request adaptive
+check 'an effort goes to the review request endpoint, and the plain request is not sent' \
+  'api --method POST repos/o/r/pulls/1/copilot-code-review -f review_effort=adaptive, 0 plain' \
+  "$(cat "${WAIT_DIR}/effort-calls.log"), $(calls 'pr edit') plain"
+check 'the request reports the effort it used and counts one round' \
+  '["adaptive",1,1]' \
+  "$(jq -c --slurpfile state "${WAIT_DIR}/state.json" '[.effort, .rounds_used, $state[0].copilot_rounds]' "${WAIT_DIR}/out.json")"
+
+GH_STUB_EFFORT_RC=1 run_request adaptive
+check 'a refused effort falls back to the plain request, which still counts one round' \
+  '[null,1], 1 plain' "$(jq -c '[.effort, .rounds_used]' "${WAIT_DIR}/out.json"), $(calls 'pr edit') plain"
+check 'the refusal is explained on stderr in exactly one line' \
+  '1 Notice: Copilot review effort adaptive was refused (gh: Review effort is not available (HTTP 422)); requesting with the default effort.' \
+  "$(wc -l < "${WAIT_DIR}/err.txt" | tr -d ' ') $(cat "${WAIT_DIR}/err.txt")"
+
+run_request
+check 'without an effort only the plain request is sent' \
+  '[null,1], 1 plain, 0 with effort' \
+  "$(jq -c '[.effort, .rounds_used]' "${WAIT_DIR}/out.json"), $(calls 'pr edit') plain, $(calls 'api --method') with effort"
 
 # Stopping the watch (TaskStop sends TERM) must not leave a listener or a
 # subscription behind: each account has a limited number of them.

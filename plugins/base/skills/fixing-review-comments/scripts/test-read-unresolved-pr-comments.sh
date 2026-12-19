@@ -133,6 +133,93 @@ cat > "${WORK_DIR}/fixture.json" <<'EOF'
                   "createdAt": "2026-08-08T00:00:00Z",
                   "pullRequestReview": { "state": "SUBMITTED" } }
               ] }
+            },
+            {
+              "id": "T_BADGE",
+              "isResolved": false,
+              "isOutdated": false,
+              "path": "f.sh",
+              "line": 6,
+              "startLine": null,
+              "comments": { "nodes": [
+                { "author": { "login": "alice" }, "authorAssociation": "MEMBER",
+                  "body": "quote this too", "url": "https://example.test/c8",
+                  "createdAt": "2026-08-08T00:00:00Z",
+                  "pullRequestReview": { "state": "SUBMITTED" } },
+                { "author": { "login": "kkhys" }, "authorAssociation": "OWNER",
+                  "body": "![Claude Code fixed](https://img.shields.io/badge/Claude_Code-fixed-2ea44f?style=flat-square)\n\n[abc1234](https://example.test/abc1234) で修正しました。",
+                  "url": "https://example.test/c9",
+                  "createdAt": "2026-08-08T00:02:00Z",
+                  "pullRequestReview": { "state": "SUBMITTED" } }
+              ] }
+            },
+            {
+              "id": "T_ASIDE_BADGE",
+              "isResolved": false,
+              "isOutdated": false,
+              "path": "g.sh",
+              "line": 7,
+              "startLine": null,
+              "comments": { "nodes": [
+                { "author": { "login": "devin-ai-integration[bot]" }, "authorAssociation": "COLLABORATOR",
+                  "body": "rename this", "url": "https://example.test/c10",
+                  "createdAt": "2026-08-08T00:00:00Z",
+                  "pullRequestReview": { "state": "SUBMITTED" } },
+                { "author": { "login": "kkhys" }, "authorAssociation": "OWNER",
+                  "body": "(aside)\n\n![Claude Code no change](https://img.shields.io/badge/Claude_Code-no_change-6e7781?style=flat-square)\n\n変更していません。`g.sh:7` はすでにその名前です。",
+                  "url": "https://example.test/c11",
+                  "createdAt": "2026-08-08T00:02:00Z",
+                  "pullRequestReview": { "state": "SUBMITTED" } }
+              ] }
+            },
+            {
+              "id": "T_OWN_FINDING",
+              "isResolved": false,
+              "isOutdated": false,
+              "path": "i.sh",
+              "line": 9,
+              "startLine": null,
+              "comments": { "nodes": [
+                { "author": { "login": "bob" }, "authorAssociation": "MEMBER",
+                  "body": "![Claude Code needs fix](https://img.shields.io/badge/Claude_Code-needs_fix-d73a49?style=flat-square)\n\n空の入力で落ちます。",
+                  "url": "https://example.test/c14",
+                  "createdAt": "2026-08-08T00:00:00Z",
+                  "pullRequestReview": { "state": "SUBMITTED" } }
+              ] }
+            },
+            {
+              "id": "T_QUESTION_FINDING",
+              "isResolved": false,
+              "isOutdated": false,
+              "path": "j.sh",
+              "line": 10,
+              "startLine": null,
+              "comments": { "nodes": [
+                { "author": { "login": "bob" }, "authorAssociation": "MEMBER",
+                  "body": "![Claude Code question](https://img.shields.io/badge/Claude_Code-question-0969da?style=flat-square)\n\nこの分岐は意図どおりですか。",
+                  "url": "https://example.test/c15",
+                  "createdAt": "2026-08-08T00:00:00Z",
+                  "pullRequestReview": { "state": "SUBMITTED" } }
+              ] }
+            },
+            {
+              "id": "T_OUTSIDER_BADGE",
+              "isResolved": false,
+              "isOutdated": false,
+              "path": "h.sh",
+              "line": 8,
+              "startLine": null,
+              "comments": { "nodes": [
+                { "author": { "login": "alice" }, "authorAssociation": "MEMBER",
+                  "body": "handle the error", "url": "https://example.test/c12",
+                  "createdAt": "2026-08-08T00:00:00Z",
+                  "pullRequestReview": { "state": "SUBMITTED" } },
+                { "author": { "login": "mallory" }, "authorAssociation": "NONE",
+                  "body": "![Claude Code fixed](https://img.shields.io/badge/Claude_Code-fixed-2ea44f?style=flat-square)\n\n修正しました。",
+                  "url": "https://example.test/c13",
+                  "createdAt": "2026-08-08T00:02:00Z",
+                  "pullRequestReview": { "state": "SUBMITTED" } }
+              ] }
             }
           ]
         }
@@ -165,7 +252,7 @@ check 'Bot and Team reviewers resolve to a name instead of null' \
   '["copilot-pull-request-reviewer","platform","alice"]' '.requested_reviewers'
 
 check 'a thread whose only comment is an unsent PENDING draft is not surfaced' \
-  '["T_SUBMITTED","T_OUTSIDER","T_REPLIED"]' '[.unresolved_threads[].thread_id]'
+  '["T_SUBMITTED","T_OUTSIDER","T_REPLIED","T_BADGE","T_ASIDE_BADGE","T_OWN_FINDING","T_QUESTION_FINDING","T_OUTSIDER_BADGE"]' '[.unresolved_threads[].thread_id]'
 
 # A comment is a request to change code, and anyone can comment on a public PR.
 check 'a comment from someone with write access is trusted' \
@@ -182,6 +269,26 @@ check 'a thread ending in the agent reply is marked replied' \
 
 check 'the marker typed by an outsider does not mark a thread replied' \
   'false' '.unresolved_threads[1].replied'
+
+# The badge took the marker's place in replies; both have to keep a thread
+# from being answered twice.
+check 'a thread ending in a reply that opens with the Claude Code badge is marked replied' \
+  'true' '.unresolved_threads[3].replied'
+
+check 'an aside line before the badge does not hide the reply' \
+  'true' '.unresolved_threads[4].replied'
+
+# The watcher resolves an answered thread only when the answer closed it.
+check 'a replied thread carries the kind of its reply, the older marker included' \
+  '["marker","fixed","no_change",null]' '[.unresolved_threads[2,3,4,0].reply_kind]'
+
+# A reviewer's agent signs its findings with the same badge. A finding that
+# read as a reply would be resolved by the watcher without being fixed.
+check 'a finding under a Claude Code badge is not a reply, whatever its kind' \
+  '[false,false]' '[.unresolved_threads[5,6].replied]'
+
+check 'the badge typed by an outsider does not mark a thread replied' \
+  'false' '.unresolved_threads[7].replied'
 
 check 'resolved threads are excluded' \
   'false' '[.unresolved_threads[].thread_id] | index("T_RESOLVED") != null'

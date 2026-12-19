@@ -120,6 +120,8 @@ SOFTWARE.
   - `plugins/base/skills/mode/tools/no-comments.md` — from `skills/no-comments/SKILL.md`
   - `plugins/base/skills/mode/agents/comment-reviewer.md` — from `skills/no-comments/references/comment-sicko.md` (the same text as `agents/comment-sicko.md`)
   - `plugins/base/skills/mode/worker.md` — the rules-for-subagents file read from the first line of a kickoff is adapted from `skills/poteto-mode/worker.md`; the rules themselves are this project's own
+  - `plugins/base/skills/mode/playbooks/review-panel.md` — from `skills/interrogate/SKILL.md`: the brief to the adversaries, the rerun-to-verify rule and the report are kept; the arena fan-out becomes a table that picks Claude subagents or external CLIs by repository owner and by change, and the CLI invocations are this project's own
+  - `plugins/base/skills/fixing-review-comments/references/reply-format.md` — the triage before replying (fix, dismiss, ask), push before the reply cites the commit, a concrete disproof for a dismissal, and never dismissing billing, data, auth or security findings are adapted from `skills/poteto-mode/playbooks/babysit.md` and `skills/poteto-mode/references/bugbot-triage.md`; the badge, the four kinds and the wording are this project's own
   - `plugins/base/skills/mode/playbooks/opening-a-pr.md` — the playbook-under-the-entry-skill shape and the PR body (`## Why`, `## What changed`, `## Scope`, `## Tradeoffs`, `## Blast Radius`, `## Verification`, under 40 lines, empty headings dropped) are adapted from `skills/poteto-mode/playbooks/opening-a-pr.md`; the branch, commit, title, draft and stack rules are this project's own
 
 ```

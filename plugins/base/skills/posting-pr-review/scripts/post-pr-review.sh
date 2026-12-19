@@ -4,13 +4,20 @@ set -euo pipefail
 # Post a PENDING review to a GitHub PR.
 # Usage: post-pr-review.sh <payload.json>
 #
-# Payload: { body: string, comments: [{ path, line, body, side?, start_line?, start_side? }] }
+# Payload: { body: string, attribution?: "badge",
+#            comments: [{ path, line, body, side?, start_line?, start_side? }] }
 # Review is always created in PENDING state (event field is intentionally omitted).
+#
+# The summary and every comment go through scripts/lib/review-format.py first:
+# it adds the blank lines the format asks for and refuses the whole review when
+# a text is too long or breaks a rule of the look, naming the text.
 #
 # The review summary and every comment are prefixed with an attribution marker
 # (scripts/lib/attribution.jq) so the PR author can tell agent-authored feedback
 # from a human reviewer's. It is applied here rather than left to the caller so
-# it cannot be forgotten.
+# it cannot be forgotten. With `attribution: "badge"` the badges name the agent
+# instead, which only holds when the summary and every comment carry one;
+# otherwise the marker is used as before.
 
 readonly PAYLOAD_FILE="${1:?Usage: post-pr-review.sh <payload.json>}"
 
@@ -50,24 +57,37 @@ fi
 COMMENT_COUNT="$(jq '.comments | length' "${PAYLOAD_FILE}")"
 readonly COMMENT_COUNT
 
+if ! CHECKED="$(python3 "${LIB_DIR}/review-format.py" review "${PAYLOAD_FILE}")"; then
+  echo "Error: the review breaks the review format (listed above); nothing was posted. Cut or fold the text and run again" >&2
+  exit 1
+fi
+readonly CHECKED
+
+BY_BADGE="$(jq '.attribution == "badge" and .badged' <<< "${CHECKED}")"
+readonly BY_BADGE
+if [[ "${BY_BADGE}" == "false" && "$(jq -r '.attribution // ""' <<< "${CHECKED}")" == "badge" ]]; then
+  echo "Notice: attribution \"badge\" needs a badge in the summary and in every comment; the marker is used instead" >&2
+fi
+
 # shellcheck source=../../../scripts/lib/gh-context.sh disable=SC1091  # CI runs shellcheck without -x
 source "${LIB_DIR}/gh-context.sh"
 gh_context
 
 # Build API request body (event omitted = PENDING)
-# shellcheck disable=SC2016  # $commit_id is a jq variable, not a shell one
-REQUEST_BODY="$(jq -L "${LIB_DIR}" --arg commit_id "${HEAD_OID}" '
+# shellcheck disable=SC2016  # $commit_id and $by_badge are jq variables, not shell ones
+REQUEST_BODY="$(jq -L "${LIB_DIR}" --arg commit_id "${HEAD_OID}" --argjson by_badge "${BY_BADGE}" '
 include "attribution";
+def signed: if $by_badge then . else attribute end;
 {
   commit_id: $commit_id,
-  body: (.body | attribute),
+  body: (.body | signed),
   comments: [.comments[] | {
     path: .path,
     line: .line,
     side: (.side // "RIGHT"),
-    body: (.body | attribute)
+    body: (.body | signed)
   } + (if .start_line then {start_line: .start_line, start_side: (.start_side // "RIGHT")} else {} end)]
-}' "${PAYLOAD_FILE}")"
+}' <<< "${CHECKED}")"
 readonly REQUEST_BODY
 
 # Create PENDING review via REST API.

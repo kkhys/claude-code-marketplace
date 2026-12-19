@@ -20,6 +20,22 @@ def is_trusted:
   or (((.author.login // "") | ascii_downcase | rtrimstr("[bot]")) as $login
       | trusted_bots | index($login) != null);
 
+# An agent's reply opens with the marker (older replies) or with a Claude Code
+# badge of a reply kind, which replaced it; an "(aside)" line may stand before
+# the badge. A review comment carries a Claude Code badge too (needs fix,
+# optional), and that is a finding, not an answer. review-format.py leaves the
+# marker off a reply only when it opens with this same pattern.
+# Yields the kind of the reply ("marker" for the older form), or null.
+def agent_reply_kind:
+  if startswith(marker) then "marker"
+  else ([ split("\n")[] | select(test("^\\s*$") | not) ]
+        | (if .[0] == "(aside)" then .[1] else .[0] end) // ""
+        | (capture("^!\\[[^\\]]*\\]\\(https://img\\.shields\\.io/badge/Claude_Code-(?<kind>fixed|no_change|deferred|question)-").kind
+           // null))
+  end;
+
+def is_agent_reply: agent_reply_kind != null;
+
 def unresolved_threads:
   [ ((.nodes) // [])[]
     | select(.isResolved == false)
@@ -44,5 +60,11 @@ def unresolved_threads:
       }
     | select((.comments | length) > 0)
     # The agent's reply is the last word until the reviewer writes again. The
-    # marker alone is not enough: an outsider could type it to hide a thread.
-    | .replied = (.comments[-1] | .trusted and ((.body // "") | startswith(marker))) ];
+    # marker or the badge alone is not enough: an outsider could type either to
+    # hide a thread.
+    # A reply answers something, so the comment that opens a thread never counts.
+    | .replied = ((.comments | length) > 1
+                  and (.comments[-1] | .trusted and ((.body // "") | is_agent_reply)))
+    # deferred and question leave the thread to the reviewer; only a caller
+    # that knows the kind can tell which answered threads it may resolve.
+    | .reply_kind = (if .replied then (.comments[-1].body | agent_reply_kind) else null end) ];
