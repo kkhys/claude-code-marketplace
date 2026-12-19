@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo: やることリスト</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main>
+  <h1>やることリスト</h1>
+  <form id="add-form">
+    <label for="title">やること</label>
+    <input id="title" name="title" autocomplete="off" required>
+    <button type="submit" class="btn">追加</button>
+  </form>
+  <p id="count" aria-live="polite">0 件</p>
+  <ul id="items"></ul>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

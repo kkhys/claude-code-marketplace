@@ -2,6 +2,14 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Demo app
+
+`demo/` is a small static to-do page used to try out workflows; it is not part of the plugin.
+
+- Serve it: `python3 -m http.server <a free port> --directory demo`, then open `http://localhost:<port>/`. There is no build step and no preview deployment.
+- Test it: `node --test demo/` (unit tests of `demo/lib.mjs`). `slugify` in `demo/lib.mjs` is a library function no page uses.
+- PRs for the demo target the `sandbox/artifact-demo` branch, not `main`.
+
 ## Overview
 
 This is a Claude Code plugin marketplace that provides custom skills and workflows. The marketplace enables installation of plugins containing skills (knowledge bundles, also invocable as `/skill-name`), hooks (event automation), and MCP server configurations. Custom slash commands have been merged into skills — this marketplace no longer uses `commands/` directories.
