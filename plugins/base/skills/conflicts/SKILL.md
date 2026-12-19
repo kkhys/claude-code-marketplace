@@ -1,5 +1,5 @@
 ---
-name: resolving-merge-conflicts
+name: conflicts
 description: 進行中の git merge、rebase、cherry-pick の conflict を、両側の意図をたどって解消し、check を通して commit まで終える。develop を main 向けの branch に流さない。
 when_to_use: >-
   tree が conflict marker 付きで merge や rebase の途中のとき。"コンフリクト解消して"、

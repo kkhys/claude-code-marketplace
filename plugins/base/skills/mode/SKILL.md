@@ -36,13 +36,13 @@ disable-model-invocation: true
 | branch を作る | `playbooks/opening-a-pr.md` の「branch」 |
 | commit する | `playbooks/opening-a-pr.md` の「commit」。変更が複数の concern にまたがるなら「commit の分割」 |
 | PR を作る | `playbooks/opening-a-pr.md` の「PR」 |
-| コードを変えた PR を、ブラウザで操作して確かめる | Agent tool で subagent `base:qa-recorder` を起動する（`recording-pr-qa` を読み込んでいる。録画の出力を本体に入れない） |
-| 差分だけでは仕組みがつかみにくい PR に図を付ける | `illustrating-pr` |
-| PR を見張る | `babysitting-pr` |
-| 失敗した CI の URL を渡されて原因を聞かれた | `babysitting-pr`。見張らず、1 回診断し、直すか rerun して終わる |
-| review の指摘を見る、直す、resolve する | `fixing-review-comments`。頼まれた段まで行う |
+| コードを変えた PR を、ブラウザで操作して確かめる | Agent tool で subagent `base:qa-recorder` を起動する（`pr-qa` を読み込んでいる。録画の出力を本体に入れない） |
+| 差分だけでは仕組みがつかみにくい PR に図を付ける | `illustrate` |
+| PR を見張る | `babysit` |
+| 失敗した CI の URL を渡されて原因を聞かれた | `babysit`。見張らず、1 回診断し、直すか rerun して終わる |
+| review の指摘を見る、直す、resolve する | `fix-review`。頼まれた段まで行う |
 | PR の URL を渡されて review を頼まれた | `playbooks/reviewing-a-pr.md`。作者が自分でなければ検証から判定の送信まで、自分の PR なら verdict だけ |
-| merge や rebase が conflict で止まった | `resolving-merge-conflicts` |
+| merge や rebase が conflict で止まった | `conflicts` |
 | スキルや CLAUDE.md を書く | `writing-for-agents` |
 | stacked PR、PR の分割 | `creating-stacked-pr` |
 | Renovate の PR をまとめて merge する | `merging-renovate-prs` |

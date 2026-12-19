@@ -1,4 +1,4 @@
-// Init script for the recording-pr-qa skill: a caption card (what the test is
+// Init script for the pr-qa skill: a caption card (what the test is
 // doing), a check card (what the page and the checks said), a progress bar, a
 // pointer with click rings and a keystroke display, drawn into the page so the
 // screencast records them. The host is inert, aria-hidden and a closed shadow

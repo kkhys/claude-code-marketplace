@@ -24,9 +24,9 @@
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 10. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。
-11. 証拠を足す。ブラウザで操作しないと確かめられない変更なら、Agent tool を `subagent_type: "base:qa-recorder"` で起動する。kickoff は、`worker.md` を読ませる行、PR の URL、走らせた check と結果を書いたファイルのパス、`<入口のスキルのディレクトリ>/../recording-pr-qa` の絶対パス。録画して `verification`（見た目が変わるなら `ui-diff` も）を出し、本文にリンクを置くところまでを subagent が行い、返すのはケースごとの合否とアーティファクトの number だけだ。`FAIL` が返ったら録画はない。5 に戻って直し、「commit」して push し、新しい subagent を起動する。`BLOCKED` が返ったら、その理由をユーザーに知らせて先へ進む。差分だけでは仕組みがつかみにくいときは、`base:illustrating-pr` を Skill tool で呼ぶ。1 分で読める差分には描かない。どちらにも当たらなければ、todo に `n/a: <理由>` と書く。
+11. 証拠を足す。ブラウザで操作しないと確かめられない変更なら、Agent tool を `subagent_type: "base:qa-recorder"` で起動する。kickoff は、`worker.md` を読ませる行、PR の URL、走らせた check と結果を書いたファイルのパス、`<入口のスキルのディレクトリ>/../pr-qa` の絶対パス。録画して `verification`（見た目が変わるなら `ui-diff` も）を出し、本文にリンクを置くところまでを subagent が行い、返すのはケースごとの合否とアーティファクトの number だけだ。`FAIL` が返ったら録画はない。5 に戻って直し、「commit」して push し、新しい subagent を起動する。`BLOCKED` が返ったら、その理由をユーザーに知らせて先へ進む。差分だけでは仕組みがつかみにくいときは、`base:illustrate` を Skill tool で呼ぶ。1 分で読める差分には描かない。どちらにも当たらなければ、todo に `n/a: <理由>` と書く。
 12. `playbooks/opening-a-pr.md` の「PR のあと」を行う。自分の変更を review し、問題と判断した指摘を新しい commit で直す段だ。変更の中身で、`code-review`、`security-review`、`playbooks/review-panel.md` のどれを呼ぶかが決まる。
-13. `babysitting-pr` を呼び、CI が green で未解決の thread がなくなるまで見張る。
+13. `babysit` を呼び、CI が green で未解決の thread がなくなるまで見張る。
 14. `playbooks/shipping.md` を Read で読み、1 から行う。merge したときも、止まったときも、続けて `playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
 
 報告：何を作ったか、何を選び、なぜか、並べ方の 4 項目、決まっていないこと。設計の代替案は表にする。最後に、6 から 14 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。

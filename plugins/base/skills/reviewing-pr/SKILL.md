@@ -4,7 +4,7 @@ description: PR または stacked PR を review し、決まった verdict block
 when_to_use: >-
   review のために PR の URL を渡されたら必ず使う。"レビューして"、"approve 相当？"、
   "デグレの可能性は？"、"review this PR"。review comment の修正
-  （fixing-review-comments）と CI の監視（babysitting-pr）は対象外。
+  （fix-review）と CI の監視（babysit）は対象外。
 argument-hint: "[PR URL or number, or the bottom PR of a stack]"
 allowed-tools:
   - Skill
@@ -87,4 +87,4 @@ approve 相当 / 要修正 — 決め手を 1 行
 - 手動テスト：レビュアーが確かめる振る舞い 1 つにつき checkbox 1 つ、1 行ずつ、1〜3 項目。click で済むなら console は使わない。
 - 未確認 には、重要なのに読めなかったもの、動かせなかったものを書く。別の repository にある caller、production の data が要る経路など。もっと読めば確かめられた finding を、ここに隠してはならない。
 
-GitHub への投稿は、ユーザーが求めたときか、上の `reviewing-a-pr.md` の手順の中だけ。そのときは `posting-pr-review` が 指摘 の項目を運ぶ。
+GitHub への投稿は、ユーザーが求めたときか、上の `reviewing-a-pr.md` の手順の中だけ。そのときは `post-review` が 指摘 の項目を運ぶ。

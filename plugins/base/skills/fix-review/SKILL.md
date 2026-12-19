@@ -1,5 +1,5 @@
 ---
-name: fixing-review-comments
+name: fix-review
 description: >-
   PR の未解決の review comment を、読む、直す、検証して commit、返信、resolve の
   5 段で扱う。依頼が、どの段まで行うかを決める。
@@ -46,7 +46,7 @@ PR の URL か番号。`#discussion_r<id>` 付きなら、その thread 1 つだ
 | 見るだけ（「レビューコメント見せて」） | 1 | fix plan を見せる。code は変えない |
 | 対応する（「レビュー対応して」「直して」） | 1 から 4 | 返信して報告する。thread は開けたままにする |
 | resolve する（「スレッド解決して」） | 5 | resolve の結果を報告する |
-| `babysitting-pr` から呼ばれた | 1 から 5 | 5 は、この回に直して返信した thread だけ |
+| `babysit` から呼ばれた | 1 から 5 | 5 は、この回に直して返信した thread だけ |
 
 対応の依頼が 4 で終わるのは、修正が十分かを決めるのがレビュアーだからだ。
 
@@ -127,6 +127,6 @@ bash "${CLAUDE_SKILL_DIR}/scripts/resolve-pr-comments.sh" PRRT_kwDOAbc123 PRRT_k
   ```
 
 - thread ID を明示された：確認なしで実行する。
-- `babysitting-pr` から呼ばれた：この回に fixed か no change で返信した thread と、plan で `返信済み` のうち `reply_kind` が `fixed`、`no_change`、`marker` の thread の ID を渡す。deferred と question の thread は、この回のものも前の回のものも、開いたままにする。確認は要らない。
+- `babysit` から呼ばれた：この回に fixed か no change で返信した thread と、plan で `返信済み` のうち `reply_kind` が `fixed`、`no_change`、`marker` の thread の ID を渡す。deferred と question の thread は、この回のものも前の回のものも、開いたままにする。確認は要らない。
 
 スクリプトの summary を報告し、resolve に失敗した thread があればエラーの詳細を見せる。

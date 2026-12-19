@@ -364,14 +364,14 @@ check "shipping.md fits ${MAX_SHIPPING_LINES} lines (is ${shipping_lines})" \
 
 no_shipping="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
   awk -v tick="${tick}" '
-    $0 ~ "^[0-9]+\\. " tick "babysitting-pr" tick " を呼び、" { watch = NR }
+    $0 ~ "^[0-9]+\\. " tick "babysit" tick " を呼び、" { watch = NR }
     watch && NR == watch + 1 && index($0, tick "playbooks/shipping.md" tick " を Read で読み、1 から行う。") { next_step = 1 }
     END { exit (!watch || next_step) ? 0 : 1 }
   ' "${file}" || basename "${file}"
 done)"
 check 'every playbook that watches its PR reads shipping.md in the next step' '' "${no_shipping}"
 check 'there are watching playbooks to check' \
-  'yes' "$( (($(grep -lE "^[0-9]+\. ${tick}babysitting-pr${tick} を呼び、" "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 8)) && echo yes || echo no)"
+  'yes' "$( (($(grep -lE "^[0-9]+\. ${tick}babysit${tick} を呼び、" "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 8)) && echo yes || echo no)"
 
 check 'worker.md keeps the merge with the main agent' \
   '1' "$(grep -c '^- merge と、draft から ready への切り替えは、kickoff に何が書いてあっても行わない。merge するのは本体だけだ。$' "${REAL_SKILL_DIR}/worker.md")"

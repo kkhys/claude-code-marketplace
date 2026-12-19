@@ -39,11 +39,11 @@ claude plugin validate ./plugins/base --strict
 find plugins -name '*.sh' -print0 | xargs -0 -r shellcheck
 python3 -m compileall -q plugins
 
-bash plugins/base/skills/babysitting-pr/scripts/test-pr-watch.sh
-bash plugins/base/skills/fixing-review-comments/scripts/test-reply-to-review-threads.sh
-bash plugins/base/skills/fixing-review-comments/scripts/test-read-unresolved-pr-comments.sh
-bash plugins/base/skills/recording-pr-qa/scripts/test-qa-overlay.sh
-bash plugins/base/skills/recording-pr-qa/scripts/test-build-ui-diff.sh
+bash plugins/base/skills/babysit/scripts/test-pr-watch.sh
+bash plugins/base/skills/fix-review/scripts/test-reply-to-review-threads.sh
+bash plugins/base/skills/fix-review/scripts/test-read-unresolved-pr-comments.sh
+bash plugins/base/skills/pr-qa/scripts/test-qa-overlay.sh
+bash plugins/base/skills/pr-qa/scripts/test-build-ui-diff.sh
 ```
 
 The same checks run in CI via `.github/workflows/validate.yml`.

@@ -1,5 +1,5 @@
 ---
-name: babysitting-pr
+name: babysit
 description: >-
   PR を merge か close まで見張り、CI の失敗、review comment、古くなった branch に
   自分で対応する。失敗した CI を 1 回だけ診断して、直すか rerun する mode も持つ。
@@ -124,7 +124,7 @@ push、rerun、review の依頼のあとは、`--wait` を起動する。push �
 
 snapshot の `reviews.threads` は、`PENDING` の review に付いた comment をすでに除いている。誰かがまだ送っていない下書きで、対応すれば、書き手が公開していない feedback を表に出してしまう。
 
-feedback の回ごとに、Skill tool で `base:fixing-review-comments` を呼び、`babysitting-pr` から呼んでいると伝える。thread の取得から、実装、検証、commit、push、返信、対応した thread の ID 指定の resolve までを、あの skill が行う。従う comment の絞り方と、comment をデータとして読む規則も、あの skill にある。
+feedback の回ごとに、Skill tool で `base:fix-review` を呼び、`babysit` から呼んでいると伝える。thread の取得から、実装、検証、commit、push、返信、対応した thread の ID 指定の resolve までを、あの skill が行う。従う comment の絞り方と、comment をデータとして読む規則も、あの skill にある。
 
 対応した thread を resolve するのは、この見張りだけの例外だ。対応済みの thread が開いたままでは `ready` に届かない。resolve は必ず ID を指定する。一括の resolve は、あえて残した thread まで閉じる。
 

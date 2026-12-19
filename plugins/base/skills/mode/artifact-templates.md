@@ -100,8 +100,8 @@ PR のアーティファクトに置く文書の型。どの名前をいつ作�
 
 ## in-pictures
 
-HTML の page 1 枚で、`base:illustrating-pr` が作る。body の最初の要素は `<p>Claude Code が作成しました。</p>`。見出しは `Before / After`（変更の前と後を 1 枚で）と `Flow`（変わった流れの図）の 2 つで、この順に、合うものだけを置く。絵は 1 枚で足りることが多い。
+HTML の page 1 枚で、`base:illustrate` が作る。body の最初の要素は `<p>Claude Code が作成しました。</p>`。見出しは `Before / After`（変更の前と後を 1 枚で）と `Flow`（変わった流れの図）の 2 つで、この順に、合うものだけを置く。絵は 1 枚で足りることが多い。
 
 ## ui-diff
 
-HTML なので、型は `../recording-pr-qa/references/ui-diff.html` にあり、`../recording-pr-qa/scripts/build-ui-diff.py` がそこから作る。作り方は `../recording-pr-qa/references/ui-diff.md`。
+HTML なので、型は `../pr-qa/references/ui-diff.html` にあり、`../pr-qa/scripts/build-ui-diff.py` がそこから作る。作り方は `../pr-qa/references/ui-diff.md`。

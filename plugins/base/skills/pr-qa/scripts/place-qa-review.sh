@@ -133,7 +133,7 @@ for file in "$@"; do
   fi
 done
 
-# The user's own pending review, if one exists: posting-pr-review's, or an
+# The user's own pending review, if one exists: post-review's, or an
 # earlier run's.
 # shellcheck disable=SC2016  # $owner and friends are GraphQL variables, not shell ones
 readonly LOOKUP='query($owner: String!, $repo: String!, $number: Int!, $author: String!) {

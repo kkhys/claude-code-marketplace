@@ -58,7 +58,7 @@ def main():
         "--scale",
         type=int,
         default=2,
-        help="device pixels per CSS pixel in the screenshots (default 2, as recording-pr-qa takes them)",
+        help="device pixels per CSS pixel in the screenshots (default 2, as pr-qa takes them)",
     )
     parser.add_argument("--out", required=True, help="the HTML file to write")
     args = parser.parse_args()

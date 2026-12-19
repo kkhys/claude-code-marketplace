@@ -1,7 +1,7 @@
 ---
-name: illustrating-pr
+name: illustrate
 description: PR の仕組みを、賢い 15 歳に通じる、絵が中心の 1 枚にして、PR のアーティファクト in-pictures に置く
-when_to_use: PR の差分だけでは仕組みがつかみにくいとき（流れや構造が変わった、離れた場所が連動して変わった）。ユーザーが「PR に図を付けて」「illustrating-pr で」と名前で頼んだとき。1 分で読める差分（typo、bump、rename）には使わない。PR と関係のない説明の図は対象外
+when_to_use: PR の差分だけでは仕組みがつかみにくいとき（流れや構造が変わった、離れた場所が連動して変わった）。ユーザーが「PR に図を付けて」「illustrate で」と名前で頼んだとき。1 分で読める差分（typo、bump、rename）には使わない。PR と関係のない説明の図は対象外
 argument-hint: "[PR number | PR URL] [--comment]"
 allowed-tools:
   - Bash(gh:*)

@@ -4,7 +4,7 @@ set -euo pipefail
 # Fetch the current PR's unresolved review threads as structured JSON.
 #
 # The thread selection and mapping live in scripts/lib and are shared with the
-# babysitting-pr watcher, so PENDING drafts are filtered, Bot/Team reviewers
+# babysit watcher, so PENDING drafts are filtered, Bot/Team reviewers
 # resolve to a name, and deleted users fall back to "ghost" in both places.
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

@@ -1,5 +1,5 @@
 ---
-name: posting-pr-review
+name: post-review
 description: post-pr-review.sh で、review を GitHub の PR に PENDING review として投稿する。本文と行ごとの comment はバッジ付きの決まった形で、長さと見た目を script が確かめる。実質的な finding のみ。
 when_to_use: >-
   code review（code-review スキルなど）を終えて feedback を PR に載せるとき。

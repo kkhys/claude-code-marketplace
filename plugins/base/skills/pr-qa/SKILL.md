@@ -1,7 +1,7 @@
 ---
-name: recording-pr-qa
+name: pr-qa
 description: PR の変更を headless browser で操作して確かめ、case ごとに screenshot か字幕付きの video を撮って、case の一覧とともに PR のアーティファクトに置く。置けないときは PR の description（review する PR では自分の pending review）に置く
-when_to_use: コードを変えた PR で、ブラウザで操作しないと確かめられない変更を検証するとき。mode の手順書からは、このスキルを読み込んだ subagent `base:qa-recorder` を Agent tool で起動して使う。ユーザーが「QA を録画して」「recording-pr-qa で」と名前で頼んだとき。テストや command で確かめられる変更、ブラウザに出ない変更には使わない
+when_to_use: コードを変えた PR で、ブラウザで操作しないと確かめられない変更を検証するとき。mode の手順書からは、このスキルを読み込んだ subagent `base:qa-recorder` を Agent tool で起動して使う。ユーザーが「QA を録画して」「pr-qa で」と名前で頼んだとき。テストや command で確かめられる変更、ブラウザに出ない変更には使わない
 argument-hint: "[PR number | PR URL] [--url <base URL>] [--review] [--post] [--video-only]"
 allowed-tools:
   - Bash(playwright-cli:*)
@@ -62,7 +62,7 @@ subagent `base:qa-recorder` として動いているときは、その agent 定
    - production の site。merge 済みの PR に限る。project が宣言している `site` か `homepage` を使う。production は読み取り専用で、form の送信も書き込みもしない。site が読み込む analytics は、最初の action の前に block する：`playwright-cli route "<pattern>" --status=204`。pattern は、最初の page load のあとの `requests` から取る。
    - それ以外は local。`git worktree add <scratch>/wt <headRefOid>` のあと、セッションのスキル一覧に `run` があれば、その worktree で `run` スキルを Skill tool で呼び、app の起動を任せる。`run` が一覧にない、または起動できなかったときは、lockfile が変わっていれば install し、project の CLAUDE.md と package の scripts のとおりに build して serve する。feature が build の出力の中にあるとき（search index、static page）は production build を preview server で、それ以外は dev server で出す。`curl` がその URL から 200 を受け取り、page に PR が足したものが出ていれば完了。
 
-   case に必要な login は、ユーザー自身のものを使う。state ファイルは `${XDG_STATE_HOME:-$HOME/.local/state}/recording-pr-qa/<host>.json` に置く。無いとき、または読み込んでも login page に着くときは、headed の window で 1 回 sign in してもらう。
+   case に必要な login は、ユーザー自身のものを使う。state ファイルは `${XDG_STATE_HOME:-$HOME/.local/state}/recording-pr-qa/<host>.json` に置く（ディレクトリの名前は、このスキルの前の名前のまま変えない。変えると保存した login が消える）。無いとき、または読み込んでも login page に着くときは、headed の window で 1 回 sign in してもらう。
 
    ```bash
    mkdir -p -m 700 <state file's directory>
@@ -194,7 +194,7 @@ subagent `base:qa-recorder` として動いているときは、その agent 定
    bash "${CLAUDE_SKILL_DIR}/scripts/place-qa-review.sh" <url> qa-body.md ./<n>-<state>.png ./qa.mp4
    ```
 
-   `gh pr review` に `--attach` は無い。そこでスクリプトが自分でファイルを repository に upload し（push access が必要）、各 `(./file)` と、quote された各 `"./file"`（上の `src` と `href`。`gh pr edit` なら触らないもの）を asset の URL に書き換え、section をユーザーの pending review に書き込む。`posting-pr-review` が残した review があればそこに書き、以前の `## Manual QA` は置き換える。無ければ新しく作る。review は pending のまま残る。ユーザーが GitHub で読み、自分の verdict を付けて submit する。
+   `gh pr review` に `--attach` は無い。そこでスクリプトが自分でファイルを repository に upload し（push access が必要）、各 `(./file)` と、quote された各 `"./file"`（上の `src` と `href`。`gh pr edit` なら触らないもの）を asset の URL に書き換え、section をユーザーの pending review に書き込む。`post-review` が残した review があればそこに書き、以前の `## Manual QA` は置き換える。無ければ新しく作る。review は pending のまま残る。ユーザーが GitHub で読み、自分の verdict を付けて submit する。
 
 7. 片づける。session（`close`）、local server、worktree を片づけ、日本語で報告する。伝えるのは、PR の URL、アーティファクトの URL、case、覆わなかったこと。review の場合は、ユーザーが submit するまで pending のままだとも伝える。`base:qa-recorder` として動いたときは、agent 定義の「返す形」だけを返す。
 

@@ -2,7 +2,7 @@
 """Check and normalize the text of a review before it is posted to GitHub.
 
 The rules are the ones in skills/mode/playbooks/review-format.md and
-skills/fixing-review-comments/references/reply-format.md. Missing blank lines
+skills/fix-review/references/reply-format.md. Missing blank lines
 are added (running the result through again changes nothing); everything else
 that breaks a rule is reported and nothing is printed, so the caller posts
 nothing.

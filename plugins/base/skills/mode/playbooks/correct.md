@@ -23,7 +23,7 @@
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 6. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。続けて「PR のあと」を行う。
-7. `babysitting-pr` を呼び、CI が green で未解決の thread がなくなるまで見張る。
+7. `babysit` を呼び、CI が green で未解決の thread がなくなるまで見張る。
 8. `playbooks/shipping.md` を Read で読み、1 から行う。merge したときも、止まったときも、続けて `playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
 
 報告：種類ごとに、証拠、選んだ段、それより上の段が効かなかった理由。最後に、5 から 8 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。

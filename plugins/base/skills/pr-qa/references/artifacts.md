@@ -49,6 +49,6 @@ review の本文には、ケースの一覧と結果を文で書き、最後に�
 - 証拠: [review-verification](https://github.com/OWNER/REPO/pull/123/artifacts/2)
 ```
 
-- 人が `/base:recording-pr-qa --review` と打ったとき：この section を `qa-body.md` に書き、ファイルを付けずに `bash "${CLAUDE_SKILL_DIR}/scripts/place-qa-review.sh" <url> qa-body.md` で、ユーザーの pending review に置く。
+- 人が `/base:pr-qa --review` と打ったとき：この section を `qa-body.md` に書き、ファイルを付けずに `bash "${CLAUDE_SKILL_DIR}/scripts/place-qa-review.sh" <url> qa-body.md` で、ユーザーの pending review に置く。
 - `base:qa-recorder` として `playbooks/reviewing-a-pr.md` から呼ばれたとき：review には触らない。アーティファクトの number と URL を返す。review の本文の `Evidence` は本体が書く。
 - 指摘ごとの証拠は、その行の comment から、アーティファクトのリンクに見出しとケースの番号を添えて指す（`[review-verification の Cases 3](<URL>)`）。アーティファクトの見出しには anchor が付かないので、見出しへの直リンクは張れない。
