@@ -613,8 +613,8 @@ check 'the missing command is explained on stderr in exactly one line' \
 # The end of the watch. BASE is green and already reported: reads 1 and 2 give
 # the watcher every reason the old rules had to stop.
 run_wait "${BASE}" "${BASE}" "$(jq '.state = "MERGED"' <<< "${BASE}")"
-check 'a green PR does not end the watch; the merge does' \
-  '["merged",["stop_pr_merged"]], 3 reads' \
+check 'a green PR does not end the watch; the merge does, once a second read agrees' \
+  '["merged",["stop_pr_merged"]], 4 reads' \
   "$(jq -c '[.terminal, .actions]' "${WAIT_DIR}/out.json"), $(cat "${WAIT_DIR}/reads") reads"
 
 run_wait "${BASE}" "${BASE}" "$(jq '.state = "CLOSED"' <<< "${BASE}")"
@@ -622,9 +622,14 @@ check 'a close ends the watch' \
   '["closed",["stop_pr_closed"]], 3 reads' \
   "$(jq -c '[.terminal, .actions]' "${WAIT_DIR}/out.json"), $(cat "${WAIT_DIR}/reads") reads"
 
+run_wait "${BASE}" "$(jq '.state = "MERGED"' <<< "${BASE}")" "${BASE}" "$(jq '.state = "CLOSED"' <<< "${BASE}")"
+check 'a merge the second read does not confirm is not reported' \
+  '["closed"], 4 reads' \
+  "$(jq -c '[.terminal]' "${WAIT_DIR}/out.json"), $(cat "${WAIT_DIR}/reads") reads"
+
 run_wait "${BASE}" fail fail "$(jq '.state = "MERGED"' <<< "${BASE}")"
 check 'a read that fails twice in a row does not end the watch' \
-  '["merged"], 4 reads' \
+  '["merged"], 5 reads' \
   "$(jq -c '[.terminal]' "${WAIT_DIR}/out.json"), $(cat "${WAIT_DIR}/reads") reads"
 
 WAIT_RC=0

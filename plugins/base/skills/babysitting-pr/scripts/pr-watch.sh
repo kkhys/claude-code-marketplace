@@ -439,6 +439,14 @@ cleanup_events() {
   rm -f "${listener_err}"
 }
 
+# A merge ends the watch for good, so it is reported only when a second read
+# agrees. Anything else is confirmed by the next wake-up anyway.
+merge_confirmed() {
+  local again
+  [[ "$(jq -r '.terminal' <<< "$1")" == "merged" ]] || return 0
+  again="$(build_snapshot)" && [[ "$(jq -r '.terminal' <<< "${again}")" == "merged" ]]
+}
+
 action_wait() {
   local deadline now remaining snapshot failed_reads=0
   deadline=$(($(date +%s) + timeout_secs))
@@ -464,7 +472,8 @@ action_wait() {
       fi
     else
       failed_reads=0
-      if [[ "$(jq -r '.changed | length' <<< "${snapshot}")" -gt 0 ]]; then
+      if [[ "$(jq -r '.changed | length' <<< "${snapshot}")" -gt 0 ]] \
+        && merge_confirmed "${snapshot}"; then
         save_state "${snapshot}"
         emit "${snapshot}"
         return 0
