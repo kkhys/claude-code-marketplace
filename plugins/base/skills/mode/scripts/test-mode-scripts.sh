@@ -1,15 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Offline tests for the entry skill's scripts: log.sh, run-paths.sh and
-# check-pr-body.sh.
-#
-# These three hold what must not change between two runs of the same request:
-# the decision log never loses a row, the progress note and the log of a run
-# always land on the same path, and a PR body keeps its headings and length.
-# A regression here shows up as a second file, a rewritten history or a PR
-# whose shape depends on the session that wrote it.
-
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly TEST_DIR
 
@@ -39,8 +30,6 @@ status_of() {
   printf '%s' "${status}"
 }
 
-# --- log.sh ------------------------------------------------------------------
-
 log="${WORK}/nested/dir/decisions.tsv"
 bash "${TEST_DIR}/log.sh" "${log}" frame 'counted the work' 'size first' 'commit 3a9f1c2' 'open'
 check 'the first row creates the directory and writes the header once' \
@@ -67,8 +56,6 @@ check 'a formula behind leading spaces or a double quote is quoted too, and plai
 
 check 'five arguments are refused' '1' "$(status_of bash "${TEST_DIR}/log.sh" "${log}" a b c d)"
 check 'a refused call writes nothing' '5' "$(awk 'END { print NR }' "${log}")"
-
-# --- run-paths.sh ------------------------------------------------------------
 
 repo="${WORK}/repo"
 git init -q -b main "${repo}"
@@ -127,12 +114,8 @@ check 'a session without a file has no transcript' '1' "$(SESSION=nope status_of
 check 'no session id, no transcript' '1' "$(SESSION='' status_of paths transcript)"
 check 'a session id cannot widen the glob' '1' "$(SESSION='*' status_of paths transcript)"
 
-# --- progress-note.sh --------------------------------------------------------
-
 git -C "${repo}" checkout -q feature/add-thing
 git -C "${repo}" remote add origin git@github.com:acme-corp/duration-kit.git
-# A gh that fails stands in for a missing, logged-out or offline one, so the
-# test never reaches the network; GH_STUB swaps in one that knows a PR.
 mkdir -p "${WORK}/nogh"
 printf '#!/usr/bin/env bash\nexit 1\n' > "${WORK}/nogh/gh"
 chmod +x "${WORK}/nogh/gh"
@@ -154,8 +137,8 @@ check 'the note has the seven headings in order, under the repository and branch
 ## 次の一手
 ## PR と head
 ## 落とし穴' "$(grep '^#' "${note_path}")"
-check 'a section nobody set says なし, and the head is read from git' \
-  "なし|PR: なし、head: ${head_sha}" \
+check 'a section nobody set says なし, the head is read from git, and a gh that fails is not read as no PR' \
+  "なし|PR: 確認できなかった、head: ${head_sha}" \
   "$(awk '/^## 落とし穴/ { getline; a = $0 } /^## PR と head/ { getline; b = $0 } END { print a "|" b }' "${note_path}")"
 
 progress --stage 'feature.md 9' --done 'unittest 9 件 OK（out/test.log）' > /dev/null
@@ -169,7 +152,6 @@ progress > /dev/null
 check 'a call without flags changes nothing' "${before}" "$(cat "${note_path}")"
 
 mkdir -p "${WORK}/ghstub"
-# Answers like gh: the --jq filter is applied to the list, a fork's PR first.
 cat > "${WORK}/ghstub/gh" <<'STUB'
 #!/usr/bin/env bash
 while (($# > 0)); do [[ "$1" == --jq ]] && filter="$2"; shift; done
@@ -189,11 +171,14 @@ check 'a refused call leaves the note as it was' \
 check 'an unknown flag is refused' '1' "$(status_of progress --stages x)"
 check 'a flag without a value is refused' '1' "$(status_of progress --stage)"
 
+printf '#!/usr/bin/env bash\necho\n' > "${WORK}/ghstub/gh"
+GH_STUB="${WORK}/ghstub" progress > /dev/null
+check 'a gh that answers with no PR is written as なし' \
+  "PR: なし、head: ${head_sha}" "$(awk '/^## PR と head/ { getline; print }' "${note_path}")"
+
 progress --clear > /dev/null
 check '--clear removes the note' 'gone' "$([[ -e "${note_path}" ]] && echo there || echo gone)"
 check '--clear on a missing note is not an error' '0' "$(status_of progress --clear)"
-
-# --- check-pr-body.sh --------------------------------------------------------
 
 body() {
   cat > "${WORK}/body.md"

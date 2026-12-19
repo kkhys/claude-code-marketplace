@@ -49,13 +49,12 @@ new_skill() {
 }
 
 # Prints stdout; the exit code lands in ${WORK}/status, stderr in ${WORK}/stderr.
-# The second argument is the XDG_STATE_HOME holding the reflect log; without it
-# the hook sees an empty one, never the log of whoever runs the tests. The
-# third is the hook input Claude Code sends on stdin.
+# Without a state home the hook sees an empty one, never the log of whoever
+# runs the tests.
 run_hook() {
-  local status=0
-  MODE_SKILL_DIR="$1" XDG_STATE_HOME="${2:-${WORK}/no-state}" \
-    bash "${SCRIPT}" 2> "${WORK}/stderr" <<< "${3:-{\}}" || status=$?
+  local status=0 skill_dir="$1" state_home="${2:-${WORK}/no-state}" stdin_json="${3:-{\}}"
+  MODE_SKILL_DIR="${skill_dir}" XDG_STATE_HOME="${state_home}" \
+    bash "${SCRIPT}" 2> "${WORK}/stderr" <<< "${stdin_json}" || status=$?
   echo "${status}" > "${WORK}/status"
 }
 
@@ -205,7 +204,6 @@ out="$(run_hook "${dir}" "${state}")"
 check 'entries without a date are no reminder and no failed hook' \
   ' 0' "$(reminder "${out}") $(cat "${WORK}/status")"
 
-# The compaction line: only when the hook input says source: compact.
 compact_line() {
   grep '^圧縮のあとです。' <<< "$1" || true
 }
@@ -221,8 +219,6 @@ out="$(run_hook "${dir}" '' '')"
 check 'an empty hook input adds no compaction line and no failed hook' \
   ' 0' "$(compact_line "${out}") $(cat "${WORK}/status")"
 
-# The note is looked up for the repository and branch the hook runs in, by
-# the real run-paths.sh, so the fixture skill directory links to it.
 ln -s "${REAL_SKILL_DIR}/scripts" "${dir}/scripts"
 git init -q -b main "${WORK}/project"
 git -C "${WORK}/project" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m init
@@ -284,7 +280,6 @@ missing="$({
   grep -ohE "${tick}(playbooks|tools|principles|agents)/[a-z0-9-]+\.md${tick}" \
     "${REAL_SKILL_DIR}/SKILL.md" "${REAL_SKILL_DIR}/worker.md" "${REAL_SKILL_DIR}/rules.md" \
     "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md | tr -d "${tick}"
-  # The entry skill's own scripts, named bare or after the skill directory.
   grep -ohE "(${tick}|入口のスキルのディレクトリ>/)scripts/[a-z0-9-]+\.sh" \
     "${REAL_SKILL_DIR}/SKILL.md" "${REAL_SKILL_DIR}/rules.md" "${REAL_SKILL_DIR}/profiles.md" \
     "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md | sed 's|.*scripts/|scripts/|'
@@ -294,16 +289,12 @@ missing="$({
   | while read -r path; do [[ -f "${REAL_SKILL_DIR}/${path}" ]] || echo "${path}"; done)"
 check 'every playbook, tool, principle and script that a skill points at exists' '' "${missing}"
 
-# The entry skill is the only pointer to a playbook or a tool: one it does not
-# list is never read.
 unlisted="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md; do
   name="${file#"${REAL_SKILL_DIR}/"}"
   grep -qF "${tick}${name}${tick}" "${REAL_SKILL_DIR}/SKILL.md" || echo "${name}"
 done)"
 check 'every playbook and tool is listed in the entry skill' '' "${unlisted}"
 
-# rules.md is read by a step of the entry skill and again after a compaction;
-# the hook's compaction line and that step are one promise.
 check 'the entry skill tells the session to read rules.md first' \
   'yes' "$(grep -q "最初の tool 呼び出しは、${tick}rules.md${tick}" "${REAL_SKILL_DIR}/SKILL.md" && echo yes || echo no)"
 check 'rules.md exists and says when it is read again' \
@@ -311,9 +302,6 @@ check 'rules.md exists and says when it is read again' \
 check 'the entry skill carries the read-before-write rule in one line' \
   '1' "$(grep -c '^- 書く前に読む：外に書く操作.*書く前に今の状態を読み、すでに済んでいれば何もしない。' "${REAL_SKILL_DIR}/SKILL.md")"
 
-# After a compaction only the head of a playbook may be left, so a playbook
-# that ends in a draft PR states the stop line before its first step, in the
-# same words everywhere.
 stop_line='止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。'
 no_stop_line="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
   grep -q 'draft PR' "${file}" || continue
@@ -324,8 +312,6 @@ no_stop_line="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
   ' "${file}" || basename "${file}"
 done)"
 check 'every playbook that opens a draft PR states the stop line before its first step' '' "${no_stop_line}"
-# The gate is the one step both models never skip, so the progress note is
-# written there, before the two cleanups, in every playbook that has a gate.
 bad_gate="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
   grep -q 'PR の前の関門。' "${file}" || continue
   awk '
@@ -343,8 +329,6 @@ check 'there are gates to check' \
 check 'the entry skill states the same stop list' \
   '1' "$(grep -c 'merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断。$' "${REAL_SKILL_DIR}/SKILL.md")"
 
-# profiles.md lists every threshold with the documents that use it. A number
-# changed in one place only would make two sessions decide differently.
 thresholds="$(awk -F ' *[|] *' '
   /^## しきい値/ { on = 1; next }
   /^## / { on = 0 }

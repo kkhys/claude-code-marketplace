@@ -29,8 +29,9 @@ fi
 # Cells stay on one line, and a cell that a spreadsheet would run as a formula
 # (=, +, -, @) gets a leading quote: evidence can carry PR titles, file names
 # and generated text, and a reviewer opens this file in a spreadsheet. The
-# check looks past leading spaces and double quotes, which an importer drops
-# before it decides what the cell is.
+# check also looks past leading spaces and double quotes. Whether an importer
+# drops them before it reads the cell was not verified; quoting too much costs
+# one character, quoting too little runs a formula.
 clean() {
   local first value="${1//[$'\t\n\r']/ }"
   first="${value#"${value%%[![:space:]\"]*}"}"

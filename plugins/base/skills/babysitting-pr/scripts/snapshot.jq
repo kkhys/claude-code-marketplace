@@ -47,8 +47,6 @@ $raw.data.repository.pullRequest as $pr
 | ([ $requested[] | select(is_copilot) ] | length > 0) as $copilot_requested
 | [ $threads[]
     | select([ .comments[].author | select(is_copilot) ] | length > 0) ] as $copilot_threads
-# Why a new request must not be sent now, or null. The actions list and
-# --request-copilot-review both read this, so the two cannot disagree.
 | (if $copilot_requested then "pending"
    elif ($copilot_review.commit // "") == $head then "reviewed"
    elif ($prior.copilot_rounds // 0) >= $cap then "cap"

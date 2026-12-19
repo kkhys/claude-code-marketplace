@@ -63,7 +63,6 @@ reflect_reminder() {
   printf '\nreflect の記録が %s 件あります。\n' "${count}"
 }
 
-# Prints the line or nothing. No note, or no repository, only shortens it.
 compact_reminder() {
   local input="" note=""
   # A terminal has no hook input to read, and cat would wait on it.

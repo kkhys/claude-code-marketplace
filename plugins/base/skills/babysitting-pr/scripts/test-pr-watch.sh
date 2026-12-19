@@ -716,7 +716,6 @@ check 'without an effort only the plain request is sent' \
   '[null,1], 1 plain, 0 with effort' \
   "$(jq -c '[.effort, .rounds_used]' "${WAIT_DIR}/out.json"), $(calls 'pr edit') plain, $(calls 'api --method') with effort"
 
-# The same request twice must not spend a second round or reach GitHub again.
 run_request adaptive "$(jq '.reviewRequests.nodes += [{"requestedReviewer":{"__typename":"Bot","login":"copilot-pull-request-reviewer"}}]' <<< "${BASE}")"
 check 'a request already in flight is not sent again and counts no round' \
   '["pending",0,null,0], 0 with effort, 0 plain' \

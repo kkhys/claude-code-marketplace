@@ -550,8 +550,6 @@ request_copilot_review() {
   gh pr edit "${pr_number}" --repo "${owner}/${repo}" --add-reviewer "@copilot" > /dev/null
 }
 
-# Prints what --request-copilot-review did: head, rounds used, effort, and
-# the reason when nothing was sent.
 copilot_request_result() {
   jq -n \
     --arg head "$1" \
@@ -575,9 +573,6 @@ action_request_copilot_review() {
   snapshot="$(build_snapshot)"
   head_sha="$(jq -r '.pr.head_sha' <<< "${snapshot}")"
   rounds="$(jq -r '.copilot.rounds_used' <<< "${snapshot}")"
-  # A request in flight, or a review of this head, is the state the request is
-  # after. Asking again would only spend a round, so a second call for the same
-  # head changes nothing and says why.
   blocked="$(jq -r '.copilot.request_blocked_by // ""' <<< "${snapshot}")"
   case "${blocked}" in
     pending | reviewed)

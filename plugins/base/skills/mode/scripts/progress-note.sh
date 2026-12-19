@@ -30,7 +30,6 @@ usage() {
 note="$(bash "${SCRIPT_DIR}/run-paths.sh" note)"
 readonly note
 
-# Prints the body of one section of the existing note, or nothing.
 section() {
   [[ -r "${note}" ]] || return 0
   awk -v heading="## $1" '
@@ -72,9 +71,13 @@ branch="$(git branch --show-current)"
 head="$(git rev-parse --short HEAD 2> /dev/null || printf 'なし')"
 # gh may be missing, logged out or offline; the note is still worth writing.
 # A fork can open a PR from a branch of the same name; that one is not ours.
-url="$(gh pr list --head "${branch}" --state open --json url,isCrossRepository \
-  --jq 'map(select(.isCrossRepository | not)) | .[0].url // empty' 2> /dev/null || true)"
-values[5]="PR: ${url:-なし}、head: ${head}"
+if url="$(gh pr list --head "${branch}" --state open --json url,isCrossRepository \
+  --jq 'map(select(.isCrossRepository | not)) | .[0].url // empty' 2> /dev/null)"; then
+  pr="${url:-なし}"
+else
+  pr="確認できなかった"
+fi
+values[5]="PR: ${pr}、head: ${head}"
 
 name="$(basename -- "${note}" .md)"
 mkdir -p "${note%/*}"

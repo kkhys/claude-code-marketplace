@@ -22,10 +22,7 @@ usage() {
 
 [[ "$#" -eq 1 ]] || usage
 
-# owner/repository from the origin URL, so a worktree and its main checkout
-# share one name; a repository without origin, or with a URL this cannot
-# read, falls back to its directory. Only the two matched segments are ever
-# printed: a URL can carry credentials.
+# Only the two matched segments are ever printed: a URL can carry credentials.
 repository() {
   local url top
   url="$(git remote get-url origin 2> /dev/null || true)"
