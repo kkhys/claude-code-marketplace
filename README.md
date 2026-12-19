@@ -6,7 +6,7 @@
 
 | Plugin | Description |
 |---|---|
-| `base` | Git/PR workflow skills (commit conventions, PR creation, review with a fixed verdict, review-comment handling, PR babysitting, CI diagnosis, conflict resolution, stacked PRs, Renovate PR merging in kkhys-owned repositories, a one-picture explainer placed in a PR description, a PR's manual test recorded on the PR) and event hooks |
+| `base` | Git/PR workflow skills (commit conventions, PR creation, review with a fixed verdict, review-comment handling, PR babysitting, CI diagnosis, conflict resolution, stacked PRs, Renovate PR merging in kkhys-owned repositories, a one-picture explainer placed in a PR description, a PR's manual test recorded on the PR), an entry skill that a SessionStart hook loads into every session to route requests to them, and a Stop hook that cleans up merged branches |
 
 ## Installation
 

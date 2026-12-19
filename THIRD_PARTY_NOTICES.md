@@ -106,3 +106,35 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## backnotprop/pstack
+
+- Source: https://github.com/backnotprop/pstack (commit `9e96163`), a mirror of `cursor/plugins/pstack`
+- License: MIT — Copyright (c) 2026 Lauren Tan
+- Derived files (modified from the originals):
+  - `plugins/base/skills/mode/SKILL.md` — the entry-skill shape (restate the goal and the smallest change first, a table that routes to other skills, an autonomy line) is adapted from `skills/poteto-mode/SKILL.md`; the table, the flow to a draft PR, the stop line and the message rules are this project's own
+  - `plugins/base/skills/mode/worker.md` — the rules-for-subagents file read from the first line of a kickoff is adapted from `skills/poteto-mode/worker.md`; the rules themselves are this project's own
+
+```
+MIT License
+
+Copyright (c) 2026 Lauren Tan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
