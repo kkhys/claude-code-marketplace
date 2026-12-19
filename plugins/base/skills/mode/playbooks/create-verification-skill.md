@@ -2,7 +2,7 @@
 
 その repository での確かめ方（起動の仕方、確かめる画面や command、login の要否）を、その repository の `.claude/skills/verify-<app>/` にスキルとして書き残す。公式の `run` スキルは、repository に起動用のスキルがあれば先にそれを使うので、これが `run` と `recording-pr-qa` の土台になる。パスはどれも入口のスキルのディレクトリから。
 
-止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
+止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 
 入口は、確かめ方を手探りで見つけた作業の最後に、報告の中で「スキルにして残すか」を 1 行で提案する。owner が `kkhys` の repository なら、聞かずに下の「作る」を行って draft PR にする。それ以外は、ユーザーの答えを待つ。`.claude/skills/verify-*/` がすでにあれば、作らずに「保つ」を行う。
 

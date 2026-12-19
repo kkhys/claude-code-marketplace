@@ -2,7 +2,7 @@
 
 どの手順書にも合わない作業（大きな migration、野心的で何段もある変更、ユーザーが席を外してあとで review する作業）では、手順書を設計する。code より先の成果物は、作業の流れそのものだ。厳しさを作業に合わせ、科学的に進め、ユーザーがあとで監査できる判断の跡を残す段の並びを作る。パスはどれも入口のスキルのディレクトリから。
 
-止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
+止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 
 下の A から E を todo に写してから始める。
 
@@ -41,6 +41,6 @@
 
 ## E. 確かめて返す
 
-全体を、道具の上だけでなく本物の product の上で、A の述語に照らして確かめる。繰り返し出た訂正は、関門、lint の規則、check、script として埋め込む（`principles/encode-lessons-in-structure.md`）。code を変えたなら、`playbooks/feature.md` の「PR の前の関門」から最後の段まで（関門、draft PR、PR のあと、見張りと reflect）を行う。
+全体を、道具の上だけでなく本物の product の上で、A の述語に照らして確かめる。繰り返し出た訂正は、関門、lint の規則、check、script として埋め込む（`principles/encode-lessons-in-structure.md`）。code を変えたなら、`playbooks/feature.md` の「PR の前の関門」から最後の段までを行う。
 
 報告：設計した手順、厳しさの水準とその理由、判断の記録のパス、述語に照らして確かめたこと、まだ開いていること。最後に `tools/show-me-your-work.md` の「注意」の節を置く。

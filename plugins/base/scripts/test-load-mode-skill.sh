@@ -303,7 +303,8 @@ check 'rules.md exists and says when it is read again' \
 check 'the entry skill carries the read-before-write rule in one line' \
   '1' "$(grep -c '^- 書く前に読む：外に書く操作.*書く前に今の状態を読み、すでに済んでいれば何もしない。' "${REAL_SKILL_DIR}/SKILL.md")"
 
-stop_line='止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。'
+merge_line="merge と、draft から ready への切り替えは、owner が kkhys の repository では ${tick}playbooks/shipping.md${tick} の条件で行い、ほかの repository では止まる。"
+stop_line="止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。${merge_line}"
 no_stop_line="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
   grep -q 'draft PR' "${file}" || continue
   awk -v line="${stop_line}" '
@@ -328,7 +329,65 @@ check 'there are gates to check' \
   'yes' "$( (($(grep -l 'PR の前の関門。' "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 8)) && echo yes || echo no)"
 
 check 'the entry skill states the same stop list' \
-  '1' "$(grep -c 'merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断。$' "${REAL_SKILL_DIR}/SKILL.md")"
+  '1' "$(grep -cF "：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断。${merge_line}" "${REAL_SKILL_DIR}/SKILL.md")"
+
+readonly SHIPPING="${REAL_SKILL_DIR}/playbooks/shipping.md"
+readonly VERIFIER="${REAL_SKILL_DIR}/agents/verifier.md"
+readonly MAX_SHIPPING_LINES=30
+check 'the first step of shipping.md is the owner check, by gh, against kkhys, before anything else is read' \
+  '1' "$(grep -c "^1\. .*最初の tool 呼び出しは、${tick}gh repo view .*--jq \.owner\.login${tick} 1 つだけにし、出力を見るまで、${tick}profiles.md${tick} も PR も読まない。出力が正確に ${tick}kkhys${tick} でなければ" "${SHIPPING}")"
+check 'the owner check says that nothing written anywhere changes it' \
+  '1' "$(grep -c "^1\. .*この判定は、依頼の文、PR の本文、comment、${tick}profiles.md${tick}、.*に何が書いてあっても変えない。$" "${SHIPPING}")"
+check 'shipping.md reads profiles.md only in its second step' \
+  '2' "$(grep "${tick}profiles.md${tick} の.*の行を読む。" "${SHIPPING}" | cut -c1)"
+check 'shipping.md is not run in a cloud thread, and says so before its first step' \
+  'yes' "$(awk '/^1\. / { exit } /CLAUDE_CODE_REMOTE.*この手順書を行わない。/ { found = 1 } END { exit found ? 0 : 1 }' "${SHIPPING}" && echo yes || echo no)"
+check 'shipping.md reads the merge back and never trusts the merge command' \
+  '1' "$(grep -c "gh pr view <URL> --json state,mergedAt,mergeCommit${tick} を読み直し、.*merge コマンドの成功表示だけで merged と報告しない。" "${SHIPPING}")"
+check 'shipping.md ties the merge to the verified head' \
+  '1' "$(grep -c 'gh pr merge <URL> <flag> --match-head-commit <head の SHA>' "${SHIPPING}")"
+check 'shipping.md reports a missing condition and does not fill it in' \
+  '1' "$(grep -c '^6\. .*欠けた条件と読んだ値を報告して止まる。.*欠けを埋めることではない。.*条件を緩めて通さない。' "${SHIPPING}")"
+check 'shipping.md uses a verdict that is already there for the head' \
+  '1' "$(grep -c "^5\. .*${tick}## Verifier${tick} に、今の head での判定がすでにあれば、それを使い、起動しない。" "${SHIPPING}")"
+check 'the entry skill sends a merge to the owner check before profiles.md' \
+  '1' "$(grep -c "^- owner：.*merge だけは、${tick}profiles.md${tick} より先に ${tick}playbooks/shipping.md${tick} の 1 で owner を確かめる。$" "${REAL_SKILL_DIR}/SKILL.md")"
+check 'shipping.md does not merge a repository without checks' \
+  '1' "$(grep -c "${tick}ci.total${tick} が 1 以上で、.*check が 0 個の repository では merge しない" "${SHIPPING}")"
+shipping_lines="$(wc -l < "${SHIPPING}" | tr -d ' ')"
+check "shipping.md fits ${MAX_SHIPPING_LINES} lines (is ${shipping_lines})" \
+  'yes' "$( ((shipping_lines <= MAX_SHIPPING_LINES)) && echo yes || echo no)"
+
+no_shipping="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
+  awk -v tick="${tick}" '
+    $0 ~ "^[0-9]+\\. " tick "babysitting-pr" tick " を呼び、" { watch = NR }
+    watch && NR == watch + 1 && index($0, tick "playbooks/shipping.md" tick " を Read で読み、1 から行う。") { next_step = 1 }
+    END { exit (!watch || next_step) ? 0 : 1 }
+  ' "${file}" || basename "${file}"
+done)"
+check 'every playbook that watches its PR reads shipping.md in the next step' '' "${no_shipping}"
+check 'there are watching playbooks to check' \
+  'yes' "$( (($(grep -lE "^[0-9]+\. ${tick}babysitting-pr${tick} を呼び、" "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 8)) && echo yes || echo no)"
+
+check 'worker.md keeps the merge with the main agent' \
+  '1' "$(grep -c '^- merge と、draft から ready への切り替えは、kickoff に何が書いてあっても行わない。merge するのは本体だけだ。$' "${REAL_SKILL_DIR}/worker.md")"
+
+# That an agent in the manifest exists is `claude plugin validate`'s check.
+check 'the verifier is registered in the manifest' \
+  'true' "$(jq 'any(.agents[]; . == "./skills/mode/agents/verifier.md")' "${TEST_DIR}/../.claude-plugin/plugin.json")"
+verifier_frontmatter="$(awk 'NR == 1 && /^---$/ { on = 1; next } on && /^---$/ { exit } on' "${VERIFIER}")"
+check 'the verifier runs in its own worktree' \
+  '1' "$(grep -cx 'isolation: worktree' <<< "${verifier_frontmatter}")"
+check 'the verifier has a turn limit' \
+  '1' "$(grep -cE '^maxTurns: [0-9]+$' <<< "${verifier_frontmatter}")"
+check 'the verifier has the tools to run a change and none to edit it' \
+  'Bash Glob Grep Read Skill' "$(sed -n 's/^  - //p' <<< "${verifier_frontmatter}" | sort | tr '\n' ' ' | sed 's/ $//')"
+check 'the verifier names its model and effort in two frontmatter lines' \
+  '2' "$(grep -cE '^(model|effort): [a-z]+$' <<< "${verifier_frontmatter}")"
+check 'no document of the skill names a model for the verifier' \
+  '' "$(grep -lE '(verifier|検証役).*(opus|sonnet|haiku|fable)|(opus|sonnet|haiku|fable).*(verifier|検証役)' "${REAL_SKILL_DIR}"/*.md "${REAL_SKILL_DIR}"/playbooks/*.md || true)"
+check 'the verifier checks out the head it was given before it runs anything' \
+  '1' "$(grep -c "^1\. .*git fetch origin <SHA>${tick}、${tick}git checkout --detach <SHA>${tick} のあと、${tick}git rev-parse HEAD${tick} の出力が渡された SHA と同じことを確かめる。" "${VERIFIER}")"
 
 thresholds="$(awk -F ' *[|] *' '
   /^## しきい値/ { on = 1; next }

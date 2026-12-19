@@ -63,7 +63,7 @@
 
 ## subagent
 
-- subagent にはこの文書も入口も届かない。起動するときは kickoff の 1 行目を `最初に <入口のスキルのディレクトリの絶対パス>/worker.md を読む。` にする。
+- subagent にはこの文書も入口も届かない。起動するときは kickoff の 1 行目を `最初に <入口のスキルのディレクトリの絶対パス>/worker.md を読む。` にする。検証役 `base:verifier` だけは別で、kickoff は `playbooks/shipping.md` の 5 が決める 2 行だ。
 - 毎回新しく起動する：直しの回、続きの作業、やり直しは、元の依頼、その後の指示、前の subagent の報告と branch を渡して、新しい subagent に頼む。前の subagent を続けて使うのは、その中にしかない状態（checkout、commit していない変更、動いている process）が要るときだけ。
 - subagent の仕事は本体のもの：報告をそのまま信じず、diff を自分で読み、自分の言葉でまとめる。subagent には内容を貼らず、ファイルのパスを渡す。
 - code を書く subagent を、同じ作業ツリーで並行させない。並行させるときは、Agent tool の `isolation: "worktree"` を付ける。

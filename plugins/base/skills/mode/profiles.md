@@ -15,7 +15,7 @@ owner が kkhys でない repository では、この表、その repository の 
 | 自律の範囲 | merge まで | draft PR が green になるまで |
 | 自分の変更の review | `code-review` | `code-review` と、`playbooks/review-panel.md` で選んだ外部の CLI |
 | コードを外部の CLI に送る | 送らない | 送ってよい |
-| 検証役 `base:verifier` | merge の前に必須 | draft が green になったあとに 1 回。結果を報告に書く |
+| 検証役 `base:verifier` | merge の前に必須 | 起動しない（draft が green になったあとに 1 回起動して結果を報告に書く段は、まだ手順書に無い） |
 | PR の本文 | 6 つの見出し | PR template があればその見出し、なければ 6 つの見出し |
 | PR と commit の言語 | その repository の既存の PR に合わせる | 同じ |
 | 証拠の置き場 | アーティファクト（`playbooks/opening-a-pr.md` の「証拠」） | アーティファクト。template があれば証拠の見出しに link |
@@ -43,15 +43,8 @@ owner が kkhys でない repository では、この表、その repository の 
 | subagent に並列で割り振る | 同じファイルに触らない単位が 3 つ以上 | `playbooks/swarm.md` |
 | subagent の `model` か `effort` を 1 段上げる | 2 回続けて確かめに落ちた | `rules.md` |
 | 進行メモ、resume note | 20 行以内 | `rules.md`、`playbooks/pause-safely.md` |
-| アーティファクトに貼る実行の出力 | 最後の 40 行 | `artifact-templates.md` |
+| アーティファクトに貼る実行の出力、検証役が返す出力 | 最後の 40 行 | `artifact-templates.md`、`agents/verifier.md` |
 | HTML のアーティファクト | 6 MB 以内 | `../recording-pr-qa/references/ui-diff.md` |
-
-## まだ無いものを指す行
-
-`playbooks/shipping.md` と `base:verifier` はまだ無い。入るまでは次のとおりにする。
-
-- merge と、draft から ready への切り替えは、どの repository でも行わない。入口の「自律の線」のとおり、止まってユーザーに聞く。
-- 検証役は飛ばし、飛ばしたことを報告に書く。
 
 ## repository ごとの上書き
 

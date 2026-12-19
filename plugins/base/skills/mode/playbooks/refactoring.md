@@ -2,7 +2,7 @@
 
 契約はあなたのもの。構造は変わる。振る舞いは変わらない。振る舞いを足す Feature、振る舞いを正す Bug fix とは別だ。code は自分で書く。互いに独立した機械的な編集だけを subagent に渡す（kickoff の 1 行目は `worker.md` を読ませる行。モデルは指定しない）。パスはどれも入口のスキルのディレクトリから。同じファイルに触らない機械的な編集の単位が 3 つ以上あるなら、`playbooks/swarm.md` を読んで割り振る。
 
-止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
+止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 
 掃除の途中で、足りない feature や本物の bug が見つかったら切り出し、固定した契約に対する構造の変更を先に出す。設計のし直しはしてよいが、そう名指しして `playbooks/feature.md` に回す。大きい、または横断的な構造の作業は、目的と検証の方法を先に書き、層に分けてから進める。
 
@@ -25,6 +25,7 @@
 11. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。
 12. 証拠を足す。ブラウザで操作しないと確かめられない変更なら、Agent tool を `subagent_type: "base:qa-recorder"` で起動する。kickoff は、`worker.md` を読ませる行、PR の URL、走らせた check と結果を書いたファイルのパス、`<入口のスキルのディレクトリ>/../recording-pr-qa` の絶対パス。録画して `verification`（見た目が変わるなら `ui-diff` も）を出し、本文にリンクを置くところまでを subagent が行い、返すのはケースごとの合否とアーティファクトの number だけだ。`FAIL` が返ったら録画はない。6 に戻って直し、「commit」して push し、新しい subagent を起動する。`BLOCKED` が返ったら、その理由をユーザーに知らせて先へ進む。差分だけでは仕組みがつかみにくいときは、`base:illustrating-pr` を Skill tool で呼ぶ。1 分で読める差分には描かない。どちらにも当たらなければ、todo に `n/a: <理由>` と書く。
 13. `playbooks/opening-a-pr.md` の「PR のあと」を行う。自分の変更を review し、問題と判断した指摘を新しい commit で直す段だ。変更の中身で、`code-review`、`security-review`、`playbooks/review-panel.md` のどれを呼ぶかが決まる。
-14. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
+14. `babysitting-pr` を呼び、CI が green で未解決の thread がなくなるまで見張る。
+15. `playbooks/shipping.md` を Read で読み、1 から行う。merge したときも、止まったときも、続けて `playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
 
-報告：変わった構造、それを支えた固定、等価性の証明、reader load の差、出したものと戻したもの。新しい振る舞いはない。最後に、10 から 14 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。
+報告：変わった構造、それを支えた固定、等価性の証明、reader load の差、出したものと戻したもの。新しい振る舞いはない。最後に、10 から 15 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。

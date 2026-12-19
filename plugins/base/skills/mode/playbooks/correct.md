@@ -2,7 +2,7 @@
 
 ユーザーが、この repository の agent を同じ間違いで何度も訂正している。次の agent がその間違いをできないように、repository を変える。code は自分で書く。パスはどれも入口のスキルのディレクトリから。
 
-止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
+止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 
 貢献者はみな agent だと仮定する。開いたファイルしか見ず、いちばん近い例を写し、compile が通る最短の道を取る agent だ。1 つのファイルから見て正しく見える変更が、repository 全体でも正しくなるように設計する。
 
@@ -23,6 +23,7 @@
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 6. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。続けて「PR のあと」を行う。
-7. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
+7. `babysitting-pr` を呼び、CI が green で未解決の thread がなくなるまで見張る。
+8. `playbooks/shipping.md` を Read で読み、1 から行う。merge したときも、止まったときも、続けて `playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
 
-報告：種類ごとに、証拠、選んだ段、それより上の段が効かなかった理由。最後に、5 から 7 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。
+報告：種類ごとに、証拠、選んだ段、それより上の段が効かなかった理由。最後に、5 から 8 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。
