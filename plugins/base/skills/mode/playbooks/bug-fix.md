@@ -11,14 +11,18 @@
 3. 直し方を決める。関数の境界をまたぐなら、先に `tools/architect.md` を読む。「branch」を行う。
 4. `tools/tdd.md` を読む。安く書ける test の道があるときだけ、直す前に落ちる test を書き、狙った理由で落ちることを確かめる。なければ、いちばん近い実行できる確認で代える。悪い test を足すくらいなら足さない。
 5. 直す。最初に誤った場所で直す（`principles/fix-root-causes.md`）。
-6. 同じ面で確かめる。1 の再現が、今度は通ること。「はっきりしない」と、別の面での確認は、合格にしない。そう報告する。unit test が示すのは分岐の振る舞いで、bug がないことではない。
-7. test と修正を同じ「commit」に入れる。落ちる状態では commit しない。先に落ちたことは、その出力を報告と PR の `## Verification` に貼って残す。
+6. 同じ面で確かめる。1 の再現が、今度は通ること。「はっきりしない」と、別の面での確認は、合格にしない。そう報告する。unit test が示すのは分岐の振る舞いで、bug がないことではない。証拠は、その面に合う、いちばん軽い形で残す。
+   - テストや command で確かめられる変更：走らせ、command と実際の出力を控える。録画しない。
+   - 動きに出るが、ブラウザで見せるものではない変更（CLI、API、script）：`run` スキルを Skill tool で呼び、その repository の CLAUDE.md にある確認方法で実際に動かし、実行した command と結果を控える。
+   - ブラウザで操作しないと確かめられない変更：ここでは動かさない。PR を作ったあとの 10 で `base:qa-recorder` が動かし、その下稽古が動作確認になる。確認と録画で 2 回動かさない。
+7. test と修正を同じ「commit」に入れる。落ちる状態では commit しない。先に落ちたことは、その出力を報告と、アーティファクト `verification` の `## Reproduction` に残す。
 8. PR の前の関門。diff が 1 行でも、次の 3 つが済むまで push と `gh pr create` をしない。
    - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 9. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。
-10. `playbooks/opening-a-pr.md` の「PR のあと」を行う。自分の変更を review し、問題と判断した指摘を新しい commit で直す段だ。変更の中身で、`code-review`、`security-review`、`playbooks/review-panel.md` のどれを呼ぶかが決まる。
-11. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
+10. 証拠を足す。ブラウザで操作しないと確かめられない変更なら、Agent tool を `subagent_type: "base:qa-recorder"` で起動する。kickoff は、`worker.md` を読ませる行、PR の URL、走らせた check と結果を書いたファイルのパス、`<入口のスキルのディレクトリ>/../recording-pr-qa` の絶対パス。録画して `verification`（見た目が変わるなら `ui-diff` も）を出し、本文にリンクを置くところまでを subagent が行い、返すのはケースごとの合否とアーティファクトの number だけだ。`FAIL` が返ったら録画はない。5 に戻って直し、「commit」して push し、新しい subagent を起動する。`BLOCKED` が返ったら、その理由をユーザーに知らせて先へ進む。どちらにも当たらなければ、todo に `n/a: <理由>` と書く。
+11. `playbooks/opening-a-pr.md` の「PR のあと」を行う。自分の変更を review し、問題と判断した指摘を新しい commit で直す段だ。変更の中身で、`code-review`、`security-review`、`playbooks/review-panel.md` のどれを呼ぶかが決まる。
+12. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
 
-報告：何が壊れていたか、root cause、修正、どう確かめたか。再現で落ちた出力と、修正後に通った出力を、そのまま貼る。最後に、8 から 11 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。
+報告：何が壊れていたか、root cause、修正、どう確かめたか。再現で落ちた出力と、修正後に通った出力を、そのまま貼る。最後に、8 から 12 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。

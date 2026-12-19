@@ -18,7 +18,7 @@ owner が kkhys でない repository では、この表、その repository の 
 | 検証役 `base:verifier` | merge の前に必須 | draft が green になったあとに 1 回。結果を報告に書く |
 | PR の本文 | 6 つの見出し | PR template があればその見出し、なければ 6 つの見出し |
 | PR と commit の言語 | その repository の既存の PR に合わせる | 同じ |
-| 証拠の置き場 | アーティファクト | アーティファクト。template があれば証拠の見出しに link |
+| 証拠の置き場 | アーティファクト（`playbooks/opening-a-pr.md` の「証拠」） | アーティファクト。template があれば証拠の見出しに link |
 | 頼まれた review の判定の送信 | 検証できたら Approve か Request changes まで自動 | 同じ |
 | `(aside)` の使い分け | `playbooks/review-format.md` の「Devin が関わる PR」のとおり | 同じ |
 | 見張りの終わり | merge まで（`playbooks/shipping.md` が merge する） | merge か close まで。ready と merge はユーザーが行う |
@@ -43,14 +43,15 @@ owner が kkhys でない repository では、この表、その repository の 
 | subagent に並列で割り振る | 同じファイルに触らない単位が 3 つ以上 | `playbooks/swarm.md` |
 | subagent の `model` か `effort` を 1 段上げる | 2 回続けて確かめに落ちた | `rules.md` |
 | 進行メモ、resume note | 20 行以内 | `rules.md`、`playbooks/pause-safely.md` |
+| アーティファクトに貼る実行の出力 | 最後の 40 行 | `artifact-templates.md` |
+| HTML のアーティファクト | 6 MB 以内 | `../recording-pr-qa/references/ui-diff.md` |
 
 ## まだ無いものを指す行
 
-`playbooks/shipping.md`、`base:verifier`、アーティファクトはまだ無い。入るまでは次のとおりにする。
+`playbooks/shipping.md` と `base:verifier` はまだ無い。入るまでは次のとおりにする。
 
 - merge と、draft から ready への切り替えは、どの repository でも行わない。入口の「自律の線」のとおり、止まってユーザーに聞く。
 - 検証役は飛ばし、飛ばしたことを報告に書く。
-- 証拠は、`playbooks/review-format.md` の「証拠の置き場」にある、アーティファクトが使えないときの形で置く。
 
 ## repository ごとの上書き
 

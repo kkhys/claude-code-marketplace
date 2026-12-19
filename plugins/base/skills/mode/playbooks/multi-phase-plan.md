@@ -8,6 +8,6 @@
    - 冒頭に、何が変わるか、着地の順に並べた PR の id、依存の graph を書く。graph は、どの PR が独立で default branch から分かれるか、どれがどれを待つか、それぞれが触ってよいファイルを示す。
    - そのあと PR ごとに 1 節。1 つの PR は、自分の証拠を持つ 1 つの変更だ（`principles/sequence-verifiable-units.md`）。各節に checkbox を置く：依存するもの、編集するファイル、作る 1 つの変更、目に見える結果、検証。
 4. test だけでは検証として足りない。PR が検証済みになるのは、unit、live、perf の box がすべて check されたときだけだ。live の box は、具体的な scenario と合格の述語で、本物の面を動かす。perf の box は、metric、測り方、先に測った default branch の baseline、不合格になる数値を名指しする。操作を変える PR は、merge の前にユーザーの review を待つ。
-5. 計画のパスを返して止まる。実行は、ユーザーのはっきりした go で始まる。go が出たら、PR ごとに `playbooks/feature.md`、`playbooks/bug-fix.md`、`playbooks/refactoring.md` のどれかで進め、互いに独立した PR が 3 つ以上あれば `playbooks/swarm.md` を読む。
+5. 計画のパスを返して止まる。実行は、ユーザーのはっきりした go で始まる。go が出たら、PR ごとに `playbooks/feature.md`、`playbooks/bug-fix.md`、`playbooks/refactoring.md` のどれかで進め、互いに独立した PR が 3 つ以上あれば `playbooks/swarm.md` を読む。実行の途中で計画を変えたら、計画のファイルを直し、変えた PR に、何をなぜ変えたかをアーティファクト `decisions` として置く（`playbooks/opening-a-pr.md` の「証拠」）。
 
 報告：計画のパス、PR の id とその依存、review を待つ PR、まだ証明されていないこと。

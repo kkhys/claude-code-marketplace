@@ -95,7 +95,8 @@ PR に `AI: Devin` のラベルがある、作者が `devin-ai-integration[bot]`
 ## 証拠の置き場
 
 - ケースの表（# | ケース | 期待 | 実測 | 結果）、環境、録画、スクリーンショットは、アーティファクト `review-verification` に置く。本文には `Evidence` の link と、`Scope` の集計の 1 行だけを書く。表を本文に貼らない。
-- アーティファクトが使えないとき（まだ入っていない、権限がない、機能が無効）は、`Evidence` の行を置かず、同じ中身を `<details><summary>Manual QA (16/17 passed)</summary>` の中に置く。画面の録画とスクリーンショットは、recording-pr-qa の `--review` の経路が、review の本文の `## Manual QA` に置く。
+- 行ごとの comment から証拠を指すときは、アーティファクトの link に、見出しとケースの番号を添える（`[review-verification の Cases 3](<URL>)`）。アーティファクトの見出しには anchor が付かないので、見出しへの直 link は張れない。
+- アーティファクトが使えないとき（`scripts/publish-artifact.sh` が 2 で終わった。権限がない、機能が無効、upload の失敗）は、`Evidence` の行を置かず、同じ中身を `<details><summary>Manual QA (16/17 passed)</summary>` の中に置く。画面の録画とスクリーンショットは、recording-pr-qa の `--review` の経路が、review の本文の `## Manual QA` に置く。
 - 実測は、見えた事実と数字（件数、ms）で書く。「正しく動いた」と書かない。
 
 ## 書かないもの

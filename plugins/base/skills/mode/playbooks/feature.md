@@ -13,7 +13,10 @@
    - 共有される、変わる状態：既定は対象を分ける（`principles/separate-before-serializing-shared-state.md`）。直列にするのは本物の invariant があるときだけ。
    - 最小の安全な分け方：1 人で進めるのが最善なら、その理由を書く。
 5. 「branch」を行い、実装する。logic を書く前に、データの形と、それをまとめる構造を決める（`principles/model-the-domain.md`）。妥当な形が複数あるとき（error handling、抽象の層、test の構造）は、案を 2 つ書き出し、比べてから選ぶ。走らせれば決まる分かれ道は `playbooks/prototype.md` で決める。確かめられる 1 単位ごとに、作り、確かめ、「commit」する。変更は最小にする。共有の部品を直したら、使う側すべてに行き渡らせ、1 つずつ確かめる。
-6. 合う面で確かめる。`run` スキルを Skill tool で呼び、その repository の CLAUDE.md にある確認方法で、実際に動かす。「はっきりしない」と、別の面での確認は、合格にしない。そう報告する。
+6. 確かめる。変更に合う、いちばん軽い方法を 1 つ選ぶ。「はっきりしない」と、別の面での確認は、合格にしない。そう報告する。
+   - テストや command で確かめられる変更：走らせ、command と実際の出力を控える。録画しない。
+   - 動きに出るが、ブラウザで見せるものではない変更（CLI、API、script）：`run` スキルを Skill tool で呼び、その repository の CLAUDE.md にある確認方法で実際に動かし、実行した command と結果を控える。
+   - ブラウザで操作しないと確かめられない変更：ここでは動かさない。PR を作ったあとの 11 で `base:qa-recorder` が動かし、その下稽古が動作確認になる。確認と録画で 2 回動かさない。
 7. `tools/blast-radius.md` を読み、この変更が安全だと言える根拠の事実を 1 つ決め、実際の code を動かして確かめる。確かめられなければ unproven と書く。grep では見つからない壊れ方（API が返す JSON、DB の列、feature flag、3 つ先の呼び出し）も見る。結果は PR 本文の `## Blast Radius` に書く。
 8. 設計に異論が残るなら、出す前に、反対の立場からその設計を問い直し、残った弱点を報告に書く。
 9. PR の前の関門。diff が 1 行でも、次の 3 つが済むまで push と `gh pr create` をしない。
@@ -21,7 +24,8 @@
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 10. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。
-11. `playbooks/opening-a-pr.md` の「PR のあと」を行う。自分の変更を review し、問題と判断した指摘を新しい commit で直す段だ。変更の中身で、`code-review`、`security-review`、`playbooks/review-panel.md` のどれを呼ぶかが決まる。
-12. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
+11. 証拠を足す。ブラウザで操作しないと確かめられない変更なら、Agent tool を `subagent_type: "base:qa-recorder"` で起動する。kickoff は、`worker.md` を読ませる行、PR の URL、走らせた check と結果を書いたファイルのパス、`<入口のスキルのディレクトリ>/../recording-pr-qa` の絶対パス。録画して `verification`（見た目が変わるなら `ui-diff` も）を出し、本文にリンクを置くところまでを subagent が行い、返すのはケースごとの合否とアーティファクトの number だけだ。`FAIL` が返ったら録画はない。5 に戻って直し、「commit」して push し、新しい subagent を起動する。`BLOCKED` が返ったら、その理由をユーザーに知らせて先へ進む。差分だけでは仕組みがつかみにくいときは、`base:illustrating-pr` を Skill tool で呼ぶ。1 分で読める差分には描かない。どちらにも当たらなければ、todo に `n/a: <理由>` と書く。
+12. `playbooks/opening-a-pr.md` の「PR のあと」を行う。自分の変更を review し、問題と判断した指摘を新しい commit で直す段だ。変更の中身で、`code-review`、`security-review`、`playbooks/review-panel.md` のどれを呼ぶかが決まる。
+13. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
 
-報告：何を作ったか、何を選び、なぜか、並べ方の 4 項目、決まっていないこと。設計の代替案は表にする。最後に、6 から 12 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。
+報告：何を作ったか、何を選び、なぜか、並べ方の 4 項目、決まっていないこと。設計の代替案は表にする。最後に、6 から 13 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。

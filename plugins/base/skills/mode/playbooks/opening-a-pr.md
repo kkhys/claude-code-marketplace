@@ -64,9 +64,10 @@ concern は意図の単位だ（bug fix、feature、refactoring、dependency の
 1. `git branch --show-current`、`git status --short`、`git log --oneline -15` を見る。commit していない変更があれば、先に「commit」を行う。commit していない変更も、base branch にない commit もなければ、出すものがないと伝えて止まる。
 2. base branch を決める。会話で指定された branch、現在の branch の作成元、既定の `main` の順。
 3. stack にするかを下の基準で決める。既定は 1 つの PR。
-4. この branch の open な PR を探す（`gh pr list --head <branch> --state open --json number,url,isCrossRepository`）。`isCrossRepository` が `true` のものは、fork の同じ名前の branch から来た他人の PR なので数えない。残りがあれば、新しく作らない。push していない commit があるときだけ `git push` し、その URL を 5 で示して 6 へ進む。なければ、本文を一時ファイルに書き、`git push -u origin HEAD`、`gh pr create --draft --assignee kkhys --base <base> --title <title> --body-file <file>` の順に実行する。どの PR も draft で始める。この 2 つは、ほかのコマンドとつなげず、1 つずつ単独で実行する。許可の規則は単独のコマンドにしか当たらない。auto mode に拒否されたら、別の手段では作らず、拒否されたコマンドを報告して止まる。
+4. この branch の open な PR を探す（`gh pr list --head <branch> --state open --json number,url,isCrossRepository`）。`isCrossRepository` が `true` のものは、fork の同じ名前の branch から来た他人の PR なので数えない。残りがあれば、新しく作らない。push していない commit があるときだけ `git push` し、その URL を 5 で示して 6 へ進む（証拠も、すでにあるものは増えない）。なければ、本文を一時ファイルに書き、`git push -u origin HEAD`、`gh pr create --draft --assignee kkhys --base <base> --title <title> --body-file <file>` の順に実行する。どの PR も draft で始める。この 2 つは、ほかのコマンドとつなげず、1 つずつ単独で実行する。許可の規則は単独のコマンドにしか当たらない。auto mode に拒否されたら、別の手段では作らず、拒否されたコマンドを報告して止まる。
 5. 返ってきた PR の URL を、ユーザーがそのまま開ける形で表示する。通しの依頼では、進行メモを上書きする（`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --stage "<手順書と段>" --done "draft PR を作った" --next "<次の一手>"`。PR の URL と head は script が読む）。
-6. `profiles.md` の「Copilot review の依頼」の行に従う。依頼する repository では、`bash <入口のスキルのディレクトリ>/../babysitting-pr/scripts/pr-watch.sh --request-copilot-review --copilot-effort adaptive` で依頼する。すでに依頼中か、今の head が review 済みなら、script は依頼せずに `skipped` を返すので、そのまま先へ進む。effort が拒否されると script は既定の effort で依頼し直して 1 行出すので、その行を報告に書く。依頼そのものが失敗したら、理由を 1 行で報告して先へ進む。指摘への対応と再依頼は、このあとの `babysitting-pr` の見張りが受け持つ。「PR 作って」だけの依頼でも、依頼した repository では続けて `babysitting-pr` を呼ぶ。
+6. 証拠を置く。下の「証拠」の表で、この PR に要るアーティファクトを決める。自分で出すものは、`artifact-templates.md` の型で本文をファイルに書き、`bash <入口のスキルのディレクトリ>/scripts/publish-artifact.sh <PR の URL> <名前> <本文のファイル> --commit <確かめた head の SHA>` で出す。返る 1 行は `created`、`updated`、`unchanged` のどれかと、number、URL だ。その URL を、表が決めた見出しの最後の行に置き、`gh pr edit <PR の URL> --body-file <file>` で本文を直す。同じ URL の行がすでにあれば、足さない。
+7. `profiles.md` の「Copilot review の依頼」の行に従う。依頼する repository では、`bash <入口のスキルのディレクトリ>/../babysitting-pr/scripts/pr-watch.sh --request-copilot-review --copilot-effort adaptive` で依頼する。すでに依頼中か、今の head が review 済みなら、script は依頼せずに `skipped` を返すので、そのまま先へ進む。effort が拒否されると script は既定の effort で依頼し直して 1 行出すので、その行を報告に書く。依頼そのものが失敗したら、理由を 1 行で報告して先へ進む。指摘への対応と再依頼は、このあとの `babysitting-pr` の見張りが受け持つ。「PR 作って」だけの依頼でも、依頼した repository では続けて `babysitting-pr` を呼ぶ。
 
 title は `[base-branch] type: description`。角括弧に base branch 名、続けて Conventional Commits の type と、小文字の英語の description（`[develop] fix: resolve null pointer in login handler`）。body が何語でも title は英語にする。複数の type にまたがる変更は、この順で先に当てはまるものを選ぶ：feat > fix > perf > refactor > test > docs > style > ci > build > chore。body の言語は repository に従う。PR template があればその言語、なければ直近の merge 済み PR の言語（`gh pr list --state merged --limit 5 --json body --jq '.[].body'`）、履歴がなければ英語。
 
@@ -77,7 +78,7 @@ body は、repository に PR template（`.github/pull_request_template.md` な�
 - `## Scope`
 - `## Tradeoffs`：レビュアーが聞きそうな、採らなかった案だけ
 - `## Blast Radius`
-- `## Verification`：実行したコマンドと、その結果
+- `## Verification`：何を走らせ、どうだったかを 1〜3 行。開かなくても合否が分かるように書く。出力そのものは貼らず、アーティファクトに置く
 
 stack は、適切なら頼まれなくても選ぶ。400 行は初期値だ。
 
@@ -85,6 +86,39 @@ stack は、適切なら頼まれなくても選ぶ。400 行は初期値だ。
 - 1 つの PR にする：差分が 400 行未満で関心が 1 つ。切り分けると途中の層だけでは CI が通らない。互いに依存しない変更（stack ではなく別々の PR にする）。急ぎの修正。
 
 stack にするときは `base:creating-stacked-pr` に従う。各層は単独で CI が green になり、自分の `## Verification` を持つ。層は 2 つから 4 つを目安にする。`gh stack` が入っていなければ 1 つの PR にして、そう報告する。
+
+### 証拠
+
+検証の出力、録画、図は、PR の Artifacts タブに置く。本文には、結果の文と、アーティファクトへのリンク 1 行だけを書く。名前は次の 5 つに固定し、増やさない。同じ名前で出し直すと、同じアーティファクトが更新され、number と URL は変わらない。
+
+| 名前 | 作るとき | 作る者 | リンクを置く見出し |
+| --- | --- | --- | --- |
+| `verification` | コードを変えた PR では必ず。文言や docs だけの PR では作らず、本文に 1 行書く | ブラウザで操作しないと確かめられない変更は `base:qa-recorder`、それ以外は自分 | `## Verification` |
+| `ui-diff` | 見た目が変わるときだけ | `base:qa-recorder` | `## What changed` |
+| `in-pictures` | 差分だけでは仕組みがつかみにくいときだけ | `base:illustrating-pr` | `## What changed` |
+| `decisions` | ユーザーが見ていない間に判断を重ねた作業だけ。`playbooks/autonomous-run.md` で `tools/show-me-your-work.md` の記録を取った、`playbooks/arena.md` で案を比べて 1 つ選んだ、`playbooks/multi-phase-plan.md` の計画を実行の途中で変えた | 自分 | `## Tradeoffs` |
+| `review-verification` | 人の PR を review して動かしたとき | `playbooks/reviewing-a-pr.md` | review の本文の `Evidence` |
+
+- 性能の前後の数字、再現の手順と結果は、`verification` の中の見出しにする。ふつうの feature や bug 修正で `decisions` を作らない。
+- `base:qa-recorder` は、`verification` と `ui-diff` を自分で出し、本文のリンクも自分で置く。通しの依頼では、呼び出し元の手順書の次の段が起動する。「PR 作って」だけの依頼で、ブラウザで操作しないと確かめられない変更なら、ここで Agent tool で起動する（kickoff は `worker.md` を読ませる行、PR の URL、走らせた check と結果を書いたファイル、`<入口のスキルのディレクトリ>/../recording-pr-qa` の絶対パス）。
+- commit は必ず渡す。確かめたときの head の SHA だ。push で振る舞いが変わったら、確かめ直し、同じ名前で、新しい head の SHA を付けて出し直す。振る舞いが変わらない push では出し直さない。前の commit の版は、タブに Outdated と表示されて残る。
+- リンクは、その見出しの節の最後の 1 行に置く。`Artifacts` のような見出しを新しく作らない。アーティファクトがなければ、リンクも「なし」も書かない。HTML のアーティファクトはタブで source が先に出るので、行の最後に「（HTML。開いて目のアイコンで表示）」と添える。
+- リンクの前に、結果を文で書く。`## Verification` は、何を走らせ、どうだったかを 1〜3 行。
+
+  ```markdown
+  ## Verification
+
+  - `bash scripts/test-foo.sh`: 12 件すべて通過
+  - ブラウザで 3 ケースを確認し、すべて期待どおり
+  - 証拠: [verification](https://github.com/OWNER/REPO/pull/123/artifacts/1)
+  ```
+
+- PR template がある repository でも、アーティファクトを使う。見出しは template のものを使い、template の checkbox やケースの一覧は今までどおり埋める。リンクは、template が証拠を置くと決めている見出し（`## Screenshot(s)` など）の最後の行に置く。そういう見出しがなければ、本文の最後に置く。`decisions` のリンクは、template があるときは本文の最後に置く。
+- 何度出しても同じ結果にする。script は出す前に今の版を読み、本文と commit が同じなら出さずに `unchanged` を返す。本文が 1 byte でも違えば版が 1 つ増えるので、本文は `artifact-templates.md` の型のとおりに、実行のたびに変わる値を入れずに作る。
+- script が 1 で終わったら、本文が型に合っていない。出た理由のとおりに本文を直して、やり直す。
+- script が 2 で終わったときだけ、証拠を PR の本文に置く。拡張 `gh pr-artifact` がないのに添付がある、機能が無効、権限がない、upload の失敗、のどれかだ。文字は該当の見出しの `<details>` に入れ、画像と動画は `gh pr edit <PR の URL> --body-file <file> --attach <file>` で置く。別の手段で publish し直さない。
+- クラウドのスレッドでは拡張が使えない。script は文字だけのアーティファクトを REST で置き、添付があれば 2 で終わるので、画像と動画は本文に置く。
+- 公開の repository には、秘密の情報や顧客のデータが写った素材を載せない。写り込むときは載せずに、ユーザーに聞く。
 
 ## PR のあと
 

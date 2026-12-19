@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Mode
 
-依頼を受ける入口。対応表でスキルと手順書へ振り、依頼から draft PR、CI が green になるまでを通しで進める。`rules.md`、`playbooks/`、`tools/`、`principles/`、`scripts/`、`profiles.md`、`worker.md` はこのスキルのディレクトリにあり、Read で読む。
+依頼を受ける入口。対応表でスキルと手順書へ振り、依頼から draft PR、CI が green になるまでを通しで進める。`rules.md`、`playbooks/`、`tools/`、`principles/`、`scripts/`、`profiles.md`、`worker.md`、`artifact-templates.md` はこのスキルのディレクトリにあり、Read で読む。
 
 ## 必ず守ること
 
@@ -36,6 +36,8 @@ disable-model-invocation: true
 | branch を作る | `playbooks/opening-a-pr.md` の「branch」 |
 | commit する | `playbooks/opening-a-pr.md` の「commit」。変更が複数の concern にまたがるなら「commit の分割」 |
 | PR を作る | `playbooks/opening-a-pr.md` の「PR」 |
+| コードを変えた PR を、ブラウザで操作して確かめる | Agent tool で subagent `base:qa-recorder` を起動する（`recording-pr-qa` を読み込んでいる。録画の出力を本体に入れない） |
+| 差分だけでは仕組みがつかみにくい PR に図を付ける | `illustrating-pr` |
 | PR を見張る | `babysitting-pr` |
 | 失敗した CI の URL を渡されて原因を聞かれた | `babysitting-pr`。見張らず、1 回診断し、直すか rerun して終わる |
 | review の指摘を見る、直す、resolve する | `fixing-review-comments`。頼まれた段まで行う |
