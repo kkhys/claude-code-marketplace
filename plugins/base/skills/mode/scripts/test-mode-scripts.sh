@@ -61,8 +61,12 @@ bash "${TEST_DIR}/log.sh" "${log}" audit '=cmd()' '+1' '-x' '@y'
 check 'a cell a spreadsheet would run as a formula gets a leading quote' \
   "'=cmd()	'+1	'-x	'@y" "$(tail -n 1 "${log}" | cut -f 3-6)"
 
+bash "${TEST_DIR}/log.sh" "${log}" audit $'\t=cmd()' '"=cmd()"' ' "+1' 'a = b'
+check 'a formula behind leading spaces or a double quote is quoted too, and plain text is not' \
+  "' =cmd()	'\"=cmd()\"	' \"+1	a = b" "$(tail -n 1 "${log}" | cut -f 3-6)"
+
 check 'five arguments are refused' '1' "$(status_of bash "${TEST_DIR}/log.sh" "${log}" a b c d)"
-check 'a refused call writes nothing' '4' "$(awk 'END { print NR }' "${log}")"
+check 'a refused call writes nothing' '5' "$(awk 'END { print NR }' "${log}")"
 
 # --- run-paths.sh ------------------------------------------------------------
 

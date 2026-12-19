@@ -28,11 +28,14 @@ fi
 
 # Cells stay on one line, and a cell that a spreadsheet would run as a formula
 # (=, +, -, @) gets a leading quote: evidence can carry PR titles, file names
-# and generated text, and a reviewer opens this file in a spreadsheet.
+# and generated text, and a reviewer opens this file in a spreadsheet. The
+# check looks past leading spaces and double quotes, which an importer drops
+# before it decides what the cell is.
 clean() {
-  local value
+  local value first
   value="$(printf '%s' "$1" | tr '\t\n\r' '   ')"
-  case "${value}" in
+  first="${value#"${value%%[![:space:]\"]*}"}"
+  case "${first}" in
     =* | +* | -* | @*) printf "'%s" "${value}" ;;
     *) printf '%s' "${value}" ;;
   esac
