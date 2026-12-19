@@ -35,7 +35,7 @@ ts	phase	decision	why	evidence	result
 
 ## 置き場
 
-記録は作業中の成果物で、既定では commit しない。置き場は `bash <入口のスキルのディレクトリ>/scripts/run-paths.sh log` が出すパスにする。repository と branch から決まる固定の名前なので、やり直しても、圧縮のあとでも、同じファイルに続きを書ける。作業ツリーの外にあるので、git には入らない。
+記録は作業中の成果物で、既定では commit しない。置き場は `bash <入口のスキルのディレクトリ>/scripts/run-paths.sh log` が出すパスにする。repository と branch から決まる固定の名前なので、やり直しても、圧縮のあとでも、同じファイルに続きを書ける。code を変える作業では、branch を作ってから記録を開く。先に開くと、default branch の名前のファイルと 2 つに割れる。作業ツリーの外にあるので、git には入らない。
 
 commit するのは、レビュアーが結果を信用するのに跡が要るほど、作業が野心的なときだけだ。そのときは、repository の `.audit/<branch の / を - に替えた名前>.tsv` に写して commit する。
 

@@ -118,6 +118,8 @@ check 'without origin the directory name stands in for the repository' \
 
 git -C "${repo}" checkout -q --detach
 check 'a detached HEAD has no note' '1' "$(status_of paths note)"
+check 'a detached HEAD can name the branch the note belongs to' \
+  "${WORK}/state/base-mode/runs/repo-feature-add-thing-N.md" "$(paths note feature/add-thing | readable)"
 check 'outside a repository there is no note' \
   '1' "$(cd "${WORK}" && status_of env XDG_STATE_HOME="${WORK}/state" bash "${TEST_DIR}/run-paths.sh" note)"
 check 'an unknown name is refused' '1' "$(status_of paths notes)"
@@ -177,6 +179,12 @@ jq -r "${filter}" <<< '[{"url":"https://github.com/fork/duration-kit/pull/99","i
 STUB
 chmod +x "${WORK}/ghstub/gh"
 GH_STUB="${WORK}/ghstub" progress --gotcha 'seed が要る' > /dev/null
+progress --gotcha 'port 3000 は使用中' --added 'test も書いて' > /dev/null
+progress --gotcha 'seed が要る' --added 'README も直して' > /dev/null
+check '--gotcha and --added add a line, once; a repeat adds nothing' \
+  'seed が要る,port 3000 は使用中|test も書いて,README も直して' \
+  "$(awk '/^## / { h = $0; next } { v[h] = (v[h] == "" ? "" : v[h] ",") $0 } END { print v["## 落とし穴"] "|" v["## 途中で足された指示"] }' "${note_path}")"
+GH_STUB="${WORK}/ghstub" progress > /dev/null
 check 'the open PR of the branch is read from gh on every call, and a fork PR of the same name is skipped' \
   "PR: https://github.com/acme-corp/duration-kit/pull/12、head: ${head_sha}|seed が要る" \
   "$(awk '/^## PR と head/ { getline; b = $0 } /^## 落とし穴/ { getline; a = $0 } END { print b "|" a }' "${note_path}")"
@@ -200,9 +208,20 @@ GH_STUB="${WORK}/ghstub" progress > /dev/null
 check 'a gh that answers with no PR is written as なし' \
   "PR: なし、head: ${head_sha}" "$(awk '/^## PR と head/ { getline; print }' "${note_path}")"
 
-progress --clear > /dev/null
-check '--clear removes the note' 'gone' "$([[ -e "${note_path}" ]] && echo there || echo gone)"
+git -C "${repo}" checkout -q main 2> /dev/null || git -C "${repo}" checkout -q -b main
+check '--clear from another branch says there is no note there, and removes nothing' \
+  "no note at $(cd "${repo}" && XDG_STATE_HOME="${WORK}/state2" bash "${TEST_DIR}/run-paths.sh" note), there" \
+  "$(progress --clear), $([[ -e "${note_path}" ]] && echo there || echo gone)"
+check '--branch writes the note of a branch the session is not on' \
+  "${note_path}|feature.md 12" \
+  "$(progress --branch feature/add-thing --stage 'feature.md 12')|$(awk '/^## 今の段/ { getline; print }' "${note_path}")"
+check 'the head in that note is the named branch, not the current one' \
+  "PR: 確認できなかった、head: ${head_sha}" "$(awk '/^## PR と head/ { getline; print }' "${note_path}")"
+check '--clear --branch removes the note of the named branch' \
+  "removed ${note_path}, gone" \
+  "$(progress --branch feature/add-thing --clear), $([[ -e "${note_path}" ]] && echo there || echo gone)"
 check '--clear on a missing note is not an error' '0' "$(status_of progress --clear)"
+git -C "${repo}" checkout -q feature/add-thing
 
 body() {
   cat > "${WORK}/body.md"

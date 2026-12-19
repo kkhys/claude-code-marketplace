@@ -13,7 +13,7 @@
    - commit を検証や計測する worker には、正確な SHA を渡す。計測なら方法（標本の数、1 標本が何か、順番）も渡し、worker は両方を結果に書く。
 2. 並べる。全員を 1 つの message で、Agent tool で起動する（`subagent_type: "general-purpose"`、モデルは指定しない）。
    - kickoff は入口の決まりどおり `worker.md` を読ませる行で始め、それだけで読める依頼にする：目的、範囲、自分の単位か race の持ち場、触ってよいファイル、確かめ方、報告する形。
-   - ファイルを書く worker は `isolation: "worktree"` で起動する。同じ作業ツリーで、書く subagent を並行させない。worktree は default branch から分かれるので、作業の branch の commit が要るなら、kickoff に出発点の SHA を書き、最初に `git merge --ff-only <SHA>` をさせる。worker は自分の worktree で commit し、branch 名と commit を報告する。push と PR は本体が行う。
+   - ファイルを書く worker は `isolation: "worktree"` で起動する。同じ作業ツリーで、書く subagent を並行させない。worktree は default branch の先頭から分かれるので、kickoff に出発点の SHA（作業の branch の先頭）を書き、最初に `git reset --hard <SHA>` で出発点に合わせさせる。作りたての worktree なので失うものはない。default branch が先へ進んでいても、これなら合う。worker は自分の worktree で commit し、branch 名と commit を報告する。push と PR は本体が行う。
    - 報告は `PASS`、`ISSUES`、`BLOCKED` のどれかに証拠を添える。欠陥を証明できる worker は `ISSUES` を返し、最初の 1 つではなく、証明できるものをすべて並べる。
    - worker が 1 人脱落したら、N-1 で進み、そう書く。
 3. まとめる。終わった結果を読む。渡した SHA と方法を記録していない結果は捨て、その worker を 1 回だけ起動し直す。2 回目も欠けたら、欠けとして記録する。欠けは合格に数えない。partition では、どの単位にも結果が要る。race では、先に決めた選び方を当てる。書いた worker の branch は、diff を自分で読んでから、作業の branch に 1 つずつ取り込む（`git merge` か `git cherry-pick`）。取り込んだ worker の worktree と branch は消す（`git worktree remove <path>`、`git branch -D <worker の branch>`）。取り込まなかったものは残し、報告に書く。worker の生の出力は貼らない。

@@ -1,54 +1,53 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Overwrite the progress note of the current repository and branch: the state
-# a session needs after a compaction, a pause or a restart, kept outside the
+# Overwrite the progress note of a repository and branch: the state a session
+# needs after a compaction, a pause or a restart, kept outside the
 # conversation.
 #
-# Usage: progress-note.sh [--request <text>] [--added <text>] [--stage <text>]
-#                         [--done <text>] [--next <text>] [--gotcha <text>]
-#        progress-note.sh --clear
+# Usage: progress-note.sh [--branch <name>] [--request <text>] [--stage <text>]
+#                         [--done <text>] [--next <text>]
+#                         [--added <text>] [--gotcha <text>]
+#        progress-note.sh [--branch <name>] --clear
 #
 # The headings and their order are fixed here, so the note has one shape
 # whatever the session writes into it. A section whose flag is left out keeps
 # what the note already says, which makes a call at each stage boundary one
-# short command. "PR と head" is read from git and gh on every call, never
-# passed in: it is the part that goes stale. The note is replaced through a
-# temporary file, and a note longer than 20 lines is refused.
+# short command. --request, --stage, --done and --next replace their section;
+# --added and --gotcha add a line to theirs, once, because a second instruction
+# or a second pitfall does not cancel the first. "PR と head" is read from git
+# and gh on every call, never passed in: it is the part that goes stale.
+#
+# The note belongs to a branch. --branch names it when the session is not on
+# it: a PR reviewed or watched from the default branch, or a branch that was
+# merged and left. The note is replaced through a temporary file, and a note
+# longer than 20 lines is refused.
 
 readonly MAX_LINES=20
 readonly HEADINGS=('依頼' '途中で足された指示' '今の段' '済んだことと証拠' '次の一手' 'PR と head' '落とし穴')
+readonly EMPTY='なし'
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 
 usage() {
-  printf 'usage: progress-note.sh [--request T] [--added T] [--stage T] [--done T] [--next T] [--gotcha T] | --clear\n' >&2
+  printf 'usage: progress-note.sh [--branch B] [--request T] [--stage T] [--done T] [--next T] [--added T] [--gotcha T] | [--branch B] --clear\n' >&2
   exit 1
 }
 
-note="$(bash "${SCRIPT_DIR}/run-paths.sh" note)"
-branch="$(git branch --show-current)"
-readonly note branch
-
-section() {
-  [[ -r "${note}" ]] || return 0
-  awk -v heading="## $1" '
-    $0 == heading { on = 1; next }
-    /^## / { on = 0 }
-    on { print }
-  ' "${note}"
-}
-
-values=()
-for heading in "${HEADINGS[@]}"; do
-  values+=("$(section "${heading}")")
-done
-
+branch=""
 clear=0
+given=(0 0 0 0 0 0 0)
+input=('' '' '' '' '' '' '')
 while (($# > 0)); do
   case "$1" in
     --clear) clear=1; shift; continue ;;
+    --branch)
+      (($# >= 2)) || usage
+      branch="$2"
+      shift 2
+      continue
+      ;;
     --request) index=0 ;;
     --added) index=1 ;;
     --stage) index=2 ;;
@@ -61,22 +60,57 @@ while (($# > 0)); do
   # A line that starts with # would read back as a heading and cut the section.
   value="$2"
   [[ "${value}" != '#'* ]] || value="\\${value}"
-  values[index]="${value//$'\n#'/$'\n\\#'}"
+  given[index]=1
+  input[index]="${value//$'\n#'/$'\n\\#'}"
   shift 2
 done
 
+[[ -n "${branch}" ]] || branch="$(git branch --show-current)"
+note="$(bash "${SCRIPT_DIR}/run-paths.sh" note "${branch}")"
+readonly branch note
+
 if ((clear)); then
-  rm -f -- "${note}"
-  printf 'removed %s\n' "${note}"
+  if [[ -e "${note}" ]]; then
+    rm -f -- "${note}"
+    printf 'removed %s\n' "${note}"
+  else
+    printf 'no note at %s\n' "${note}"
+  fi
   exit 0
 fi
 
-head="$(git rev-parse --short HEAD 2> /dev/null || printf 'なし')"
+section() {
+  [[ -r "${note}" ]] || return 0
+  awk -v heading="## $1" '
+    $0 == heading { on = 1; next }
+    /^## / { on = 0 }
+    on { print }
+  ' "${note}"
+}
+
+values=()
+for i in "${!HEADINGS[@]}"; do
+  kept="$(section "${HEADINGS[i]}")"
+  [[ "${kept}" != "${EMPTY}" ]] || kept=""
+  if ((given[i] == 0)); then
+    values+=("${kept}")
+  elif ((i != 1 && i != 6)) || [[ -z "${kept}" ]]; then
+    values+=("${input[i]}")
+  elif [[ $'\n'"${kept}"$'\n' == *$'\n'"${input[i]}"$'\n'* ]]; then
+    values+=("${kept}")
+  else
+    values+=("${kept}"$'\n'"${input[i]}")
+  fi
+done
+
+head="$(git rev-parse --short --verify --quiet "${branch}" \
+  || git rev-parse --short --verify --quiet "origin/${branch}" \
+  || printf '%s' "${EMPTY}")"
 # gh may be missing, logged out or offline; the note is still worth writing.
 # A fork can open a PR from a branch of the same name; that one is not ours.
 if url="$(gh pr list --head "${branch}" --state open --json url,isCrossRepository \
   --jq 'map(select(.isCrossRepository | not)) | .[0].url // empty' 2> /dev/null)"; then
-  pr="${url:-なし}"
+  pr="${url:-${EMPTY}}"
 else
   pr="確認できなかった"
 fi
@@ -90,7 +124,7 @@ trap 'rm -f -- "${tmp}"' EXIT
 {
   printf '# %s %s\n' "$(bash "${SCRIPT_DIR}/run-paths.sh" repository)" "${branch}"
   for i in "${!HEADINGS[@]}"; do
-    printf '## %s\n%s\n' "${HEADINGS[i]}" "${values[i]:-なし}"
+    printf '## %s\n%s\n' "${HEADINGS[i]}" "${values[i]:-${EMPTY}}"
   done
 } > "${tmp}"
 
