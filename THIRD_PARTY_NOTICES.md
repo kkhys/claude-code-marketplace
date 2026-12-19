@@ -75,13 +75,6 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-## anthropics/claude-plugins-community
-
-- Source: https://github.com/anthropics/claude-plugins-community (commit `863e70d`), plugin `eli5` by Thariq Shihipar
-- License: Apache-2.0. The repository ships the bare license text and no `NOTICE` file
-- Derived files:
-  - `plugins/base/skills/eli15/SKILL.md` — from `eli5/skills/eli5/SKILL.md`. Same shape and length; the reader is a smart fifteen-year-old instead of a five-year-old, and the real term is named once the picture has explained it
-
 ## dietrichgebert/ponytail
 
 - Source: https://github.com/dietrichgebert/ponytail (commit `96608e0`)
