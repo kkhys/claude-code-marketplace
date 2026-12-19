@@ -505,6 +505,10 @@ case "${1:-} ${2:-}" in
     printf '%s' "${n}" > "${dir}/reads"
     fixture="${dir}/read-${n}.json"
     [[ -f "${fixture}" ]] || fixture="${dir}/read-last.json"
+    if [[ "$(cat "${fixture}")" == "fail" ]]; then
+      printf 'gh: connection reset\n' >&2
+      exit 1
+    fi
     cat "${fixture}"
     ;;
   "event subscription")
@@ -533,6 +537,10 @@ wait_setup() {
   rm -f "${WAIT_DIR}"/read-*.json "${WAIT_DIR}/reads" "${WAIT_DIR}/calls.log"
   for pr_json in "$@"; do
     i=$((i + 1))
+    if [[ "${pr_json}" == "fail" ]]; then
+      printf 'fail' > "${WAIT_DIR}/read-${i}.json"
+      continue
+    fi
     jq -n --argjson pr "${pr_json}" '{data: {repository: {pullRequest: $pr}}}' \
       > "${WAIT_DIR}/read-${i}.json"
   done
@@ -613,6 +621,17 @@ run_wait "${BASE}" "${BASE}" "$(jq '.state = "CLOSED"' <<< "${BASE}")"
 check 'a close ends the watch' \
   '["closed",["stop_pr_closed"]], 3 reads' \
   "$(jq -c '[.terminal, .actions]' "${WAIT_DIR}/out.json"), $(cat "${WAIT_DIR}/reads") reads"
+
+run_wait "${BASE}" fail fail "$(jq '.state = "MERGED"' <<< "${BASE}")"
+check 'a read that fails twice in a row does not end the watch' \
+  '["merged"], 4 reads' \
+  "$(jq -c '[.terminal]' "${WAIT_DIR}/out.json"), $(cat "${WAIT_DIR}/reads") reads"
+
+WAIT_RC=0
+run_wait "${BASE}" fail || WAIT_RC=$?
+check 'the third failed read in a row ends it with an error and no snapshot' \
+  'exit 1, 4 reads, 0 bytes, 1 deleted' \
+  "exit ${WAIT_RC}, $(cat "${WAIT_DIR}/reads") reads, $(wc -c < "${WAIT_DIR}/out.json" | tr -d ' ') bytes, $(calls 'event subscription delete') deleted"
 
 WAIT_TIMEOUT=1 GH_STUB_LISTEN_RC=8 run_wait "${BASE}"
 check 'no change before the deadline returns timed_out, still not terminal' \

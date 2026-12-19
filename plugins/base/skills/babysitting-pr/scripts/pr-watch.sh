@@ -440,7 +440,7 @@ cleanup_events() {
 }
 
 action_wait() {
-  local deadline now remaining snapshot
+  local deadline now remaining snapshot failed_reads=0
   deadline=$(($(date +%s) + timeout_secs))
   listener_err="${state_file}.listen.$$"
   # A listener left behind would hold the subscription, and each account has a
@@ -454,17 +454,27 @@ action_wait() {
     if [[ "${wake_mode}" == "events" && "${remaining}" -gt 0 ]]; then
       start_listener "$((remaining < listen_timeout ? remaining : listen_timeout))" || true
     fi
-    snapshot="$(build_snapshot)"
-    if [[ "$(jq -r '.changed | length' <<< "${snapshot}")" -gt 0 ]]; then
-      save_state "${snapshot}"
-      emit "${snapshot}"
-      return 0
-    fi
-    now="$(date +%s)"
-    if [[ "${now}" -ge "${deadline}" ]]; then
-      save_state "${snapshot}"
-      emit "${snapshot}" '| .timed_out = true'
-      return 0
+    # A watch that lasts days outlives a network blip or a Mac waking up: a
+    # failed read is retried at the next wake-up, and only the third in a row
+    # ends the watch.
+    if ! snapshot="$(build_snapshot)"; then
+      failed_reads=$((failed_reads + 1))
+      if [[ "${failed_reads}" -ge 3 ]]; then
+        exit 1
+      fi
+    else
+      failed_reads=0
+      if [[ "$(jq -r '.changed | length' <<< "${snapshot}")" -gt 0 ]]; then
+        save_state "${snapshot}"
+        emit "${snapshot}"
+        return 0
+      fi
+      now="$(date +%s)"
+      if [[ "${now}" -ge "${deadline}" ]]; then
+        save_state "${snapshot}"
+        emit "${snapshot}" '| .timed_out = true'
+        return 0
+      fi
     fi
     if [[ -n "${listener_pid}" ]]; then
       wait_listener
