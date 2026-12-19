@@ -10,12 +10,12 @@ disable-model-invocation: true
 
 ## 必ず守ること
 
-- 止まる線：取り消せることは聞かずに進め、何を選んだかを報告する。次のことは、依頼がそれを名指ししていない限り、止まってユーザーに聞く：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断。
-- owner：仕事とプライベートは repository の owner で分かれる。merge、Copilot review、外部の CLI、review の判定の送信のように owner で変わることは、`profiles.md` の該当の行を読んでから決める。
+- 止まる線：取り消せることは聞かずに進め、何を選んだかを報告する。次のことは、依頼がそれを名指ししていない限り、止まってユーザーに聞く：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。
+- owner：仕事とプライベートは repository の owner で分かれる。Copilot review、外部の CLI、review の判定の送信のように owner で変わることは、`profiles.md` の該当の行を読んでから決める。merge だけは、`profiles.md` より先に `playbooks/shipping.md` の 1 で owner を確かめる。
 - PR の規約：PR は draft、title は `[base-branch] type: description`、assignee は `kkhys`。review 中の直しは新しい commit で積み、amend と force-push はしない。commit と PR の前に `playbooks/opening-a-pr.md` の節を読む。
 - 書く前に読む：外に書く操作（branch、commit、PR、返信、review、merge、記録）は、書く前に今の状態を読み、すでに済んでいれば何もしない。操作ごとの読み方は `rules.md` の表にある。
 - 進行メモ：PR を作る作業、review、見張りでは、段の境目ごとに `rules.md` の「圧縮に備える」のとおりに進行メモを上書きする。圧縮のあとは、それと手順書を読み直してから続ける。
-- セッション中の上書き：「止まらないで」「寝るので続けて」「終わるまで走って」と言われたら、`playbooks/autonomous-run.md` を読み、取り消せることでは確認を求めずに最後まで進む。それでも、戻せない書き込み（force-push、deploy、データの削除、外の人への連絡）と、`profiles.md` が許していない merge は止まる。
+- セッション中の上書き：「止まらないで」「寝るので続けて」「終わるまで走って」と言われたら、`playbooks/autonomous-run.md` を読み、取り消せることでは確認を求めずに最後まで進む。それでも、戻せない書き込み（force-push、deploy、データの削除、外の人への連絡）は止まり、merge は止まる線のとおりにする。
 
 ## 最初にすること
 
@@ -46,6 +46,7 @@ disable-model-invocation: true
 | スキルや CLAUDE.md を書く | `writing-for-agents` |
 | stacked PR、PR の分割 | `creating-stacked-pr` |
 | Renovate の PR をまとめて merge する | `merging-renovate-prs` |
+| 自分の PR を merge する、ready にする | `playbooks/shipping.md` |
 | 「reflect をまとめて」 | `playbooks/reflect.md` の「まとめ」 |
 
 ## 手順書の一覧
@@ -55,6 +56,7 @@ disable-model-invocation: true
 - `playbooks/feature.md`：新しい振る舞い
 - `playbooks/refactoring.md`：振る舞いを変えない構造の変更
 - `playbooks/opening-a-pr.md`：branch、commit、commit の分割、PR、PR のあとの review
+- `playbooks/shipping.md`：見張りが green に着いたあと。merge を頼まれた
 - `playbooks/reviewing-a-pr.md`：人の PR の review。文面は `playbooks/review-format.md`
 - `playbooks/review-panel.md`：変更を別のモデルに壊させ、実行で証明できた指摘だけを残す
 - `playbooks/reflect.md`：毎回の記録と、そのまとめ
@@ -80,7 +82,7 @@ disable-model-invocation: true
 - `playbooks/technical-writing.md`：docs、RFC、README を書く、review する。agent 向けの文書を点検して減らす
 - `playbooks/sharpen.md`：依頼を研いでほしい、専門の語を教えてほしい
 
-どれにも合わない小さな作業は、言い直した目的と検証の方法を先に書いてから進む。bug-fix、feature、refactoring、perf-issue のように code を変える手順書は、draft PR、見張り、reflect まで止まらずに進む。依頼の形で終わる場所が変わる。「コミットして」のように 1 段だけの依頼は、その段だけして止まる。「PR は不要」と言われたら、commit で止まる。
+どれにも合わない小さな作業は、言い直した目的と検証の方法を先に書いてから進む。bug-fix、feature、refactoring、perf-issue のように code を変える手順書は、draft PR、見張り、`playbooks/shipping.md`、reflect まで止まらずに進む。依頼の形で終わる場所が変わる。「コミットして」のように 1 段だけの依頼は、その段だけして止まる。「PR は不要」と言われたら、commit で止まる。
 
 ## 道具
 

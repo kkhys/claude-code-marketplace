@@ -2,7 +2,7 @@
 
 metric と、実験の正しさはあなたのもの。測れる 1 つのものを、目標に向けて繰り返し良くする loop だ。1 回の直しは `playbooks/bug-fix.md` か `playbooks/perf-issue.md` で行う。code は自分で書く。パスはどれも入口のスキルのディレクトリから。
 
-止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
+止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 
 中心の規律は、変更 1 つ、計測 1 つ、残すか戻すか。確かめていない変更を積まない。code を読んだだけで勝ちを主張しない（`principles/prove-it-works.md`）。始める前に、`playbooks/autonomous-run.md` の「始める前に」の 4 つをそろえ、その 4 行を返答に書く。
 
@@ -23,6 +23,7 @@ metric と、実験の正しさはあなたのもの。測れる 1 つのもの�
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 9. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。採った commit は、入れた順のまま出す。本文は `tools/unslop.md` に通す。続けて「PR のあと」を行う。
-10. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
+10. `babysitting-pr` を呼び、CI が green で未解決の thread がなくなるまで見張る。
+11. `playbooks/shipping.md` を Read で読み、1 から行う。merge したときも、止まったときも、続けて `playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
 
-報告：metric と目標、baseline から最後までの数値と差の割合、回した周の数（採った数と戻した数）、採った修正を 1 つ 1 行で、判断の記録のパス、さらに押すなら次に試すいちばん良い案。8 から 10 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。最後に `tools/show-me-your-work.md` の「注意」の節を置く。
+報告：metric と目標、baseline から最後までの数値と差の割合、回した周の数（採った数と戻した数）、採った修正を 1 つ 1 行で、判断の記録のパス、さらに押すなら次に試すいちばん良い案。8 から 11 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。最後に `tools/show-me-your-work.md` の「注意」の節を置く。

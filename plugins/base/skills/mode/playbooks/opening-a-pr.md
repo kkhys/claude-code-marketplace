@@ -2,7 +2,7 @@
 
 branch、commit、commit の分割、PR、PR のあとの 5 節。頼まれた節だけ行う。
 
-止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
+止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 
 どの節も、書く前に今の状態を読み、すでに済んでいれば何もしない。同じ依頼が 2 回来ても、branch、commit、PR は増えない。
 
@@ -101,7 +101,7 @@ stack にするときは `base:creating-stacked-pr` に従う。各層は単独�
 
 - 性能の前後の数字、再現の手順と結果は、`verification` の中の見出しにする。ふつうの feature や bug 修正で `decisions` を作らない。
 - `base:qa-recorder` は、`verification` と `ui-diff` を自分で出し、本文のリンクも自分で置く。その PR では自分で `verification` を出さない。走らせた check の結果と、bug を直す前に落ちた出力は、kickoff のファイルに書いて渡す。通しの依頼では、呼び出し元の手順書の次の段が起動する。「PR 作って」だけの依頼で、ブラウザで操作しないと確かめられない変更なら、ここで Agent tool で起動する（kickoff は `worker.md` を読ませる行、PR の URL、走らせた check と結果を書いたファイル、`<入口のスキルのディレクトリ>/../recording-pr-qa` の絶対パス）。
-- commit は必ず渡す。確かめたときの head の SHA だ。push で振る舞いが変わったら、確かめ直し、同じ名前で、新しい head の SHA を付けて出し直す。振る舞いが変わらない push では出し直さない。前の commit の版は、タブに Outdated と表示されて残る。
+- commit は必ず渡す。確かめたときの head の SHA だ。push で振る舞いが変わったら、確かめ直し、同じ名前で、新しい head の SHA を付けて出し直す。振る舞いが変わらない push では出し直さない。ただし owner が kkhys の repository では、そういう push のあとも head で確かめ直して出し直す。`playbooks/shipping.md` が、head の SHA に結び付いた `verification` を merge の条件にしている。前の commit の版は、タブに Outdated と表示されて残る。
 - リンクは、その見出しの節の最後の 1 行に置く。`Artifacts` のような見出しを新しく作らない。アーティファクトがなければ、リンクも「なし」も書かない。HTML のアーティファクトはタブで source が先に出るので、行の最後に「（HTML。開いて目のアイコンで表示）」と添える。リンクの行の文言は、PR の本文の言語で書く。
 - リンクの前に、結果を文で書く。`## Verification` は、何を走らせ、どうだったかを 1〜3 行。
 

@@ -35,9 +35,9 @@
 
 ## 文を減らす
 
-範囲にある、agent 向けの構造のない文を点検し、強制できる決まりを code、型、lint、test に替え、残す文は、目隠しした切り分けで価値を示せたものだけにする。範囲は repository の root か、呼び出し元が名指ししたディレクトリとファイル。code を変えるので、`playbooks/opening-a-pr.md` の「branch」から始め、最後に `playbooks/feature.md` の「PR の前の関門」から最後の段まで（関門、draft PR、PR のあと、見張りと reflect） を行う。
+範囲にある、agent 向けの構造のない文を点検し、強制できる決まりを code、型、lint、test に替え、残す文は、目隠しした切り分けで価値を示せたものだけにする。範囲は repository の root か、呼び出し元が名指ししたディレクトリとファイル。code を変えるので、`playbooks/opening-a-pr.md` の「branch」から始め、最後に `playbooks/feature.md` の「PR の前の関門」から最後の段までを行う。
 
-止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
+止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 
 1. 棚卸しして分類する。範囲の agent 向けのファイルをすべて並べる：`AGENTS.md`、`CLAUDE.md`、`.claude/rules/**`、`.claude/skills/**`、設計や仕様の文書。2 ファイル以上の点検では、編集の前後のファイルごとの byte 数と合計を記録する。ファイル単位ではなく、主張 1 つずつを、code や型の言い直し、機械で強制できる、減らせない判断、のどれかに分ける。
 2. 先に強制し、死んだ文を消す（`principles/encode-lessons-in-structure.md`）。

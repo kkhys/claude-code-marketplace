@@ -2,7 +2,7 @@
 
 pixel まで同じであることは、あなたのもの。baseline が仕様で、あなたはそれに触らない。同じかどうかは目ではなく、画像の diff で確かめる。code は自分で書く。パスはどれも入口のスキルのディレクトリから。
 
-止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
+止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 
 1. どの移行よりも先に、baseline を作る。今の component を状態ごとに screenshot する、見た目の regression の道具だ。2 つの実装を合わせるときは、目標の側も撮る。baseline がなければ、同じだとは主張できない。あとで足すものではなく、先に済ませる前提だ。
 2. 近道をしないと宣言し、守る。道具を書き換えない。baseline を触らない。diff を通すために component の構造を変えない。baseline が誤って見えたら、直さずに止まって聞く。
@@ -14,6 +14,7 @@ pixel まで同じであることは、あなたのもの。baseline が仕様�
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 7. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。PR は component ごとか、安全なまとまりごとに分ける。本文は `tools/unslop.md` に通す。続けて「PR のあと」を行う。
-8. `babysitting-pr` を呼ぶ。CI が green で未解決の thread がなくなったら、`playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
+8. `babysitting-pr` を呼び、CI が green で未解決の thread がなくなるまで見張る。
+9. `playbooks/shipping.md` を Read で読み、1 から行う。merge したときも、止まったときも、続けて `playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
 
-報告：移した component、それぞれの diff の結果、baseline の道具の場所、残っているもの。最後に、6 から 8 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。
+報告：移した component、それぞれの diff の結果、baseline の道具の場所、残っているもの。最後に、6 から 9 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。

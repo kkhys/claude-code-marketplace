@@ -3,7 +3,7 @@
   "name": "base",
   "displayName": "Base",
   "description": "Personal development workflow utilities for efficient knowledge management and automation",
-  "version": "0.0.93",
+  "version": "0.0.94",
   "author": {
     "name": "Keisuke Hayashi",
     "email": "hi@kkhys.me",
@@ -13,5 +13,9 @@
   "repository": "https://github.com/kkhys/claude-code-marketplace",
   "license": "MIT",
   "keywords": ["git", "pull-request", "code-review", "automation", "writing", "japanese"],
-  "agents": ["./skills/mode/agents/comment-reviewer.md", "./skills/recording-pr-qa/agents/qa-recorder.md"]
+  "agents": [
+    "./skills/mode/agents/comment-reviewer.md",
+    "./skills/mode/agents/verifier.md",
+    "./skills/recording-pr-qa/agents/qa-recorder.md"
+  ]
 }
