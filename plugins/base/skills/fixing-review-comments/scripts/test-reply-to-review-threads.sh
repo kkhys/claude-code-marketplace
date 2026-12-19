@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Payload validation tests for reply-to-review-threads.sh.
+# Tests for reply-to-review-threads.sh: payload validation, and what a reply
+# looks like when it reaches GitHub, against a gh stub.
 #
-# Only the paths that reject a payload run offline — a valid payload would post
-# to GitHub. That is the part worth pinning down anyway: a malformed entry found
-# mid-loop used to abort after earlier replies had already been posted, leaving
-# threads half-answered.
+# A malformed entry found mid-loop used to abort after earlier replies had
+# already been posted, leaving threads half-answered, so every rejection has to
+# happen before the first request. The posted text matters as much: a reply is
+# signed by the marker or by its badge, and the watcher reads that signature to
+# know a thread is answered.
 
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly TEST_DIR
@@ -89,6 +91,90 @@ check_marker 'a null body becomes the bare marker' \
   'null' '[from Claude Code]'
 check_marker 'an empty body becomes the bare marker' \
   '""' '[from Claude Code]'
+
+# gh stub: keeps the body of every reply it is asked to post, one JSON string
+# per line.
+mkdir -p "${WORK_DIR}/bin"
+cat > "${WORK_DIR}/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$1 $2" != "api graphql" ]]; then
+  printf 'gh stub: unexpected call: %s\n' "$*" >&2
+  exit 64
+fi
+for arg in "$@"; do
+  if [[ "${arg}" == body=* ]]; then
+    jq -cn --arg body "${arg#body=}" '$body' >> "${GH_STUB_DIR:?}/posted.jsonl"
+  fi
+done
+EOF
+chmod +x "${WORK_DIR}/bin/gh"
+
+readonly FIXED='![Claude Code fixed](https://img.shields.io/badge/Claude_Code-fixed-2ea44f?style=flat-square)'
+
+# Posts a payload through the stub and prints the bodies that reached it as a
+# JSON array ([] when nothing was posted). The exit code lands in ${WORK_DIR}/code.
+posted() {
+  local file="${WORK_DIR}/payload.json" code=0
+  : > "${WORK_DIR}/posted.jsonl"
+  printf '%s' "$1" > "${file}"
+  PATH="${WORK_DIR}/bin:${PATH}" GH_STUB_DIR="${WORK_DIR}" \
+    bash "${SCRIPT}" "${file}" > /dev/null 2> "${WORK_DIR}/err.txt" || code=$?
+  printf '%s' "${code}" > "${WORK_DIR}/code"
+  jq -cs '.' "${WORK_DIR}/posted.jsonl"
+}
+
+check_posted() {
+  local label="$1" expected="$2" actual="$3"
+  if [[ "${actual}" == "${expected}" ]]; then
+    printf 'ok   %s\n' "${label}"
+    pass_count=$((pass_count + 1))
+  else
+    printf 'FAIL %s\n       expected: %s\n       actual:   %s\n' \
+      "${label}" "${expected}" "${actual}" >&2
+    fail_count=$((fail_count + 1))
+  fi
+}
+
+replies() {
+  local attribution="$1"
+  shift
+  jq -n --arg attribution "${attribution}" \
+    '{replies: [$ARGS.positional[] | {thread_id: "T1", body: .}]}
+     + (if $attribution == "" then {} else {attribution: $attribution} end)' --args "$@"
+}
+
+check_posted 'a plain reply is posted with the marker' \
+  '["[from Claude Code] abc1234 で修正しました。"]' \
+  "$(posted "$(replies '' 'abc1234 で修正しました。')")"
+
+check_posted 'with attribution badge a reply that opens with a badge carries no marker, and gets its blank line' \
+  "$(jq -cn --arg b "${FIXED}" '[$b + "\n\n提案のとおり修正しました。"]')" \
+  "$(posted "$(replies badge "${FIXED}
+提案のとおり修正しました。")")"
+
+check_posted 'posting the normalized reply again gives the same text' \
+  "$(jq -cn --arg b "${FIXED}" '[$b + "\n\n提案のとおり修正しました。"]')" \
+  "$(posted "$(replies badge "${FIXED}
+
+提案のとおり修正しました。")")"
+
+check_posted 'with attribution badge a reply without a badge still gets the marker' \
+  '["[from Claude Code] 提案のとおり修正しました。"]' \
+  "$(posted "$(replies badge '提案のとおり修正しました。')")"
+
+check_posted 'a badge without the attribution item keeps the marker' \
+  'true' "$(posted "$(replies '' "${FIXED}
+
+提案のとおり修正しました。")" | jq '.[0] | startswith("[from Claude Code] ")')"
+
+check_posted 'a three-sentence reply rejects the whole batch before anything is posted' \
+  '[] 1 1' \
+  "$(posted "$(replies badge "${FIXED}
+
+提案のとおり修正しました。" '直しました。条件を足しました。テストも足しました。')") $(cat "${WORK_DIR}/code") $(grep -c 'replies\[1\] (T1): 3 sentences' "${WORK_DIR}/err.txt")"
+
+check_posted 'a badge and the sentence on one line are rejected' \
+  '[] 1' "$(posted "$(replies badge "${FIXED} 提案のとおり修正しました。")") $(cat "${WORK_DIR}/code")"
 
 printf '\n%s passed, %s failed\n' "${pass_count}" "${fail_count}"
 [[ "${fail_count}" -eq 0 ]]
