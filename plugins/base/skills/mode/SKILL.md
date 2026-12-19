@@ -22,8 +22,8 @@ disable-model-invocation: true
 | commit する | `playbooks/opening-a-pr.md` の「commit」。変更が複数の concern にまたがるなら「commit の分割」 |
 | PR を作る | `playbooks/opening-a-pr.md` の「PR」 |
 | PR を見張る | `babysitting-pr` |
-| 失敗した CI の URL を渡された | `diagnosing-ci-failure` |
-| review の指摘を見る、直す、resolve する | `reading-unresolved-pr-comments`、`fixing-review-comments`、`resolving-pr-comments` |
+| 失敗した CI の URL を渡されて原因を聞かれた | `babysitting-pr`。見張らず、1 回診断し、直すか rerun して終わる |
+| review の指摘を見る、直す、resolve する | `fixing-review-comments`。頼まれた段まで行う |
 | PR の URL を渡されて review する | `reviewing-pr`。投稿は `posting-pr-review` |
 | merge や rebase が conflict で止まった | `resolving-merge-conflicts` |
 | スキルや CLAUDE.md を書く | `writing-for-agents` |
@@ -42,7 +42,7 @@ disable-model-invocation: true
 2. 実装する。bug は先に再現し、直ったことを同じ方法で確かめる。確かめられる 1 単位が動くたびに「commit」を行う。
 3. その repository の CLAUDE.md にある test と lint を通す。
 4. 「PR」で draft PR を作る。
-5. `babysitting-pr` で CI が green になるまで見張る。
+5. `babysitting-pr` で見張る。CI が green で未解決の thread がなくなったら最後の報告を出す。見張りは merge か close まで background で続く。
 
 依頼の形で終わる場所が決まる。
 

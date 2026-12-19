@@ -1,6 +1,6 @@
 # CI Failure Heuristics
 
-snapshot に `diagnose_ci_failure` があるときに読む。branch が持ち込んだ regression と、branch に関係のない noise を見分ける。正しい対応が正反対だからだ。
+snapshot に `diagnose_ci_failure` があるときと、1 回だけの診断（`diagnose-once.md`）で読む。branch が持ち込んだ regression と、branch に関係のない noise を見分ける。正しい対応が正反対だからだ。
 
 ## まず証拠を取る
 

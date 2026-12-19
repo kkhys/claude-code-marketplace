@@ -3,8 +3,8 @@ name: merging-renovate-prs
 description: kkhys が owner の repository で、open な Renovate の PR を 1 つずつ merge する。green なら squash、壊れた check は診断して直す。owner が違えば拒否する。
 when_to_use: >-
   dependency の PR をまとめて入れたいとき。"renovate の PR をマージして"、
-  "〜/pulls を全てマージして"。人が書いた PR（babysitting-pr）と、失敗した run 1 つ
-  （diagnosing-ci-failure）は対象外。
+  "〜/pulls を全てマージして"。人が書いた PR の見張りと、失敗した run 1 つの診断
+  （どちらも babysitting-pr）は対象外。
 argument-hint: "[repository URL or owner/name (default: current directory)]"
 allowed-tools:
   - Bash(gh:*)
@@ -51,7 +51,7 @@ PR ごとの CI と merge の状態は、babysitting-pr の watcher が 1 つの
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/../babysitting-pr/scripts/pr-watch.sh" --pr <url> --once
-bash "${CLAUDE_SKILL_DIR}/../babysitting-pr/scripts/pr-watch.sh" --pr <url> --wait   # Bash timeout 450000
+bash "${CLAUDE_SKILL_DIR}/../babysitting-pr/scripts/pr-watch.sh" --pr <url> --wait --timeout 420   # Bash timeout 450000
 bash "${CLAUDE_SKILL_DIR}/../babysitting-pr/scripts/pr-watch.sh" --pr <url> --failed-logs
 ```
 
@@ -64,9 +64,9 @@ bash "${CLAUDE_SKILL_DIR}/../babysitting-pr/scripts/pr-watch.sh" --pr <url> --fa
 PR 番号の小さい順に、1 回の反復で PR を 1 つ扱う。判断のたびに新しい snapshot を取る。
 
 1. 一覧を取ったあとに merge または close された → 数えて次へ
-2. `merge_state_status` が `BEHIND` か `DIRTY`、または `mergeable` が `CONFLICTING` → Renovate は自分の branch を rebase する（"Rebasing: whenever PR is behind base branch, or you tick the rebase/retry checkbox"）。`--wait` を 1 cycle 待つ。head SHA が動いていなければ checkbox に check を入れる。`gh pr edit <n> --body-file` で body の `- [ ] <!-- rebase-check -->` を `- [x] <!-- rebase-check -->` に置き換え、もう一度待つ。base を Renovate の branch に merge することも、lockfile を手で解決することも、決してしない。Renovate はどちらも作り直す。手で merge した lockfile こそ、ユーザーが避けるように言った「矛盾」だ
-3. check が pending → `--wait`
-4. check が失敗 → `--failed-logs` を取り、PR の URL を渡して `diagnosing-ci-failure` を呼ぶ。bump が原因の失敗（type error、変わった API、bump で古くなった lockfile）は、Renovate の branch に新しい commit を足して直す。Renovate は編集された branch の rebase をやめるが、次にその PR を merge するので問題ない。flaky な失敗は rerun する。本格的な migration が要る major や、bump の範囲外の失敗は、log の抜粋を付けて報告し、open のままユーザーに残す
+2. `merge_state_status` が `BEHIND` か `DIRTY`、または `mergeable` が `CONFLICTING` → Renovate は自分の branch を rebase する（"Rebasing: whenever PR is behind base branch, or you tick the rebase/retry checkbox"）。`--wait --timeout 420` を 1 cycle 待つ（変化がなければ 7 分で `timed_out: true` が返る）。head SHA が動いていなければ checkbox に check を入れる。`gh pr edit <n> --body-file` で body の `- [ ] <!-- rebase-check -->` を `- [x] <!-- rebase-check -->` に置き換え、もう一度待つ。base を Renovate の branch に merge することも、lockfile を手で解決することも、決してしない。Renovate はどちらも作り直す。手で merge した lockfile こそ、ユーザーが避けるように言った「矛盾」だ
+3. check が pending → `--wait --timeout 420`
+4. check が失敗 → `--failed-logs` を取り、`${CLAUDE_SKILL_DIR}/../babysitting-pr/references/diagnose-once.md` の「分類する」と「対応する」に従う。bump が原因の失敗（type error、変わった API、bump で古くなった lockfile）は、Renovate の branch に新しい commit を足して直す。Renovate は編集された branch の rebase をやめるが、次にその PR を merge するので問題ない。flaky な失敗は rerun する。本格的な migration が要る major や、bump の範囲外の失敗は、log の抜粋を付けて報告し、open のままユーザーに残す
 5. green で、`mergeable` が `MERGEABLE`、`merge_state_status` が `CLEAN` か `UNSTABLE` → merge する。check を確かめた SHA に結び付ける：
 
    ```bash
