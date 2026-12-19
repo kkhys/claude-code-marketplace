@@ -15,7 +15,7 @@ readonly SCRIPT="${TEST_DIR}/load-mode-skill.sh"
 readonly HOOKS_JSON="${TEST_DIR}/../hooks/hooks.json"
 readonly REAL_SKILL_DIR="${TEST_DIR}/../skills/mode"
 readonly MAX_CHARS=9000
-readonly MAX_BODY_LINES=80
+readonly MAX_SKILL_LINES=130
 
 WORK="$(mktemp -d)"
 readonly WORK
@@ -45,10 +45,35 @@ new_skill() {
 }
 
 # Prints stdout; the exit code lands in ${WORK}/status, stderr in ${WORK}/stderr.
+# The second argument is the XDG_STATE_HOME holding the reflect log; without it
+# the hook sees an empty one, never the log of whoever runs the tests.
 run_hook() {
   local status=0
-  MODE_SKILL_DIR="$1" bash "${SCRIPT}" 2> "${WORK}/stderr" || status=$?
+  MODE_SKILL_DIR="$1" XDG_STATE_HOME="${2:-${WORK}/no-state}" \
+    bash "${SCRIPT}" 2> "${WORK}/stderr" || status=$?
   echo "${status}" > "${WORK}/status"
+}
+
+# The same two forms the hook tries: BSD date, then GNU date.
+days_ago() {
+  date -v-"$1"d +%F 2> /dev/null || date -d "$1 days ago" +%F
+}
+
+# Prints a state home whose reflect log has $1 entries dated $2, and whose
+# last summary is dated $3 (empty: never summarized).
+new_state() {
+  local home
+  home="$(mktemp -d "${WORK}/state.XXXXXX")"
+  mkdir -p "${home}/base-mode"
+  awk -v n="$1" -v d="$2" 'BEGIN {
+    for (i = 0; i < n; i++) print "- " d " | o/r | lesson | playbooks/bug-fix.md"
+  }' > "${home}/base-mode/reflect.md"
+  [[ -z "$3" ]] || echo "$3" > "${home}/base-mode/last-summary"
+  printf '%s' "${home}"
+}
+
+reminder() {
+  grep '^reflect の記録が' <<< "$1" || true
 }
 
 # Claude Code is JavaScript, so its cap counts UTF-16 code units. wc -m
@@ -125,21 +150,100 @@ out="$(run_hook "${dir}")"
 check 'unclosed frontmatter prints nothing rather than leaking it' '' "${out}"
 check 'unclosed frontmatter is a non-blocking error' '1' "$(cat "${WORK}/status")"
 
+# The reflect reminder: the last line of the context, only when a summary is due.
+today="$(days_ago 0)"
+dir="$(new_skill reflect <<'EOF'
+# Mode
+
+body
+EOF
+)"
+
+out="$(run_hook "${dir}")"
+check 'no reflect log, no reminder' '' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 9 "${today}" "${today}")")"
+check 'nine entries summarized today are not due' '' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 10 "${today}" "${today}")")"
+check 'ten entries are due whatever the date' \
+  'reflect の記録が 10 件あります。' "$(reminder "${out}")"
+check 'the reminder is the last line, after the whole body' \
+  "body
+
+reflect の記録が 10 件あります。" "$(tail -n 3 <<< "${out}")"
+check 'a reminder leaves the exit code at 0' '0' "$(cat "${WORK}/status")"
+
+out="$(run_hook "${dir}" "$(new_state 1 "${today}" "$(days_ago 7)")")"
+check 'one entry is due seven days after the last summary' \
+  'reflect の記録が 1 件あります。' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 1 "${today}" "$(days_ago 6)")")"
+check 'one entry is not due six days after the last summary' '' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 0 "${today}" "$(days_ago 30)")")"
+check 'an empty log is never due' '' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 2 "$(days_ago 8)" '')")"
+check 'never summarized: the oldest entry starts the clock' \
+  'reflect の記録が 2 件あります。' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 2 "${today}" '')")"
+check 'never summarized, entries from today are not due' '' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 2 "$(days_ago 8)" 'not a date')")"
+check 'an unreadable last-summary falls back to the oldest entry' \
+  'reflect の記録が 2 件あります。' "$(reminder "${out}")"
+
+state="$(new_state 3 'no date here' '')"
+out="$(run_hook "${dir}" "${state}")"
+check 'entries without a date are no reminder and no failed hook' \
+  ' 0' "$(reminder "${out}") $(cat "${WORK}/status")"
+
 # The shipped skill, through the shipped script.
-out="$(bash "${SCRIPT}")"
+out="$(run_hook "${REAL_SKILL_DIR}")"
 check 'the shipped skill loads' \
   "Base directory for this skill: $(cd "${REAL_SKILL_DIR}" && pwd)" \
   "$(head -n 1 <<< "${out}")"
 check 'the shipped skill leaks no frontmatter key' \
   '0' "$(grep -c '^disable-model-invocation:' <<< "${out}" || true)"
 
+# The cap applies to everything the hook prints, so measure with the reminder
+# on, at a count far past any real log.
+out="$(run_hook "${REAL_SKILL_DIR}" "$(new_state 99999 "${today}" "${today}")")"
+check 'the shipped skill carries the reminder too' \
+  'reflect の記録が 99999 件あります。' "$(tail -n 1 <<< "${out}")"
 chars="$(utf16_length <<< "${out}")"
-check "the shipped skill plus its path fits ${MAX_CHARS} characters (is ${chars})" \
+check "the shipped skill, its path and the reminder fit ${MAX_CHARS} characters (is ${chars})" \
   'yes' "$( ((chars <= MAX_CHARS)) && echo yes || echo no)"
 
-body_lines="$(tail -n +3 <<< "${out}" | wc -l | tr -d ' ')"
-check "the shipped skill body fits ${MAX_BODY_LINES} lines (is ${body_lines})" \
-  'yes' "$( ((body_lines <= MAX_BODY_LINES)) && echo yes || echo no)"
+skill_lines="$(wc -l < "${REAL_SKILL_DIR}/SKILL.md" | tr -d ' ')"
+check "the shipped SKILL.md fits ${MAX_SKILL_LINES} lines (is ${skill_lines})" \
+  'yes' "$( ((skill_lines <= MAX_SKILL_LINES)) && echo yes || echo no)"
+
+# The entry skill, its playbooks and tools, and worker.md name files relative
+# to the skill directory; other skills reach in as ../mode/<dir>/<name>.md. A
+# renamed or missing file would only show up as a failed Read in a session.
+# A backtick from printf: written inside quotes it reads as a command substitution.
+tick="$(printf '\140')"
+missing="$({
+  grep -ohE "${tick}(playbooks|tools|principles|agents)/[a-z0-9-]+\.md${tick}" \
+    "${REAL_SKILL_DIR}/SKILL.md" "${REAL_SKILL_DIR}/worker.md" \
+    "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md | tr -d "${tick}"
+  grep -rohE --include='*.md' '\.\./mode/(playbooks|tools|principles)/[a-z0-9-]+\.md' \
+    "${REAL_SKILL_DIR}/.." | sed 's|^\.\./mode/||'
+} | sort -u \
+  | while read -r path; do [[ -f "${REAL_SKILL_DIR}/${path}" ]] || echo "${path}"; done)"
+check 'every playbook, tool and principle that a skill points at exists' '' "${missing}"
+
+# The hook's line and the entry skill's instruction for it are one promise.
+check 'the shipped skill says what to do with the reminder line' \
+  '1' "$(grep -c 'reflect の記録が N 件あります' "${REAL_SKILL_DIR}/SKILL.md")"
+
+indexed="$(sed -nE "s/^- ${tick}([a-z-]+)${tick}：.*/\1/p" "${REAL_SKILL_DIR}/SKILL.md" | sort)"
+check 'the principle index lists exactly the files in principles/' \
+  "$(for file in "${REAL_SKILL_DIR}"/principles/*.md; do basename "${file}" .md; done | sort)" \
+  "${indexed}"
 
 # The hook loads the skill, so auto-invocation would load it a second time.
 check 'the shipped skill is not model-invocable' \
