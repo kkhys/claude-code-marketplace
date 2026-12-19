@@ -409,6 +409,11 @@ reset_artifacts
 printf 'png' > "${art}/files/1-open.png"
 printf 'mp4' > "${art}/files/qa.mp4"
 printf '> Claude Code が作成しました。\n\n## Recording\n\n![](./qa.mp4)\n\n## Screenshots\n\n![1 open](./1-open.png)\n' > "${art}/files/media.md"
+# What the script hashes for media.md and its two attachments, less the final newline.
+media_input() {
+  cat "${art}/files/media.md"
+  printf '1-open.png %s\nqa.mp4 %s' "$(git hash-object "${art}/files/1-open.png")" "$(git hash-object "${art}/files/qa.mp4")"
+}
 stored verification viewer "${HEAD_SHA}" generic '> Claude Code が作成しました。
 
 ## Recording
@@ -417,10 +422,14 @@ https://github.com/user-attachments/assets/0a1b2c3d-0000-4000-8000-00000000aaaa
 
 ## Screenshots
 
-![1 open](https://github.com/user-attachments/assets/0a1b2c3d-0000-4000-8000-00000000bbbb)' "$(cat "${art}/files/media.md")" > "${art}/list.json"
+![1 open](https://github.com/user-attachments/assets/0a1b2c3d-0000-4000-8000-00000000bbbb)' "$(media_input)" > "${art}/list.json"
 check 'a body whose references became upload URLs is still the same input, so nothing is uploaded again' \
   'unchanged|no' \
   "$(cd "${art}/files" && publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4 | cut -f 1)|$(wrote publish.args)"
+printf 'png taken again' > "${art}/files/1-open.png"
+check 'a screenshot taken again under the same name is a new input' \
+  'updated' "$(cd "${art}/files" && publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4 | cut -f 1)"
+rm -f "${art}"/publish.*
 stored verification viewer "${HEAD_SHA}" generic '> Claude Code が作成しました。
 
 ## Recording
@@ -429,7 +438,7 @@ stored verification viewer "${HEAD_SHA}" generic '> Claude Code が作成しま�
 
 ## Screenshots
 
-![1 open](https://github.com/user-attachments/assets/0a1b2c3d-0000-4000-8000-00000000bbbb)' "$(cat "${art}/files/media.md")" > "${art}/list.json"
+![1 open](https://github.com/user-attachments/assets/0a1b2c3d-0000-4000-8000-00000000bbbb)' "$(media_input)" > "${art}/list.json"
 check 'an artifact saved with a failed upload still names the local file, so the same input is sent again' \
   'updated' "$(cd "${art}/files" && publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4 | cut -f 1)"
 echo '[]' > "${art}/list.json"

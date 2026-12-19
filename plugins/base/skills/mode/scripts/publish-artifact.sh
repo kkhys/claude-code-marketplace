@@ -165,7 +165,14 @@ if [[ -z "${commit}" ]]; then
 fi
 readonly commit
 
-input_hash="$(printf '%s\n' "${body}" | git hash-object --stdin)"
+# The input is the body and the bytes of every attachment: a screenshot taken
+# again under the same name is a different input.
+input_hash="$({
+  printf '%s\n' "${body}"
+  for file in ${attachments[@]+"${attachments[@]}"}; do
+    printf '%s %s\n' "${file#"${body_dir}/"}" "$(git hash-object -- "${file}")"
+  done
+} | git hash-object --stdin)"
 readonly input_hash
 
 status=created

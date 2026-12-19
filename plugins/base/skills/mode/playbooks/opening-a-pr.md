@@ -100,7 +100,7 @@ stack にするときは `base:creating-stacked-pr` に従う。各層は単独�
 | `review-verification` | 人の PR を review して動かしたとき | `playbooks/reviewing-a-pr.md` | review の本文の `Evidence` |
 
 - 性能の前後の数字、再現の手順と結果は、`verification` の中の見出しにする。ふつうの feature や bug 修正で `decisions` を作らない。
-- `base:qa-recorder` は、`verification` と `ui-diff` を自分で出し、本文のリンクも自分で置く。通しの依頼では、呼び出し元の手順書の次の段が起動する。「PR 作って」だけの依頼で、ブラウザで操作しないと確かめられない変更なら、ここで Agent tool で起動する（kickoff は `worker.md` を読ませる行、PR の URL、走らせた check と結果を書いたファイル、`<入口のスキルのディレクトリ>/../recording-pr-qa` の絶対パス）。
+- `base:qa-recorder` は、`verification` と `ui-diff` を自分で出し、本文のリンクも自分で置く。その PR では自分で `verification` を出さない。走らせた check の結果と、bug を直す前に落ちた出力は、kickoff のファイルに書いて渡す。通しの依頼では、呼び出し元の手順書の次の段が起動する。「PR 作って」だけの依頼で、ブラウザで操作しないと確かめられない変更なら、ここで Agent tool で起動する（kickoff は `worker.md` を読ませる行、PR の URL、走らせた check と結果を書いたファイル、`<入口のスキルのディレクトリ>/../recording-pr-qa` の絶対パス）。
 - commit は必ず渡す。確かめたときの head の SHA だ。push で振る舞いが変わったら、確かめ直し、同じ名前で、新しい head の SHA を付けて出し直す。振る舞いが変わらない push では出し直さない。前の commit の版は、タブに Outdated と表示されて残る。
 - リンクは、その見出しの節の最後の 1 行に置く。`Artifacts` のような見出しを新しく作らない。アーティファクトがなければ、リンクも「なし」も書かない。HTML のアーティファクトはタブで source が先に出るので、行の最後に「（HTML。開いて目のアイコンで表示）」と添える。リンクの行の文言は、PR の本文の言語で書く。
 - リンクの前に、結果を文で書く。`## Verification` は、何を走らせ、どうだったかを 1〜3 行。
@@ -129,4 +129,4 @@ stack にするときは `base:creating-stacked-pr` に従う。各層は単独�
 3. `pr-review-toolkit` が入っているときだけ、補助の agent を出す。エラー処理を変えたら `silent-failure-hunter`、テストを変えたら `pr-test-analyzer`、型を足したら `type-design-analyzer`。入っていなければ飛ばす。
 4. 危ない変更（認証、お金、DB の migration、並行処理、公開 API、データの削除）、400 行を超える変更、`profiles.md` の「コードを外部の CLI に送る」が「送ってよい」の repository、のどれかなら、続けて `playbooks/review-panel.md` を行う。誰に頼むかは、その表が決める。残った指摘は、新しい commit で直す。
 
-完了の条件は、2 から 4 の指摘がどれも、直したか、直さない理由を報告に書いたかのどちらかになっていること。
+完了の条件は、2 から 4 の指摘がどれも、直したか、直さない理由を報告に書いたかのどちらかになっていること。直しの push で振る舞いが変わったら、「証拠」のとおりに確かめ直し、新しい head の SHA で証拠を出し直す。ブラウザで確かめた変更なら、`base:qa-recorder` を新しく起動する。本文の結果の文も、確かめ直した結果に合わせる。

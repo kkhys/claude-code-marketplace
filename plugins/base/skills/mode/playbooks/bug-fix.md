@@ -15,7 +15,7 @@
    - テストや command で確かめられる変更：走らせ、command と実際の出力を控える。録画しない。
    - 動きに出るが、ブラウザで見せるものではない変更（CLI、API、script）：`run` スキルを Skill tool で呼び、その repository の CLAUDE.md にある確認方法で実際に動かし、実行した command と結果を控える。
    - ブラウザで操作しないと確かめられない変更：ここでは動かさない。PR を作ったあとの 10 で `base:qa-recorder` が動かし、その下稽古が動作確認になる。確認と録画で 2 回動かさない。
-7. test と修正を同じ「commit」に入れる。落ちる状態では commit しない。先に落ちたことは、その出力を報告と、アーティファクト `verification` の `## Reproduction` に残す。
+7. test と修正を同じ「commit」に入れる。落ちる状態では commit しない。先に落ちたことは、その出力を報告と、アーティファクト `verification` の `## Reproduction` に残す。ブラウザで確かめる変更では、10 の kickoff で渡すファイルに書く。
 8. PR の前の関門。diff が 1 行でも、次の 3 つが済むまで push と `gh pr create` をしない。
    - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。

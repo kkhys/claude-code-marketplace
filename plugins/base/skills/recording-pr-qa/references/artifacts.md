@@ -17,7 +17,7 @@
      --commit <headRefOid> --attach ./<n>-<state>.png --attach ./qa.mp4
    ```
 
-   1 行が返る。`created`、`updated`、`unchanged` のどれかと、number、URL。同じ head で本文が同じなら `unchanged` で、何も upload されない。
+   1 行が返る。`created`、`updated`、`unchanged` のどれかと、number、URL。同じ head で、本文も添付の中身も同じなら `unchanged` で、何も upload されない。
 5. 見た目が変わる変更なら、`references/ui-diff.md` のとおりに `ui-diff` も出す。
 
 script が 1 で終わったら、本文が型に合っていない。理由のとおりに `verification.md` を直してやり直す。2 で終わったら、アーティファクトには置けない。拡張がない、機能が無効、権限がない、upload の失敗のどれかだ。そのときだけ、SKILL.md の手順 6 にある今までの方法（body に `gh pr edit --attach`、review に `place-qa-review.sh`）で置く。それも通らなければ（対象の repository に write 権限がない）、録画したファイルの場所をユーザーに伝え、文字の結果だけを書く。
