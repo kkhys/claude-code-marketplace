@@ -116,6 +116,66 @@ check 'a session without a file has no transcript' '1' "$(SESSION=nope status_of
 check 'no session id, no transcript' '1' "$(SESSION='' status_of paths transcript)"
 check 'a session id cannot widen the glob' '1' "$(SESSION='*' status_of paths transcript)"
 
+# --- progress-note.sh --------------------------------------------------------
+
+git -C "${repo}" checkout -q feature/add-thing
+git -C "${repo}" remote add origin git@github.com:acme-corp/duration-kit.git
+# A gh that fails stands in for a missing, logged-out or offline one, so the
+# test never reaches the network; GH_STUB swaps in one that knows a PR.
+mkdir -p "${WORK}/nogh"
+printf '#!/usr/bin/env bash\nexit 1\n' > "${WORK}/nogh/gh"
+chmod +x "${WORK}/nogh/gh"
+note_path="${WORK}/state2/base-mode/runs/acme-corp-duration-kit-feature-add-thing.md"
+progress() {
+  (cd "${repo}" && PATH="${GH_STUB:-${WORK}/nogh}:/usr/bin:/bin:$(dirname "$(command -v git)")" \
+    XDG_STATE_HOME="${WORK}/state2" bash "${TEST_DIR}/progress-note.sh" "$@")
+}
+head_sha="$(git -C "${repo}" rev-parse --short HEAD)"
+
+check 'the first call creates the note at the fixed path and prints it' \
+  "${note_path}" "$(progress --request '「X を足して」' --stage 'feature.md 5' --next 'test を書く')"
+check 'the note has the seven headings in order, under the repository and branch' \
+  '# acme-corp/duration-kit feature/add-thing
+## 依頼
+## 途中で足された指示
+## 今の段
+## 済んだことと証拠
+## 次の一手
+## PR と head
+## 落とし穴' "$(grep '^#' "${note_path}")"
+check 'a section nobody set says なし, and the head is read from git' \
+  "なし|PR: なし、head: ${head_sha}" \
+  "$(awk '/^## 落とし穴/ { getline; a = $0 } /^## PR と head/ { getline; b = $0 } END { print a "|" b }' "${note_path}")"
+
+progress --stage 'feature.md 9' --done 'unittest 9 件 OK（out/test.log）' > /dev/null
+check 'a later call replaces the sections it names and keeps the rest' \
+  '「X を足して」|feature.md 9|unittest 9 件 OK（out/test.log）|test を書く' \
+  "$(awk '/^## / { h = $0; next } { v[h] = $0 } END { print v["## 依頼"] "|" v["## 今の段"] "|" v["## 済んだことと証拠"] "|" v["## 次の一手"] }' "${note_path}")"
+check 'the note is one file, with no temporary file left beside it' \
+  '1' "$(find "${WORK}/state2/base-mode/runs" -type f | wc -l | tr -d ' ')"
+before="$(cat "${note_path}")"
+progress > /dev/null
+check 'a call without flags changes nothing' "${before}" "$(cat "${note_path}")"
+
+mkdir -p "${WORK}/ghstub"
+printf '#!/usr/bin/env bash\necho https://github.com/acme-corp/duration-kit/pull/12\n' > "${WORK}/ghstub/gh"
+chmod +x "${WORK}/ghstub/gh"
+GH_STUB="${WORK}/ghstub" progress --gotcha 'seed が要る' > /dev/null
+check 'the open PR of the branch is read from gh on every call' \
+  "PR: https://github.com/acme-corp/duration-kit/pull/12、head: ${head_sha}|seed が要る" \
+  "$(awk '/^## PR と head/ { getline; b = $0 } /^## 落とし穴/ { getline; a = $0 } END { print b "|" a }' "${note_path}")"
+
+check 'a note past 20 lines is refused' \
+  '1' "$(status_of progress --done "$(printf 'line\n%.0s' 1 2 3 4 5 6 7 8)")"
+check 'a refused call leaves the note as it was' \
+  '1' "$(grep -c 'seed が要る' "${note_path}")"
+check 'an unknown flag is refused' '1' "$(status_of progress --stages x)"
+check 'a flag without a value is refused' '1' "$(status_of progress --stage)"
+
+progress --clear > /dev/null
+check '--clear removes the note' 'gone' "$([[ -e "${note_path}" ]] && echo there || echo gone)"
+check '--clear on a missing note is not an error' '0' "$(status_of progress --clear)"
+
 # --- check-pr-body.sh --------------------------------------------------------
 
 body() {
