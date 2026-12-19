@@ -11,9 +11,10 @@
   <h1>やることリスト</h1>
   <form id="add-form">
     <label for="title">やること</label>
-    <input id="title" name="title" autocomplete="off" required>
+    <input id="title" name="title" autocomplete="off" required aria-describedby="title-error">
     <button type="submit" class="btn">追加</button>
   </form>
+  <p id="title-error" role="alert"></p>
   <p id="count" aria-live="polite">0 件</p>
   <ul id="items"></ul>
 </main>
