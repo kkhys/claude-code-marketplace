@@ -4,9 +4,12 @@ set -euo pipefail
 # Emit one JSON snapshot of a pull request's CI, review threads, mergeability,
 # and Copilot review round, plus the actions a watcher should take next.
 #
-# --wait long-polls instead of returning immediately. A monitoring loop then
-# costs one tool call per state *change* rather than one per poll interval,
-# which is what makes hour-long babysitting affordable in a single session.
+# --wait blocks until the snapshot changes. A monitoring loop then costs one
+# tool call per state *change*, which is what makes a watch that lasts until
+# the merge affordable in a single session. It sleeps on `gh event listen` and
+# reads the same snapshot when that returns: an event only wakes the watcher,
+# and the snapshot alone decides what changed. Without usable events (old gh,
+# no access, a failed listener) it polls on an interval instead.
 #
 # State (fingerprint, seen threads, rerun/Copilot round counters) is persisted
 # so budgets survive across invocations and "what changed" stays answerable.
@@ -20,20 +23,41 @@ LIB_DIR="$(cd -- "${SCRIPT_DIR}/../../../scripts/lib" && pwd)"
 readonly LIB_DIR
 readonly SNAPSHOT_JQ="${SCRIPT_DIR}/snapshot.jq"
 readonly GH_MIN_VERSION_COPILOT="2.88.0"
+readonly GH_MIN_VERSION_EVENTS="2.105.0"
+readonly EVENT_TYPES="com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1,com.github.pull_request.head.changed.v1,com.github.pull_request.merge_conflict.v1,com.github.pull_request.check_suite.status.changed.v1"
+# Subscriptions expire after 24 hours; one this close to its end is replaced
+# before the next listener starts, so no listener is cut off mid-wait.
+readonly SUBSCRIPTION_RENEW_MARGIN=600
 
 pr_arg="auto"
 action="once"
 interval=30
-timeout_secs=420
+# 72 hours without a change: the watcher reports what it is waiting for.
+timeout_secs=259200
+# Plain comments in the PR conversation send no event, so the listener gives up
+# after 5 minutes and the snapshot is read anyway.
+listen_timeout=300
+attach_wait=15
+# An event arrives 2-4 seconds after the change, sometimes before the API
+# serves the new state; this pause also bounds a listener that returns at once.
+settle_secs=2
 retry_budget=3
 copilot_cap=5
 copilot_stall=900
+checks_grace=120
 log_lines=80
 state_file=""
+host="github.com"
 owner=""
 repo=""
 pr_number=""
+pr_url=""
 prior="{}"
+wake_mode=""
+subscription_id=""
+subscription_expires=0
+listener_pid=""
+listener_err=""
 
 usage() {
   cat <<'EOF'
@@ -49,8 +73,10 @@ Actions (default: --once):
 
 Options:
   --pr <number|url|auto>    Target PR ("auto" infers from the current branch).
-  --interval <seconds>      Poll interval for --wait (default: 30).
-  --timeout <seconds>       Stop waiting after this long (default: 420).
+  --interval <seconds>      Poll interval for --wait when gh event listen is
+                            not usable (default: 30).
+  --timeout <seconds>       Stop waiting after this long without a change
+                            (default: 259200, 72 hours).
   --retry-budget <n>        Max flaky rerun cycles per head SHA (default: 3).
   --copilot-cap <n>         Max Copilot review rounds per PR (default: 5).
   --copilot-stall <secs>    Flag a Copilot request that produced no review after
@@ -99,6 +125,7 @@ resolve_target() {
   local url_path url_rest owner_repo
   if [[ "${pr_arg}" == http*://* ]]; then
     url_path="${pr_arg#*://}"
+    host="${url_path%%/*}"
     url_path="${url_path#*/}"
     owner="${url_path%%/*}"
     url_rest="${url_path#*/}"
@@ -106,15 +133,20 @@ resolve_target() {
     pr_number="${pr_arg##*/pull/}"
     pr_number="${pr_number%%[!0-9]*}"
   else
-    if ! owner_repo="$(gh repo view --json nameWithOwner --jq '.nameWithOwner' 2>&1)"; then
-      printf 'Error: not inside a GitHub repository (%s).\n' "${owner_repo}" >&2
+    # stderr stays out of the captured value: from 2.105 gh prints a hint for
+    # agents there after a successful `gh pr view`. A failed call is repeated
+    # only to quote its reason.
+    if ! owner_repo="$(gh repo view --json nameWithOwner --jq '.nameWithOwner' 2> /dev/null)"; then
+      printf 'Error: not inside a GitHub repository (%s).\n' \
+        "$(gh repo view --json nameWithOwner 2>&1 | head -n 1)" >&2
       exit 1
     fi
     owner="${owner_repo%%/*}"
     repo="${owner_repo##*/}"
     if [[ "${pr_arg}" == "auto" ]]; then
-      if ! pr_number="$(gh pr view --json number --jq '.number' 2>&1)"; then
-        printf 'Error: no pull request found for the current branch (%s).\n' "${pr_number}" >&2
+      if ! pr_number="$(gh pr view --json number --jq '.number' 2> /dev/null)"; then
+        printf 'Error: no pull request found for the current branch (%s).\n' \
+          "$(gh pr view --json number 2>&1 | head -n 1)" >&2
         exit 1
       fi
     else
@@ -126,6 +158,11 @@ resolve_target() {
     printf 'Error: could not resolve a PR number from: %s\n' "${pr_arg}" >&2
     exit 1
   fi
+
+  # shortcut: a number or "auto" assumes github.com, the only host with events;
+  # elsewhere the subscription fails and --wait polls. Read the host from
+  # `gh repo view` when events reach GitHub Enterprise.
+  pr_url="https://${host}/${owner}/${repo}/pull/${pr_number}"
 
   if [[ -z "${state_file}" ]]; then
     state_file="${TMPDIR:-/tmp}/claude-babysit-pr/${owner}-${repo}-${pr_number}.json"
@@ -269,6 +306,7 @@ build_snapshot() {
     --argjson budget "${retry_budget}" \
     --argjson cap "${copilot_cap}" \
     --argjson stall "${copilot_stall}" \
+    --argjson grace "${checks_grace}" \
     --from-file "${SNAPSHOT_JQ}"
 }
 
@@ -301,6 +339,9 @@ save_state() {
          copilot_rounds: (($prior.copilot_rounds // 0) + $copilot_delta),
          copilot_requested_at: (if $copilot_delta > 0 then $now_epoch
                                 else ($prior.copilot_requested_at // null) end),
+         ready_sha: (if $snap.ready != null then $head else null end),
+         head_seen: (if ($prior.head_seen.sha // null) == $head then $prior.head_seen
+                     else {sha: $head, at: $now_epoch} end),
          updated_at: $snap.polled_at
        }' > "${tmp}"
   mv "${tmp}" "${state_file}"
@@ -313,22 +354,142 @@ action_once() {
   emit "${snapshot}"
 }
 
+# Said once per run: the watch goes on either way, on the interval.
+fall_back_to_poll() {
+  [[ "${wake_mode}" == "events" ]] || return 0
+  wake_mode="poll"
+  printf 'pr-watch: polling every %ss instead of gh event listen: %s\n' "${interval}" "$1" >&2
+}
+
+init_wake_mode() {
+  local gh_version
+  wake_mode="events"
+  gh_version="$(gh --version | head -n 1 | awk '{print $3}')"
+  if [[ "$(version_ge "${gh_version}" "${GH_MIN_VERSION_EVENTS}")" != "1" ]]; then
+    fall_back_to_poll "gh ${gh_version} has no gh event (needs ${GH_MIN_VERSION_EVENTS})"
+  fi
+}
+
+delete_subscription() {
+  [[ -n "${subscription_id}" ]] || return 0
+  gh event subscription delete "${subscription_id}" > /dev/null 2>&1 || true
+  subscription_id=""
+}
+
+# Creating is idempotent: an earlier run that was killed may have left a
+# subscription near its end, and that one comes back. The second pass replaces it.
+ensure_subscription() {
+  local sub
+  for _ in 1 2; do
+    if [[ -n "${subscription_id}" \
+      && "$(date +%s)" -lt $((subscription_expires - SUBSCRIPTION_RENEW_MARGIN)) ]]; then
+      return 0
+    fi
+    delete_subscription
+    if ! sub="$(gh event subscription create --resource "${pr_url}" \
+      --event "${EVENT_TYPES}" --json id,expiresAt 2> "${listener_err}")" \
+      || ! subscription_expires="$(jq -er \
+        '.expiresAt | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601' <<< "${sub}" 2> /dev/null)" \
+      || ! subscription_id="$(jq -er '.id' <<< "${sub}" 2> /dev/null)"; then
+      subscription_id=""
+      fall_back_to_poll "no event subscription for ${pr_url} ($(head -n 1 "${listener_err}"))"
+      return 1
+    fi
+  done
+}
+
+# Returns once gh reports the stream attached, on stderr. Events from before
+# that moment are never delivered, so the caller reads the snapshot next: a
+# change is then either in that snapshot or wakes this listener.
+start_listener() {
+  local seconds="$1" waited=0
+  ensure_subscription || return 1
+  : > "${listener_err}"
+  gh event listen --subscription "${subscription_id}" --timeout "${seconds}" \
+    > /dev/null 2> "${listener_err}" &
+  listener_pid=$!
+  while [[ ! -s "${listener_err}" && "${waited}" -lt $((attach_wait * 10)) ]] \
+    && kill -0 "${listener_pid}" 2> /dev/null; do
+    sleep 0.1
+    waited=$((waited + 1))
+  done
+}
+
+# 0 is an event and 8 the listener's own timeout; both only mean "read again".
+wait_listener() {
+  local rc=0 reason
+  wait "${listener_pid}" || rc=$?
+  listener_pid=""
+  case "${rc}" in
+    0) sleep "${settle_secs}" ;;
+    8) ;;
+    *)
+      reason="$(grep -v -e '^Listening for events' -e '^Changes made before' "${listener_err}" \
+        | head -n 1 || true)"
+      fall_back_to_poll "gh event listen exited ${rc} (${reason})"
+      ;;
+  esac
+}
+
+cleanup_events() {
+  if [[ -n "${listener_pid}" ]]; then
+    kill "${listener_pid}" 2> /dev/null || true
+  fi
+  delete_subscription
+  rm -f "${listener_err}"
+}
+
+# A merge ends the watch for good, so it is reported only when a second read
+# agrees. Anything else is confirmed by the next wake-up anyway.
+merge_confirmed() {
+  local again
+  [[ "$(jq -r '.terminal' <<< "$1")" == "merged" ]] || return 0
+  again="$(build_snapshot)" && [[ "$(jq -r '.terminal' <<< "${again}")" == "merged" ]]
+}
+
 action_wait() {
-  local deadline snapshot
+  local deadline now remaining snapshot failed_reads=0
   deadline=$(($(date +%s) + timeout_secs))
+  listener_err="${state_file}.listen.$$"
+  # A listener left behind would hold the subscription, and each account has a
+  # limited number of them.
+  trap cleanup_events EXIT
+  trap 'exit 143' TERM
+  trap 'exit 130' INT
+  init_wake_mode
   while :; do
-    snapshot="$(build_snapshot)"
-    if [[ "$(jq -r '.changed | length' <<< "${snapshot}")" -gt 0 ]]; then
-      save_state "${snapshot}"
-      emit "${snapshot}"
-      return 0
+    remaining=$((deadline - $(date +%s)))
+    if [[ "${wake_mode}" == "events" && "${remaining}" -gt 0 ]]; then
+      start_listener "$((remaining < listen_timeout ? remaining : listen_timeout))" || true
     fi
-    if [[ "$(date +%s)" -ge "${deadline}" ]]; then
-      save_state "${snapshot}"
-      emit "${snapshot}" '| .timed_out = true'
-      return 0
+    # A watch that lasts days outlives a network blip or a Mac waking up: a
+    # failed read is retried at the next wake-up, and only the third in a row
+    # ends the watch.
+    if ! snapshot="$(build_snapshot)"; then
+      failed_reads=$((failed_reads + 1))
+      if [[ "${failed_reads}" -ge 3 ]]; then
+        exit 1
+      fi
+    else
+      failed_reads=0
+      if [[ "$(jq -r '.changed | length' <<< "${snapshot}")" -gt 0 ]] \
+        && merge_confirmed "${snapshot}"; then
+        save_state "${snapshot}"
+        emit "${snapshot}"
+        return 0
+      fi
+      now="$(date +%s)"
+      if [[ "${now}" -ge "${deadline}" ]]; then
+        save_state "${snapshot}"
+        emit "${snapshot}" '| .timed_out = true'
+        return 0
+      fi
     fi
-    sleep "${interval}"
+    if [[ -n "${listener_pid}" ]]; then
+      wait_listener
+    else
+      sleep "${interval}"
+    fi
   done
 }
 

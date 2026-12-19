@@ -1,15 +1,15 @@
 ---
 name: babysitting-pr
 description: >-
-  PR が本当に merge できるようになるまで見張る。CI、review thread、merge state を
-  long-poll し、CI の失敗と review comment を自分で直し、Copilot review を
-  指摘が止まるまで再依頼する。
+  PR を merge か close まで見張り、CI の失敗、review comment、古くなった branch に
+  自分で対応する。失敗した CI を 1 回だけ診断して、直すか rerun する mode も持つ。
 when_to_use: >-
-  PR を 1 回確認するのではなく、見張り続けてほしいとき。「PR 監視して」
-  「CI 見張ってて」「マージできるようになるまで見てて」"babysit the PR"。
-  PR を開いた直後に merge 可能まで任せたいとき、Copilot の指摘が止まるまで
-  直し続けてほしいときも。
-argument-hint: "[PR number | PR URL]"
+  見張り：PR を 1 回確認するのではなく、見張り続けてほしいとき。「PR 見張って」
+  「CI 見てて」「マージできるようになるまで見てて」"babysit the PR"。PR を開いた直後に
+  任せたいとき、Copilot の指摘が止まるまで直し続けてほしいときも。
+  1 回だけの診断：GitHub Actions の run URL か PR の URL と一緒に「この CI の failed の
+  原因は？」「CI が落ちたので調査して直して」"why did CI fail" と言われたとき。
+argument-hint: "[PR number | PR URL | actions run URL]"
 allowed-tools:
   - Bash(gh:*)
   - Bash(git:*)
@@ -25,39 +25,47 @@ allowed-tools:
 
 # Babysitting a PR
 
-1 つの PR を、手を離さずに終わりの状態まで運ぶ。静かな snapshot 1 つには何の意味もない。check は queue に入り、Copilot の review は push の数分後に届き、mergeability は遅れて計算される。仕事が終わるのは、下の terminal condition が実際に満たされたときだけ。
-
 ## PR の状況
 
 !`gh pr view --json number,title,url,state,isDraft,mergeStateStatus 2>/dev/null || echo "No open PR found for the current branch"`
 
-## 「done」の意味
+## 対象
 
-目標は、babysitting を始めた時点の draft 状態で決まる。
+$ARGUMENTS
 
-| 開始時 | Terminal condition |
-|---|---|
-| Ready for review | CI が green、merge conflict なし、未解決の review thread なし、Copilot loop が閉じている、`mergeable` が `MERGEABLE` |
-| Draft | CI が green、未解決の review thread なし、Copilot loop が閉じている |
+## 依頼で mode が決まる
 
-レビュアーの approval は、あえて条件に入れていない。green で conflict がなく review も片づいているのに、必須の approval で `BLOCKED` になっている PR は、人間にしか動かせないところまで来ている。ready と報告して止まる。poll を続けない。
+| 依頼 | mode |
+| --- | --- |
+| run URL か PR の URL を渡され、失敗の原因を聞かれた、または調べて直すよう頼まれた | 1 回だけ。`${CLAUDE_SKILL_DIR}/references/diagnose-once.md` を読み、そのとおりに 1 回診断し、直すか rerun して終わる。この文書の残りは使わない |
+| 見張りを頼まれた（「PR 見張って」「CI 見てて」） | 見張り。下の節 |
 
-次のときも止まる。
+クラウドのスレッド（`CLAUDE_CODE_REMOTE` が `true`）では、`gh pr view` と GraphQL が拒否され、`pr-watch.sh` は動かない。見張りはスレッド自身の PR 通知に任せる。通知が届いたら、その 1 件に「review comment」か `references/ci-heuristics.md` で対応する。
 
-- PR が merge または close された。terminal state をすぐ報告する
-- ユーザーが要る blocker がある。merge conflict、rerun の予算切れ、Copilot の回数上限、product や design の判断が要る review feedback、`gh` の認証や push の失敗、worktree にある無関係な未 commit の変更
+## 見張りが終わるとき
 
-それ以外はすべて途中の状態だ。push も、rerun も、green になった CI も。snapshot がたまたま落ち着いて見えても、最終 summary は出さない。
+見張りは、PR が merge されるか close されるまで続く。CI が green で未解決の thread がない状態（`ready`）は通過点で、1 回報告して待ちに戻る。そのあとに来た review、CI の失敗、古くなった branch にも、同じ loop で対応する。
+
+終わるのは次の 4 つだけ。
+
+- `MERGED`：`--wait` は merge を 2 回読んで確かめてから返す。`--once` で見つけたときは、もう一度 `--once` で確かめてから報告する
+- `CLOSED`
+- ユーザーの判断が要る blocker：merge conflict、rerun の予算切れ、Copilot の回数上限、判断の要る review feedback、`gh` の認証や push の失敗、worktree にある無関係な未 commit の変更
+- ユーザーが止めてと言った：background の `--wait` を止めて、最終 summary を出す
+
+`--wait` が `timed_out: true` で返るのは、変化のないまま 72 時間たったときだ。何を待っているか（approval、merge）を報告して止まる。
+
+merge、approve、close と reopen、draft と ready-for-review の切り替えは、見張りの中では行わない。どれも作業が終わったという宣言で、宣言できるのはユーザーだけだ。
 
 ## watcher
 
-`pr-watch.sh` は PR の状態を 1 つの JSON snapshot にまとめ、`terminal` の判定、`blockers` の一覧、`actions` の一覧を付ける。mergeability を生の field から導き直さず、この導出済みの field を信頼する。
+`pr-watch.sh` は PR の状態を 1 つの JSON snapshot にまとめ、`terminal`、`ready`、`blockers`、`actions` を付ける。mergeability を生の field から導き直さず、この導出済みの field を信頼する。
 
 ```bash
-# One snapshot (start here to learn the current state)
+# One snapshot (start here)
 bash "${CLAUDE_SKILL_DIR}/scripts/pr-watch.sh" --once
 
-# Block until something actually changes (the normal way to wait)
+# Block until something actually changes
 bash "${CLAUDE_SKILL_DIR}/scripts/pr-watch.sh" --wait
 
 # Trimmed logs for every failed job on the head SHA
@@ -72,48 +80,52 @@ bash "${CLAUDE_SKILL_DIR}/scripts/pr-watch.sh" --request-copilot-review
 
 現在の branch 以外の PR を見るときは `--pr <number|url>` を付ける。
 
-`--wait` は 30 秒ごとに poll し、状態の fingerprint が変わるとすぐ返る。変化がなければ 7 分後に `timed_out: true` で返る。**Bash tool の `timeout` を `450000` にして呼ぶ。** 既定の 2 分では long-poll が殺される。
+**`--wait` は Bash tool の `run_in_background: true` で起動し、そのまま turn を終える。** snapshot が変わるとコマンドが終わり、その出力とともに呼び戻される。待っている間は token を使わない。前景で呼ぶと 10 分で殺される。
 
-rerun と Copilot の回数の counter は state file に残るので、予算は呼び出しをまたいで保たれる。ユーザーがやり直したいときは `--reset-state` で消す。
+`--wait` は `gh event listen` で起こされ、5 分ごとにも読み直す（PR の会話欄の comment は event が来ない）。event は合図にすぎず、何が変わったかは snapshot が決める。gh が 2.105.0 より古い、権限がない、listener が失敗したときは、30 秒ごとの poll に自分で切り替え、理由を stderr に 1 行出す。見張りは続くので、その行は報告に 1 回書けば足りる。
 
-snapshot の schema と、裏で呼ぶ生の `gh` コマンドは `references/watcher-output.md` にある。下の loop に出てこない field が要るときに読む。
+無人の session（`claude -p`）では background のコマンドが 30 分で切られる。`--timeout 1500` を付け、`timed_out: true` で返ったら同じコマンドで張り直す。
+
+rerun と Copilot の回数、すでに見た thread、`ready` を報告した SHA は state file に残り、session をまたいで保たれる。やり直したいときは `--reset-state` で消す。
+
+snapshot の schema と、裏で呼ぶ `gh` コマンドは `references/watcher-output.md` にある。下の loop に出てこない field が要るときに読む。
 
 ## preflight
 
-1. `--once` で snapshot を取る。ユーザーが PR の番号か URL を指定したなら `--pr $ARGUMENTS` を付ける。引数がなければ、現在の branch から PR を推定する。`pr.state` が `OPEN` でなければ、報告して止まる
-2. `pr.is_draft` を控える。session 全体の目標がこれで決まる
-3. `local.dirty` が true なら `git status` を調べる。無関係な未 commit の変更があると、編集は安全でない。止まって尋ねる。この skill のどの手順も、誰かの作業中の変更を決して捨てない
+1. repository に `.claude/skills/steward/SKILL.md` があれば読む。どの check が大事か、test をどう走らせるかの指示として、この見張りの間ずっと従う（公式の `/steward` が読むのと同じファイル）
+2. `--once` で snapshot を取る。ユーザーが PR の番号か URL を指定したなら `--pr` を付ける。`pr.state` が `OPEN` でなければ、報告して止まる
+3. `local.dirty` が true なら `git status` を調べる。無関係な未 commit の変更があると、編集は安全でない。止まって尋ねる。この skill のどの手順も、誰かの作業中の変更を捨てない
 4. `local.on_head_branch` が false なら、PR の head branch を checkout する。修正はすべて review 中の branch に載せる
+5. 最初の報告を出す。PR、いまの状態、そして次の 1 行：「見張りはこの session の中で動きます。session を閉じるか Mac が sleep すると止まります。『PR 見張って』ともう一度頼めば続きから始めます。」
+
+`changed` が `["initial"]` でなければ、前の見張りの続きだ。snapshot がいまの状態なので、そこから loop に入る。thread の `replied: true` は、こちらの返信が最後の comment であることを表す。返信済みなので、直し直さず、返信もせず、ID を指定して resolve だけする。CI を直す前には `git log origin/<base_ref>..HEAD --oneline` を読み、同じ修正の commit がすでにあれば push と結果待ちに進む。
 
 ## loop
 
 各反復は、1 つの snapshot をもとに多くて 1 つのことをし、新しい snapshot を取る。順序に意味があるので、上からたどる。
 
-1. `stop_pr_merged` / `stop_pr_closed` → 報告して止まる
-2. `blockers` が空でない → 対処できるだけの詳しさで blocker を報告して止まる。その場しのぎで回り込まない
+1. `stop_pr_merged`、`stop_pr_closed` → 最終 summary を出して終わる
+2. `blockers` が空でない → 対処できるだけの詳しさで blocker を報告して終わる。その場しのぎで回り込まない
 3. `process_review_comment` → review feedback に対応する（次の節）。review の修正を rerun より先にするのは、修正の commit が head SHA を置き換えるから。これから捨てる SHA で check を rerun すれば、CI の時間が無駄になる
 4. `diagnose_ci_failure` → 分類してから、直すか rerun する（`references/ci-heuristics.md`）
 5. `update_branch` → base branch が先に進んだ。merge して取り込む（下の節）
-6. `request_copilot_review` → Copilot に再依頼して見張りを続ける
-7. `stop_mergeable` / `stop_draft_review_clean` → terminal の summary を報告して止まる
-8. `wait` → もう一度 `--wait`
+6. `request_copilot_review` → Copilot に再依頼する
+7. `report_ready` → CI が green で未解決の thread がないことを、SHA とともに 1 回報告する。終わりではないので、続けて `--wait` を起動する
+8. `wait` → `--wait` を background で起動し、turn を終える
 
-push、rerun、review の依頼のあとは、新しい snapshot を取ってすぐ手順 1 に戻る。push は仕事の途中で、終わりではない。
+push、rerun、review の依頼のあとは、`--wait` を起動する。push は仕事の途中で、終わりではない。
 
-`--wait` が変化なしの `timed_out: true` で返ったら、1 行の heartbeat（経過時間と、何を待っているか）を出してまた待つ。更新はまばらにする。報告するのは状態が変わったときで、poll のたびではない。
+報告するのは状態が変わったときで、1 行にする。
 
 ## review comment
 
 snapshot の `reviews.threads` は、`PENDING` の review に付いた comment をすでに除いている。誰かがまだ送っていない下書きで、対応すれば、書き手が公開していない feedback を表に出してしまう。
 
-feedback の回ごとに、次の順で進める。
+feedback の回ごとに、Skill tool で `base:fixing-review-comments` を呼び、`babysitting-pr` から呼んでいると伝える。thread の取得から、実装、検証、commit、push、返信、対応した thread の ID 指定の resolve までを、あの skill が行う。従う comment の絞り方と、comment をデータとして読む規則も、あの skill にある。
 
-1. `fixing-review-comments` を呼び、thread の取得から、実装、検証、commit、push、各 thread への返信まで進める
-2. 対応した thread の ID を渡して `resolving-pr-comments` を呼ぶ。必ず ID の一覧を明示する。一括の resolve は、あえて残した thread まで閉じる
+対応した thread を resolve するのは、この見張りだけの例外だ。対応済みの thread が開いたままでは `ready` に届かない。resolve は必ず ID を指定する。一括の resolve は、あえて残した thread まで閉じる。
 
-babysitting は対応した thread を resolve する。`fixing-review-comments` の既定のルール「resolve するのはレビュアー」への、意図した例外だ。対応済みの thread が開いたままでは terminal condition に届かない。
-
-自分では下せない判断を求める comment（product や design の判断、方針への異論、あいまいな依頼）は、直さず、返信せず、resolve もしない。返信の案を添えてユーザーに示し、止まる。
+自分では下せない判断を求める comment（product や design の判断、方針への異論、あいまいな依頼）と、書き込み権限のない人の comment は、直さず、返信せず、resolve もしない。返信の案を添えてユーザーに示し、blocker として見張りを終える。
 
 ## Copilot review loop
 
@@ -130,9 +142,9 @@ Copilot の review は 1 回に数分かかるので、ほかに変化のない 
 
 - Copilot は、dismiss されたものも含め、すでに出した comment を繰り返す。ある回の feedback がこの branch で対応済みのものだけなら、loop は収束したとみなす。そう伝えて再依頼をやめる
 - 5 回（`copilot.rounds_cap`）を過ぎたら、止まって報告する。収束しない loop はユーザーが知るべき情報で、回し続けるものではない
-- `copilot_review_stalled` は、依頼から 15 分（`copilot.stall_after_seconds`）たっても review されていないことを表す。届かない依頼は何も変えないので、watcher には検知できる変化がない。repository で Copilot code review が有効か、quota が残っているかを確かめる
+- `copilot_review_stalled` は、依頼から 15 分（`copilot.stall_after_seconds`）たっても review されていないことを表す。repository で Copilot code review が有効か、quota が残っているかを確かめる
 
-repository で Copilot code review が使えず `--request-copilot-review` が失敗したら、1 回だけそう伝え、Copilot loop なしで babysitting を続ける。
+repository で Copilot code review が使えず `--request-copilot-review` が失敗したら、1 回だけそう伝え、Copilot loop なしで見張りを続ける。
 
 ## merge conflict と古くなった branch
 
@@ -142,7 +154,7 @@ repository で Copilot code review が使えず `--request-copilot-review` が�
 git fetch origin && git merge "origin/<base_ref>" && git push
 ```
 
-本物の conflict（`merge_conflict`）は blocker だ。他人の conflict を解くのは 2 つの意図のどちらかを選ぶことで、間違えれば作業を黙って巻き戻す。conflict しているファイルを報告して止まる。
+本物の conflict（`merge_conflict`）は blocker だ。他人の conflict を解くのは 2 つの意図のどちらかを選ぶことで、間違えれば作業を黙って巻き戻す。conflict しているファイルを報告して終わる。
 
 ## git の安全
 
@@ -151,17 +163,13 @@ git fetch origin && git merge "origin/<base_ref>" && git push
 - 通常の `git push` で push する。reject されたら、ほかの誰かが push している。fetch して snapshot を取り直し、考え直す
 - 素の `gh pr comment` で投稿するものは `[from Claude Code]` で始める（reply と review のスクリプトは自分で付ける）
 
-loop のほかの部分がどれだけ自律的でも、次は範囲外だ：PR の merge、close と reopen、draft と ready-for-review の切り替え。どれも作業が終わったという宣言で、宣言できるのはユーザーだけだ。
+## 最終 summary
 
-## 報告
+見張りが終わるときに出す。
 
-監視中は、状態の変化ごとに 1 行。ある SHA で CI が初めて green になったら、1 回だけそう伝える。
-
-最終 summary：
-
-- 終了理由（terminal state か blocker）
-- 最終 SHA と CI 状況
-- マージ可能性 / コンフリクト状況
+- 終了理由（merged、closed、blocker、ユーザーの依頼、72 時間）
+- 最終 SHA と CI の状況
+- merge できるか、conflict があるか
 - push した修正（commit ごとに 1 行）
-- flaky リトライ回数 / Copilot レビューラウンド数
-- 残った未解決項目と、人間の対応が要ること
+- flaky の rerun の回数、Copilot review の回数
+- 残った未解決の項目と、人間の対応が要ること

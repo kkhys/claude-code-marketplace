@@ -60,10 +60,11 @@ for file in "$@"; do
   fi
 done
 
-# GH_NO_UPDATE_NOTIFIER: stderr is merged into the captured value to surface
-# gh's error on failure; an upgrade notice would corrupt it on success.
-if ! pr_json="$(GH_NO_UPDATE_NOTIFIER=1 gh pr view "${PR}" --json url,headRefOid 2>&1)"; then
-  echo "Error: pull request not found (${pr_json})" >&2
+# stderr stays out of the captured value: gh writes more than errors there
+# (upgrade notices, and from 2.105 a hint for agents after a successful
+# `gh pr view`). A failed call is repeated only to quote its reason.
+if ! pr_json="$(gh pr view "${PR}" --json url,headRefOid 2> /dev/null)"; then
+  echo "Error: pull request not found ($(gh pr view "${PR}" --json url 2>&1 | head -n 1))" >&2
   exit 1
 fi
 PR_URL="$(jq -r '.url' <<< "${pr_json}")"

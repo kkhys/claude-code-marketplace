@@ -132,14 +132,27 @@ $raw.data.repository.pullRequest as $pr
     }
   }
 | . as $s
-| ($s.ci.is_green) as $green
+# Checks register a few seconds after a push. Until then the head looks like a
+# commit with no checks at all, which is green, and an event-driven read lands
+# inside that gap every time. A head with no checks counts toward `ready` only
+# once it has been known for $grace seconds.
+| ($s.ci.total > 0
+   or (($prior.head_seen.sha // null) == $s.pr.head_sha
+       and ($now_epoch - $prior.head_seen.at) >= $grace)) as $checks_settled
+| ($s.ci.is_green and $checks_settled) as $green
+| ($s | .fingerprint.checks_settled = $checks_settled) as $s
 | ($s.reviews.unresolved_thread_count == 0) as $review_clean
 | (($s.copilot.participant | not)
    or ($s.copilot.reviewed_head_sha and $s.copilot.unresolved_thread_count == 0)) as $copilot_clean
 | ($s.pr.mergeable == "CONFLICTING" or $s.pr.merge_state_status == "DIRTY") as $conflicting
 | ($s.pr.merge_state_status == "BEHIND") as $behind
+# The watch ends only when the PR leaves review. `ready` is a milestone on the
+# way: reported once, then the watcher keeps waiting for the next review, CI
+# failure, or conflict.
 | (if $s.pr.state == "MERGED" then "merged"
    elif $s.pr.state == "CLOSED" then "closed"
+   else null end) as $terminal
+| (if $terminal != null then null
    elif $s.pr.is_draft then
      (if ($green and $review_clean and $copilot_clean and ($conflicting | not))
       then "draft_review_clean" else null end)
@@ -152,7 +165,7 @@ $raw.data.repository.pullRequest as $pr
           and $s.pr.mergeable == "MERGEABLE"
           and (["CLEAN", "UNSTABLE", "BLOCKED", "HAS_HOOKS"] | index($s.pr.merge_state_status)))
       then "mergeable" else null end)
-   end) as $terminal
+   end) as $ready
 | ([]
    + (if $conflicting then ["merge_conflict"] else [] end)
    + (if ($s.ci.failed > 0 and $s.ci.pending == 0 and $s.retries.used >= $s.retries.budget)
@@ -179,12 +192,16 @@ $raw.data.repository.pullRequest as $pr
              and ($s.copilot.reviewed_head_sha | not)
              and $s.copilot.rounds_used < $s.copilot.rounds_cap)
          then ["request_copilot_review"] else [] end)
-      + (if $terminal != null then ["stop_" + $terminal] else [] end)
+      # Once per arrival: the state file remembers the SHA it was reported for.
+      + (if ($ready != null and ($prior.ready_sha // null) != $s.pr.head_sha)
+         then ["report_ready"] else [] end)
       | if length == 0 then ["wait"] else . end)
    end) as $actions
 | ($prior.fingerprint // null) as $pf
 | $s + {
     terminal: $terminal,
+    ready: $ready,
+    checks_settled: $checks_settled,
     blockers: $blockers,
     actions: $actions,
     # Plain `!=` rather than `$pf[.] // null`: jq's alternative operator treats

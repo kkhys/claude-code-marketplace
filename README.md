@@ -41,6 +41,7 @@ python3 -m compileall -q plugins
 
 bash plugins/base/skills/babysitting-pr/scripts/test-pr-watch.sh
 bash plugins/base/skills/fixing-review-comments/scripts/test-reply-to-review-threads.sh
+bash plugins/base/skills/fixing-review-comments/scripts/test-read-unresolved-pr-comments.sh
 bash plugins/base/skills/recording-pr-qa/scripts/test-qa-overlay.sh
 ```
 

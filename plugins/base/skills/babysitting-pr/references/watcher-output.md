@@ -4,26 +4,35 @@
 
 ## 導出済みの判定
 
-`terminal`：
+`terminal` は見張りの終わり：
 
 | 値 | 意味 |
 |---|---|
 | `null` | 見張りを続ける |
+| `"merged"` / `"closed"` | PR が review の cycle を離れた |
+
+`ready` は通過点で、見張りは終わらない：
+
+| 値 | 意味 |
+|---|---|
+| `null` | まだ何かが残っている |
 | `"mergeable"` | ready-for-review の PR が merge の前提条件をすべて満たした |
 | `"draft_review_clean"` | draft の PR が green で、未解決の thread がない |
-| `"merged"` / `"closed"` | PR が review の cycle を離れた |
 
 `"mergeable"` の条件は、`mergeable == MERGEABLE` で、かつ `merge_state_status` が `CLEAN`、`UNSTABLE`、`BLOCKED`、`HAS_HOOKS` のどれか。`BLOCKED` を受け入れるのは、CI が green で開いた thread がなければ、残るのは人間の approval だから。
 
+`ready` は、head に check が載っているか（`checks_settled`）、check のない head を知ってから 120 秒たつまで `null` のままだ。check は push の数秒後に登録され、それまでの head は check が 1 つもない commit と見分けがつかない。
+
 `blockers` はどれもユーザーが要る：`merge_conflict`、`retry_budget_exhausted`、`copilot_round_cap`、`copilot_review_stalled`。
 
-`actions` は loop が検討する順に並ぶ：`stop_pr_merged`、`stop_pr_closed`、`process_review_comment`、`diagnose_ci_failure`、`retry_failed_checks`、`resolve_merge_conflict`、`update_branch`、`request_copilot_review`、`stop_mergeable`、`stop_draft_review_clean`、`wait`。
+`actions` は loop が検討する順に並ぶ：`stop_pr_merged`、`stop_pr_closed`、`process_review_comment`、`diagnose_ci_failure`、`retry_failed_checks`、`resolve_merge_conflict`、`update_branch`、`request_copilot_review`、`report_ready`、`wait`。`report_ready` は `ready` に着くたびに 1 回だけ出る。報告した SHA を state file が覚えていて、`ready` を離れると忘れる。
 
 ## 知っておく価値のある field の意味
 
 - check の bucket：`COMPLETED` でない `CheckRun` は `pending`。`SUCCESS` と `NEUTRAL` は `pass`。`SKIPPED` は `skipped`。それ以外はすべて `fail` で、`CANCELLED`、`TIMED_OUT`、`ACTION_REQUIRED` も含む。だから `ci.is_green` は「失敗したものがなく、まだ走っているものもない」を意味する
 - `ci.pending_checks` は名前だけを持つ。通った check はどこにも載らない。失敗は `ci.failed_checks` と `--failed-logs` で見る
 - `reviews.threads` は `PENDING` の review に属する comment を除き、comment がすべて pending の thread は落とす。pending の review は、送っていない下書きだ
+- comment の `trusted` は、書いた人に書き込み権限がある（`OWNER`、`MEMBER`、`COLLABORATOR`）か、名前を挙げた review bot（Copilot）のとき true。thread の `replied` は、最後の comment が `trusted` な人の `[from Claude Code]` の返信のとき true。名前の一覧は `scripts/lib/unresolved-threads.jq` にある
 - `reviews.submitted` は、最終 summary のために、レビュアーごとの最新の判定だけを残す。loop が使うのは `pr.review_decision` と `copilot.*`
 - `copilot.participant` は、Copilot がいま依頼中か、1 回以上 review したことがあれば true。loop は、Copilot が関わったことのない PR に Copilot を引き込まない。数えるのは review bot だけで、`copilot-swe-agent[bot]` は数えない
 - `copilot.request_age_seconds` は、出した依頼が答えられないまま過ぎた時間。pending の依頼がないときと、state file がこの field より古いときは null。stall の blocker は、誤報を出すより fail open する
@@ -42,6 +51,8 @@
   "retries": { "<head-sha>": 1 },      // rerun cycles, per SHA
   "copilot_rounds": 2,                 // review requests, per PR
   "copilot_requested_at": 1785899000,  // epoch of the last request; drives the stall blocker
+  "ready_sha": "<head-sha>",           // SHA `report_ready` was emitted for; null while not ready
+  "head_seen": { "sha": "<head-sha>", "at": 1785899000 },  // when this head was first seen
   "updated_at": "2026-08-04T02:11:09Z"
 }
 ```
@@ -50,7 +61,9 @@
 
 ## 裏にある gh の呼び出し
 
-poll ごとに GraphQL query 1 つで、PR の metadata、review thread、提出済みの review、依頼中のレビュアー、head commit の `statusCheckRollup` を取る。`mergeable` が `UNKNOWN` で返ったら 3 回まで取り直す。GitHub は mergeability を、最初に読まれてから遅れて計算するからだ。
+`--wait` は `gh event subscription create` で PR の subscription を 1 つ作り、`gh event listen --subscription <id> --timeout 300` で眠る。順番は、listener を起動する、stderr に attach の合図（`Listening for events.`）が出るのを待つ、snapshot を読む、listener が抜けるのを待つ、の繰り返しだ。attach より前の変化は event にならないので、読むのは必ず attach のあとにする。exit 0（event）と 8（timeout）はどちらも「読み直す」の合図で、それ以外の exit、2.105.0 より古い gh、subscription を作れない（権限がない、github.com 以外）ときは、その回から `--interval` ごとの poll になる。subscription は 24 時間で切れるので、残り 10 分を切ったら作り直し、終了時（TERM と INT を含む）に `gh event subscription delete` で消す。PR の会話欄の comment は event を送らない。5 分の timeout がそれを拾う。 merge は見張りを終わらせるので、`merged` は 2 回続けて読めたときだけ返す。snapshot の読み取りに失敗しても見張りは続き、次に起きたときに読み直す。3 回続けて失敗すると exit 1 で終わる。
+
+snapshot を読むたびに GraphQL query 1 つで、PR の metadata、review thread、提出済みの review、依頼中のレビュアー、head commit の `statusCheckRollup` を取る。`mergeable` が `UNKNOWN` で返ったら 3 回まで取り直す。GitHub は mergeability を、最初に読まれてから遅れて計算するからだ。
 
 REST は action にだけ使う。
 

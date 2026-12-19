@@ -41,10 +41,10 @@ SOFTWARE.
 - Source: https://github.com/openai/codex (commit `a770e5b`), skill `.codex/skills/babysit-pr`
 - License: Apache-2.0 — Copyright 2025 OpenAI
 - Derived files (all modified from the originals):
-  - `plugins/base/skills/babysitting-pr/SKILL.md` — from `.codex/skills/babysit-pr/SKILL.md`. Keeps the babysitting loop, the fix-vs-rerun ordering, review-comment handling, and the git-safety and final-report checklists; the terminal conditions, the Copilot review loop, and the long-poll watcher model are this project's own.
+  - `plugins/base/skills/babysitting-pr/SKILL.md` — from `.codex/skills/babysit-pr/SKILL.md`. Keeps the babysitting loop, the fix-vs-rerun ordering, review-comment handling, and the git-safety and final-report checklists; the end of the watch (a merge or a close, with green as a milestone), the Copilot review loop, the one-shot diagnosis mode, and the watcher model (a wait woken by `gh event listen`, with a long-poll fallback) are this project's own.
   - `plugins/base/skills/babysitting-pr/references/ci-heuristics.md` — from `.codex/skills/babysit-pr/references/heuristics.md` (branch-related vs flaky classification, decision tree, stop-and-ask conditions)
   - `plugins/base/skills/babysitting-pr/references/watcher-output.md` — from `.codex/skills/babysit-pr/references/github-api-notes.md` (the `gh` calls behind the snapshot)
-  - `plugins/base/skills/babysitting-pr/scripts/pr-watch.sh`, `scripts/snapshot.jq` — snapshot/`actions` model from `.codex/skills/babysit-pr/scripts/gh_pr_watch.py`, reimplemented in bash + jq with long-polling instead of a streaming watch process
+  - `plugins/base/skills/babysitting-pr/scripts/pr-watch.sh`, `scripts/snapshot.jq` — snapshot/`actions` model from `.codex/skills/babysit-pr/scripts/gh_pr_watch.py`, reimplemented in bash + jq with a blocking wait (`gh event listen`, or long-polling) instead of a streaming watch process
 
 The upstream `NOTICE` file reads:
 

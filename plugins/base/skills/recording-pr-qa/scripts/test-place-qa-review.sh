@@ -27,7 +27,11 @@ cat > "${WORK_DIR}/bin/gh" <<'STUB'
 set -euo pipefail
 { printf 'gh'; printf ' %q' "$@"; printf '\n'; } >> "${FAKE_GH_LOG}"
 case "$1 $2" in
-  "pr view") echo '{"url":"https://github.com/o/r/pull/7","headRefOid":"abc123"}' ;;
+  # gh 2.105+ follows a successful `pr view` with a hint for agents on stderr.
+  "pr view")
+    echo '{"url":"https://github.com/o/r/pull/7","headRefOid":"abc123"}'
+    echo 'hint: if you need to wait for this pull request, use gh event listen' >&2
+    ;;
   "api user") echo '{"login":"me"}' ;;
   "api repos/o/r") echo '{"id":42}' ;;
   "api --method")

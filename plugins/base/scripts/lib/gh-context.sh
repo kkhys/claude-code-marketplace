@@ -11,16 +11,17 @@
 # shellcheck disable=SC2034  # the variables are this function's output, consumed by the sourcing script
 gh_context() {
   local owner_repo pr_json
-  # GH_NO_UPDATE_NOTIFIER: stderr is merged into the captured value to surface
-  # gh's error on failure; an upgrade notice would corrupt it on success.
-  if ! owner_repo="$(GH_NO_UPDATE_NOTIFIER=1 gh repo view --json nameWithOwner --jq '.nameWithOwner' 2>&1)"; then
-    echo "Error: not inside a GitHub repository (${owner_repo})" >&2
+  # stderr stays out of the captured value: gh writes more than errors there
+  # (upgrade notices, and from 2.105 a hint for agents after a successful
+  # `gh pr view`). A failed call is repeated only to quote its reason.
+  if ! owner_repo="$(gh repo view --json nameWithOwner --jq '.nameWithOwner' 2> /dev/null)"; then
+    echo "Error: not inside a GitHub repository ($(gh repo view --json nameWithOwner 2>&1 | head -n 1))" >&2
     return 1
   fi
   OWNER="${owner_repo%%/*}"
   REPO="${owner_repo##*/}"
-  if ! pr_json="$(GH_NO_UPDATE_NOTIFIER=1 gh pr view --json number,url,headRefOid 2>&1)"; then
-    echo "Error: no pull request found for the current branch (${pr_json})" >&2
+  if ! pr_json="$(gh pr view --json number,url,headRefOid 2> /dev/null)"; then
+    echo "Error: no pull request found for the current branch ($(gh pr view --json number 2>&1 | head -n 1))" >&2
     return 1
   fi
   PR_NUMBER="$(jq -r '.number' <<< "${pr_json}")"
