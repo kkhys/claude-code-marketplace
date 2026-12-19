@@ -68,23 +68,28 @@ paths() {
     CLAUDE_CODE_SESSION_ID="${SESSION:-}" bash "${TEST_DIR}/run-paths.sh" "$@")
 }
 
-check 'the note is named by owner, repository and branch, with / turned into -' \
-  "${WORK}/state/base-mode/runs/acme-corp-duration-kit-feature-add-thing.md" "$(paths note)"
+# Prints a path with its checksum replaced by N, so a name can be compared.
+readable() {
+  sed -E 's/-[0-9]+\.(md|tsv)$/-N.\1/'
+}
+
+check 'the note is named by owner, repository and branch, with / turned into -, and a checksum' \
+  "${WORK}/state/base-mode/runs/acme-corp-duration-kit-feature-add-thing-N.md" "$(paths note | readable)"
 check 'the log sits beside the note under the same name' \
-  "${WORK}/state/base-mode/runs/acme-corp-duration-kit-feature-add-thing.tsv" "$(paths log)"
+  "$(paths note | sed 's/\.md$//').tsv" "$(paths log)"
 check 'asking twice prints the same path' "$(paths note)" "$(paths note)"
 check 'asking for a path creates nothing' 'no' "$([[ -e "${WORK}/state" ]] && echo yes || echo no)"
 
 git -C "${repo}" remote set-url origin https://github.com/kkhys/claude-code-marketplace
 check 'an https origin without .git gives the same shape' \
-  "${WORK}/state/base-mode/runs/kkhys-claude-code-marketplace-feature-add-thing.md" "$(paths note)"
+  "${WORK}/state/base-mode/runs/kkhys-claude-code-marketplace-feature-add-thing-N.md" "$(paths note | readable)"
 
 check 'repository prints owner and name' 'kkhys/claude-code-marketplace' "$(paths repository)"
 
 git -C "${repo}" remote set-url origin 'https://user:s3cr3t-token@github.com/acme-corp/duration-kit.git/'
 check 'credentials and a trailing slash in the URL never reach the name' \
-  "acme-corp/duration-kit ${WORK}/state/base-mode/runs/acme-corp-duration-kit-feature-add-thing.md" \
-  "$(paths repository) $(paths note)"
+  "acme-corp/duration-kit ${WORK}/state/base-mode/runs/acme-corp-duration-kit-feature-add-thing-N.md" \
+  "$(paths repository) $(paths note | readable)"
 git -C "${repo}" remote set-url origin 'https://user:s3cr3t-token@example.test/solo'
 check 'a URL that does not end in owner/name falls back to the directory, not to the URL' \
   'repo' "$(paths repository)"
@@ -92,12 +97,24 @@ git -C "${repo}" remote set-url origin https://github.com/kkhys/claude-code-mark
 
 git -C "${repo}" worktree add -q "${WORK}/tree" -b fix/other 2> /dev/null
 check 'a worktree shares the repository part and differs by branch' \
-  "${WORK}/state/base-mode/runs/kkhys-claude-code-marketplace-fix-other.md" \
-  "$(cd "${WORK}/tree" && XDG_STATE_HOME="${WORK}/state" bash "${TEST_DIR}/run-paths.sh" note)"
+  "${WORK}/state/base-mode/runs/kkhys-claude-code-marketplace-fix-other-N.md" \
+  "$(cd "${WORK}/tree" && XDG_STATE_HOME="${WORK}/state" bash "${TEST_DIR}/run-paths.sh" note | readable)"
+
+first="$(paths note)"
+git -C "${repo}" checkout -q -b feature-add-thing
+check 'two branches whose readable names are the same get different files' \
+  "same readable, different path" \
+  "$([[ "$(paths note | readable)" == "$(readable <<< "${first}")" ]] && echo same || echo different) readable, $([[ "$(paths note)" == "${first}" ]] && echo same || echo different) path"
+git -C "${repo}" checkout -q -b 'fix/修正'
+first="$(paths note)"
+git -C "${repo}" checkout -q -b 'fix/変更'
+check 'branches that differ only in non-ASCII characters get different files' \
+  'different' "$([[ "$(paths note)" == "${first}" ]] && echo same || echo different)"
+git -C "${repo}" checkout -q feature/add-thing
 
 git -C "${repo}" remote remove origin
 check 'without origin the directory name stands in for the repository' \
-  "${WORK}/state/base-mode/runs/repo-feature-add-thing.md" "$(paths note)"
+  "${WORK}/state/base-mode/runs/repo-feature-add-thing-N.md" "$(paths note | readable)"
 
 git -C "${repo}" checkout -q --detach
 check 'a detached HEAD has no note' '1' "$(status_of paths note)"
@@ -119,7 +136,7 @@ git -C "${repo}" remote add origin git@github.com:acme-corp/duration-kit.git
 mkdir -p "${WORK}/nogh"
 printf '#!/usr/bin/env bash\nexit 1\n' > "${WORK}/nogh/gh"
 chmod +x "${WORK}/nogh/gh"
-note_path="${WORK}/state2/base-mode/runs/acme-corp-duration-kit-feature-add-thing.md"
+note_path="$(cd "${repo}" && XDG_STATE_HOME="${WORK}/state2" bash "${TEST_DIR}/run-paths.sh" note)"
 progress() {
   (cd "${repo}" && PATH="${GH_STUB:-${WORK}/nogh}:${PATH}" \
     XDG_STATE_HOME="${WORK}/state2" bash "${TEST_DIR}/progress-note.sh" "$@")
@@ -170,6 +187,13 @@ check 'a refused call leaves the note as it was' \
   '1' "$(grep -c 'seed が要る' "${note_path}")"
 check 'an unknown flag is refused' '1' "$(status_of progress --stages x)"
 check 'a flag without a value is refused' '1' "$(status_of progress --stage)"
+
+progress --done $'ran the suite\n## 落とし穴\n# not a heading' > /dev/null
+progress --next 'push' > /dev/null
+check 'a value line that starts with # cannot cut a section or add a heading' \
+  '3 lines, 7 headings' \
+  "$(awk '/^## 済んだことと証拠/ { on = 1; next } /^## / { on = 0 } on { n++ } END { print n " lines," }' "${note_path}") $(grep -c '^## ' "${note_path}") headings"
+progress --done 'unittest 9 件 OK' > /dev/null
 
 printf '#!/usr/bin/env bash\necho\n' > "${WORK}/ghstub/gh"
 GH_STUB="${WORK}/ghstub" progress > /dev/null
@@ -243,6 +267,25 @@ check 'a repeated heading fails' '1' "$(body <<'BODY'
 ## Why
 BODY
 )"
+check 'an indented fence, a ~~~ fence and a longer fence hide headings too' '0' "$(body <<'BODY'
+## Why
+
+  ```
+## Summary
+  ```
+
+~~~
+# a comment in shell output
+~~~
+
+````
+```
+## Why
+```
+````
+BODY
+)"
+check 'a body with CRLF line ends passes' '0' "$(printf '## Why\r\n\r\nx\r\n## Verification\r\n' | body)"
 check 'a body without any heading fails' '1' "$(body <<< 'just text')"
 check '40 lines pass' '0' "$({ echo '## Why'; yes x | head -n 39; } | body)"
 check '41 lines fail' '1' "$({ echo '## Why'; yes x | head -n 40; } | body)"

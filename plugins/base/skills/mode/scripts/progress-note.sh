@@ -28,7 +28,8 @@ usage() {
 }
 
 note="$(bash "${SCRIPT_DIR}/run-paths.sh" note)"
-readonly note
+branch="$(git branch --show-current)"
+readonly note branch
 
 section() {
   [[ -r "${note}" ]] || return 0
@@ -57,7 +58,10 @@ while (($# > 0)); do
     *) usage ;;
   esac
   (($# >= 2)) || usage
-  values[index]="$2"
+  # A line that starts with # would read back as a heading and cut the section.
+  value="$2"
+  [[ "${value}" != '#'* ]] || value="\\${value}"
+  values[index]="${value//$'\n#'/$'\n\\#'}"
   shift 2
 done
 
@@ -67,7 +71,6 @@ if ((clear)); then
   exit 0
 fi
 
-branch="$(git branch --show-current)"
 head="$(git rev-parse --short HEAD 2> /dev/null || printf 'なし')"
 # gh may be missing, logged out or offline; the note is still worth writing.
 # A fork can open a PR from a branch of the same name; that one is not ours.

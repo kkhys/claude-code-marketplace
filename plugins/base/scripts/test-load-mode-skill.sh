@@ -233,10 +233,11 @@ check 'the compaction line comes after the body and before the reflect reminder'
   'reflect の記録が 10 件あります。' "$(tail -n 1 <<< "${out}")"
 
 mkdir -p "${state}/base-mode/runs"
-echo 'note' > "${state}/base-mode/runs/acme-corp-duration-kit-feature-x.md"
+note="$(cd "${WORK}/project" && XDG_STATE_HOME="${state}" bash "${REAL_SKILL_DIR}/scripts/run-paths.sh" note)"
+echo 'note' > "${note}"
 out="$(cd "${WORK}/project" && run_hook "${dir}" "${state}" "$(hook_input compact)")"
 check 'source compact names the progress note of the current branch when it exists' \
-  '1' "$(compact_line "${out}" | grep -c "進行メモ ${state}/base-mode/runs/acme-corp-duration-kit-feature-x.md を読む。")"
+  '1' "$(compact_line "${out}" | grep -c "進行メモ ${note} を読む。")"
 
 git -C "${WORK}/project" checkout -q -b feature/y
 out="$(cd "${WORK}/project" && run_hook "${dir}" "${state}" "$(hook_input compact)")"
@@ -259,7 +260,7 @@ check 'the shipped skill leaks no frontmatter key' \
 state="$(new_state 99999 "${today}" "${today}")"
 mkdir -p "${state}/base-mode/runs"
 git -C "${WORK}/project" checkout -q -b feature/a-branch-name-as-long-as-a-real-one-gets
-echo 'note' > "${state}/base-mode/runs/acme-corp-duration-kit-feature-a-branch-name-as-long-as-a-real-one-gets.md"
+echo 'note' > "$(cd "${WORK}/project" && XDG_STATE_HOME="${state}" bash "${REAL_SKILL_DIR}/scripts/run-paths.sh" note)"
 out="$(cd "${WORK}/project" && run_hook "${REAL_SKILL_DIR}" "${state}" "$(hook_input compact)")"
 check 'the shipped skill carries the compaction line with its note' \
   '1' "$(compact_line "${out}" | grep -c '進行メモ')"

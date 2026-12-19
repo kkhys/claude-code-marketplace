@@ -22,13 +22,20 @@ lines="$(awk 'END { print NR }' "$1")"
 ((lines <= MAX_LINES)) || problems+=("${lines} lines, the limit is ${MAX_LINES}")
 
 last=-1
-in_fence=0
+fence=""
 while IFS= read -r line || [[ -n "${line}" ]]; do
-  if [[ "${line}" == '```'* ]]; then
-    in_fence=$((1 - in_fence))
+  line="${line%$'\r'}"
+  # A fence closes on the same character, at least as long as it opened.
+  if [[ "${line}" =~ ^[[:space:]]{0,3}(\`{3,}|~{3,}) ]]; then
+    marker="${BASH_REMATCH[1]}"
+    if [[ -z "${fence}" ]]; then
+      fence="${marker}"
+    elif [[ "${marker:0:1}" == "${fence:0:1}" && "${#marker}" -ge "${#fence}" ]]; then
+      fence=""
+    fi
     continue
   fi
-  ((in_fence == 0)) || continue
+  [[ -z "${fence}" ]] || continue
   [[ "${line}" =~ ^#{1,6}[[:space:]] ]] || continue
   index=-1
   for i in "${!HEADINGS[@]}"; do

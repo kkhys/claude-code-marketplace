@@ -13,7 +13,7 @@ set -euo pipefail
 #   repository  owner/repository of the origin remote, or the directory name
 #
 # note and log live under $XDG_STATE_HOME/base-mode/runs/ and are named
-# <owner>-<repository>-<branch>; nothing is created here.
+# <owner>-<repository>-<branch>-<checksum>; nothing is created here.
 
 usage() {
   printf 'usage: run-paths.sh note | log | transcript | repository\n' >&2
@@ -44,7 +44,11 @@ run_name() {
   repo="$(repository)" || return 1
   branch="$(git branch --show-current 2> /dev/null)"
   [[ -n "${branch}" ]] || { printf 'run-paths.sh: no current branch (detached HEAD)\n' >&2; return 1; }
+  # The readable part is lossy: feat/x and feat-x, or two branches that differ
+  # only in non-ASCII characters, would share a file. The checksum of the exact
+  # names keeps them apart.
   printf '%s-%s' "${repo}" "${branch}" | tr -c 'A-Za-z0-9._-' '-'
+  printf -- '-%s' "$(printf '%s %s' "${repo}" "${branch}" | cksum | cut -d ' ' -f 1)"
 }
 
 readonly RUNS_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/base-mode/runs"
