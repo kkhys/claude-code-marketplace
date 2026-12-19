@@ -17,13 +17,13 @@
 | merge する | `gh pr view --json state` | `MERGED` なら何もせず、そう報告する |
 | PR 本文の節、アーティファクトを置く | 同じ見出し、同じ名前 | 置き換える。足さない |
 | reflect の記録を足す | 記録ファイル | 同じ直す先に同じ学びの行があれば足さない |
-| 進行メモ、resume note を書く | `scripts/run-paths.sh note` | 同じファイルを上書きする |
+| 進行メモ、resume note を書く | `scripts/progress-note.sh` が自分で読む | 同じファイルを上書きする。渡さなかった節は残る |
 | 判断の記録を書く | `scripts/run-paths.sh log` | 同じファイルに追記する。書き換えない |
 
 ## 形としきい値
 
 - 判断の分かれ目は数字と表で決める。「大きければ」「必要なら」で決めない。しきい値の一覧は `profiles.md` の「しきい値」にあり、新しい分かれ目はそこに行を足す。
-- 形は template と script が決める。PR の本文の見出しと長さは `scripts/check-pr-body.sh`、GitHub に出す review と返信の文面は投稿の script、verdict block は `base:reviewing-pr`、進行メモと記録の置き場は `scripts/run-paths.sh`。見出しと名前は一字一句変えない。script が落としたら、script を迂回せず、文面を直す。
+- 形は template と script が決める。PR の本文の見出しと長さは `scripts/check-pr-body.sh`、GitHub に出す review と返信の文面は投稿の script、verdict block は `base:reviewing-pr`、進行メモの見出しと長さは `scripts/progress-note.sh`、記録の置き場は `scripts/run-paths.sh`、記録の 1 行は `scripts/log.sh`。見出しと名前は一字一句変えない。script が落としたら、script を迂回せず、文面を直す。
 - 文面と、どの指摘を拾うかは、回ごとに少し変わってよい。変えないのは、形、置き場、しきい値、外への書き込みの回数だ。
 - 同じ間違いが 2 回出たら、文を足さずに `playbooks/correct.md` を読み、構造、型か lint、test、文書の順で、効くいちばん上の段に直す。
 
@@ -31,7 +31,7 @@
 
 依頼から PR まで 1 つのセッションで通すので、長い作業では会話が自動で圧縮される。状態は会話の外に置く（`principles/guard-the-context-window.md`）。
 
-- 進行メモ：PR を作る作業、review、見張りでは、段の境目ごと（計画が決まった、実装が終わった、検証が通った、PR を作った、review の各回、CI を直した）に、`bash <入口のスキルのディレクトリ>/scripts/run-paths.sh note` が出すパスを上書きする。形は `playbooks/pause-safely.md` の resume note と同じで、20 行以内。判断の記録（`tools/show-me-your-work.md`）があれば、重ねて書かずにそのパスを指す。質問に答えるだけの依頼と、1 段だけの依頼では書かない。PR が merge か close されたら消す。
+- 進行メモ：PR を作る作業、review、見張りでは、段の境目ごと（計画が決まった、実装が終わった、検証が通った、PR を作った、review の各回、CI を直した）に、`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --stage "<手順書と段>" --done "<済んだことと証拠の場所>" --next "<次の一手>"` で上書きする。最初の 1 回は `--request "<依頼の原文>"` を付け、ユーザーが途中で指示を足したら `--added`、分かった癖は `--gotcha` で足す。見出し、置き場、PR の URL と head の SHA は script が書く。渡さなかった節は前の中身が残る。20 行を超えると script が落とすので、中身は貼らずにファイルを指す。判断の記録（`tools/show-me-your-work.md`）があれば、`--done` でそのパスを指す。質問に答えるだけの依頼と、1 段だけの依頼では書かない。PR が merge か close されたら `--clear` で消す。
 - 圧縮のあと、続ける前に、この文書と進行メモと、進めていた手順書を読み直す。覚えている内容で手順書の続きを進めない。
 - 圧縮のあとは事実を取り直す。PR の状態、head の SHA、CI、review thread、owner は、覚えている値を使わず gh と git で読み直す。merge と review の送信の前は、圧縮がなくても読み直す。
 - 本体の会話に大きな出力を入れない。test や CI の log、review、録画、広い探索は、subagent に任せるかファイルに書き出し、本体には結論とパスだけを戻す。同じファイルを何度も読み直さない。

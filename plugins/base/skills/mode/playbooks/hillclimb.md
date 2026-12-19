@@ -4,7 +4,7 @@ metric と、実験の正しさはあなたのもの。測れる 1 つのもの�
 
 止まる線：merge、draft から ready への切り替え、force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 
-中心の規律は、変更 1 つ、計測 1 つ、残すか戻すか。確かめていない変更を積まない。code を読んだだけで勝ちを主張しない（`principles/prove-it-works.md`）。始める前に、`playbooks/autonomous-run.md` の「始める前に」の 4 つをそろえる。
+中心の規律は、変更 1 つ、計測 1 つ、残すか戻すか。確かめていない変更を積まない。code を読んだだけで勝ちを主張しない（`principles/prove-it-works.md`）。始める前に、`playbooks/autonomous-run.md` の「始める前に」の 4 つをそろえ、その 4 行を返答に書く。
 
 1. metric を選ぶ前に、workload と architecture を押さえる。対象をたどり、結果を動かしうる現実の workload の次元（データの大きさ、履歴、状態、並行度）を名指しし、ユーザーの不満を再現する case を選ぶ。再現する case がなければ、hillclimb せずに再現を直す。そのうえで、metric を 1 つ、良くなる向き、判定できる止める述語を決める。述語は目標と、試みの回数の下限を組にする（「baseline より 50% 以上良く、かつ 10 周以上」）。運のよい早い勝ちで終わらせないためだ。ユーザーが数字を出していればそれを使い、なければ自分で決めて 1 行で報告する。
 2. 計測の道具を作り、感度を証明し、凍結する（`principles/build-the-lever.md`）。対照的な現実の workload を走らせ、対象の case が症状を再現し、易しい case が期待どおりに分かれることを確かめる。見分けられなければ、workload か metric を直す。凍結の前に `playbooks/perf-issue.md` の「数字を確かめる」に通し、error の数と、行った作業の数を出力させる。凍結したら、1 つの command が、noise を越えるだけ標本を取った metric を出す（1 回ではなく、5 回以上の中央値）。変更の前に、baseline の metric と、regression の関門（通り続けなければならない test）が green の実行を記録する。

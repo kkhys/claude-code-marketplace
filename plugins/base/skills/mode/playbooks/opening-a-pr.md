@@ -24,6 +24,7 @@ branch、commit、commit の分割、PR、PR のあとの 5 節。頼まれた�
 1. `git branch --show-current`、`git status --short`、`git diff HEAD --stat` を見る。default branch（`main`、`master`）にいるなら branch を作る。すでに feature branch にいるなら、この節は飛ばす。
 2. 名前は `<type>/<description>`。type は略さずに書く：`feature/`、`fix/`、`refactor/`、`docs/`、`style/`（見た目や整形）、`chore/`（tooling、config、dependencies、CI）。description は英語の kebab-case で、主な意図を 2〜4 語で表す（`feature/add-login-authentication`）。`fix/` は問題そのものを書く（`fix/pagination-off-by-one`）。
 3. 意図が本当にあいまいなら、候補を 2〜3 個出してユーザーに選んでもらう。決まったら `git checkout -b <name>` を実行し、名前と理由を 1 行で伝える。
+4. 通しの依頼では、続けて進行メモを作る：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --stage "<手順書と段>" --next "<次の一手>"`。圧縮や中断のあとに読み直すためのものだ（`rules.md` の「圧縮に備える」）。
 
 ## commit
 
@@ -33,6 +34,7 @@ commit は意味ごとに細かく作る。頼まれなくてもそうする。�
 2. 変更が "and" なしで subject 1 行に収まるなら concern は 1 つで、そのまま commit する。収まらないなら「commit の分割」へ進む。
 3. stage はファイルを指定して行う。`.env` のように名前から secret が疑われるファイルは stage せず、ユーザーに伝える。
 4. message は `<type>(<scope>): <description>`。type は主な意図で選ぶ。scope は codebase 内の領域で、直近の log から慣習を読む（この marketplace では plugin 名：`feat(base): …`、`chore(mcp): …`）。省略するのは root の横断的な変更だけ。subject は命令形、小文字、末尾の period なし、50 文字未満。body は、変更が自明でないときに理由を書く。
+5. 通しの依頼では、commit のあとに進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --stage "<手順書と段>" --done "<確かめた command と結果>" --next "<次の一手>"`。
 
 既定は新しい commit。amend してよいのは、次がすべて成り立つときだけ。
 
@@ -63,7 +65,7 @@ concern は意図の単位だ（bug fix、feature、refactoring、dependency の
 2. base branch を決める。会話で指定された branch、現在の branch の作成元、既定の `main` の順。
 3. stack にするかを下の基準で決める。既定は 1 つの PR。
 4. この branch の open な PR を探す（`gh pr list --head <branch> --state open --json number,url`）。あれば、新しく作らない。push していない commit があるときだけ `git push` し、その URL を 5 で示して 6 へ進む。なければ、本文を一時ファイルに書き、`git push -u origin HEAD`、`gh pr create --draft --assignee kkhys --base <base> --title <title> --body-file <file>` の順に実行する。どの PR も draft で始める。この 2 つは、ほかのコマンドとつなげず、1 つずつ単独で実行する。許可の規則は単独のコマンドにしか当たらない。auto mode に拒否されたら、別の手段では作らず、拒否されたコマンドを報告して止まる。
-5. 返ってきた PR の URL を、ユーザーがそのまま開ける形で表示する。
+5. 返ってきた PR の URL を、ユーザーがそのまま開ける形で表示する。通しの依頼では、進行メモを上書きする（`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --stage "<手順書と段>" --done "draft PR を作った" --next "<次の一手>"`。PR の URL と head は script が読む）。
 6. `profiles.md` の「Copilot review の依頼」の行に従う。依頼する repository では、`bash <入口のスキルのディレクトリ>/../babysitting-pr/scripts/pr-watch.sh --request-copilot-review --copilot-effort adaptive` で依頼する。すでに依頼中か、今の head が review 済みなら、script は依頼せずに `skipped` を返すので、そのまま先へ進む。effort が拒否されると script は既定の effort で依頼し直して 1 行出すので、その行を報告に書く。依頼そのものが失敗したら、理由を 1 行で報告して先へ進む。指摘への対応と再依頼は、このあとの `babysitting-pr` の見張りが受け持つ。「PR 作って」だけの依頼でも、依頼した repository では続けて `babysitting-pr` を呼ぶ。
 
 title は `[base-branch] type: description`。角括弧に base branch 名、続けて Conventional Commits の type と、小文字の英語の description（`[develop] fix: resolve null pointer in login handler`）。body が何語でも title は英語にする。複数の type にまたがる変更は、この順で先に当てはまるものを選ぶ：feat > fix > perf > refactor > test > docs > style > ci > build > chore。body の言語は repository に従う。PR template があればその言語、なければ直近の merge 済み PR の言語（`gh pr list --state merged --limit 5 --json body --jq '.[].body'`）、履歴がなければ英語。

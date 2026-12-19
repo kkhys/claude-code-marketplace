@@ -16,7 +16,7 @@
    - ファイルを書く worker は `isolation: "worktree"` で起動する。同じ作業ツリーで、書く subagent を並行させない。worktree は default branch から分かれるので、作業の branch の commit が要るなら、kickoff に出発点の SHA を書き、最初に `git merge --ff-only <SHA>` をさせる。worker は自分の worktree で commit し、branch 名と commit を報告する。push と PR は本体が行う。
    - 報告は `PASS`、`ISSUES`、`BLOCKED` のどれかに証拠を添える。欠陥を証明できる worker は `ISSUES` を返し、最初の 1 つではなく、証明できるものをすべて並べる。
    - worker が 1 人脱落したら、N-1 で進み、そう書く。
-3. まとめる。終わった結果を読む。渡した SHA と方法を記録していない結果は捨て、その worker を 1 回だけ起動し直す。2 回目も欠けたら、欠けとして記録する。欠けは合格に数えない。partition では、どの単位にも結果が要る。race では、先に決めた選び方を当てる。書いた worker の branch は、diff を自分で読んでから、作業の branch に 1 つずつ取り込む（`git merge` か `git cherry-pick`）。worker の生の出力は貼らない。
+3. まとめる。終わった結果を読む。渡した SHA と方法を記録していない結果は捨て、その worker を 1 回だけ起動し直す。2 回目も欠けたら、欠けとして記録する。欠けは合格に数えない。partition では、どの単位にも結果が要る。race では、先に決めた選び方を当てる。書いた worker の branch は、diff を自分で読んでから、作業の branch に 1 つずつ取り込む（`git merge` か `git cherry-pick`）。取り込んだ worker の worktree と branch は消す（`git worktree remove <path>`、`git branch -D <worker の branch>`）。取り込まなかったものは残し、報告に書く。worker の生の出力は貼らない。
 4. 検証は本体が行う。取り込んだあとの作業の branch で、その repository の CLAUDE.md にある test と lint を自分で走らせる。worker の `PASS` は証拠ではない。同じ依頼で worker が 2 回続けて確かめに落ちたら、3 回目は `model` か `effort` を 1 段上げ、上げたことを報告に書く。それまでは上げない。
 
 報告：会話の中に、まとめた報告を 1 つ。結果の表（単位、worker、触ったファイル、`PASS`、`ISSUES`、`BLOCKED`）、問題を 1 つ 1 行で、欠けと脱落、race なら使った選び方、本体が走らせた検証の command と出力。code を変えたなら、呼び出し元の手順書の PR の段へ戻る。
