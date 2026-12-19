@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Print the fixed path of one piece of a run's state, so the name is never
+# composed by hand and a rerun, or a session after compaction, lands on the
+# same file.
+#
+# Usage: run-paths.sh note | log | transcript
+#   note        progress note of the current repository and branch (.md)
+#   log         show-me-your-work decision log of the same run (.tsv)
+#   transcript  this session's conversation history (.jsonl); exit 1 when the
+#               session id is unknown or the file does not exist
+#
+# note and log live under $XDG_STATE_HOME/base-mode/runs/ and are named
+# <owner>-<repository>-<branch>; nothing is created here.
+
+usage() {
+  printf 'usage: run-paths.sh note | log | transcript\n' >&2
+  exit 1
+}
+
+[[ "$#" -eq 1 ]] || usage
+
+# owner/repository from the origin URL, so a worktree and its main checkout
+# share one name; a repository without origin falls back to its directory.
+repository() {
+  local url top
+  if url="$(git remote get-url origin 2> /dev/null)" && [[ "${url}" =~ [:/]([^/:]+)/([^/]+)$ ]]; then
+    printf '%s-%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]%.git}"
+    return 0
+  fi
+  top="$(git rev-parse --show-toplevel 2> /dev/null)" || return 1
+  basename -- "${top}"
+}
+
+run_name() {
+  local repo branch
+  repo="$(repository)" || { printf 'run-paths.sh: not inside a git repository\n' >&2; return 1; }
+  branch="$(git branch --show-current 2> /dev/null)"
+  [[ -n "${branch}" ]] || { printf 'run-paths.sh: no current branch (detached HEAD)\n' >&2; return 1; }
+  printf '%s-%s' "${repo}" "${branch}" | tr -c 'A-Za-z0-9._-' '-'
+}
+
+readonly RUNS_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/base-mode/runs"
+
+case "$1" in
+  note | log)
+    # Assigned first: a failure inside $(...) in printf's arguments would be lost.
+    name="$(run_name)"
+    [[ "$1" == note ]] && extension=md || extension=tsv
+    printf '%s/%s.%s\n' "${RUNS_DIR}" "${name}" "${extension}"
+    ;;
+  transcript)
+    # The file is named by the session id, so the glob matches this session
+    # only and never opens another project's history.
+    id="${CLAUDE_CODE_SESSION_ID:-}"
+    [[ "${id}" =~ ^[A-Za-z0-9-]+$ ]] || { printf 'run-paths.sh: CLAUDE_CODE_SESSION_ID is not set\n' >&2; exit 1; }
+    for file in "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}"/projects/*/"${id}.jsonl"; do
+      if [[ -f "${file}" ]]; then
+        printf '%s\n' "${file}"
+        exit 0
+      fi
+    done
+    printf 'run-paths.sh: no transcript for session %s\n' "${id}" >&2
+    exit 1
+    ;;
+  *) usage ;;
+esac
