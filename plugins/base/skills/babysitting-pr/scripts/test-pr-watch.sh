@@ -87,6 +87,7 @@ snapshot() {
     --argjson budget 3 \
     --argjson cap 5 \
     --argjson stall 900 \
+    --argjson grace 120 \
     --from-file "${SNAPSHOT_JQ}"
 }
 
@@ -179,9 +180,18 @@ expect 'BLOCKED on approval alone still counts as mergeable' \
   "$(jq '.mergeStateStatus = "BLOCKED" | .reviewDecision = "REVIEW_REQUIRED"' <<< "${BASE}")" \
   '.ready' '"mergeable"'
 
-expect 'a PR with no checks configured is treated as green' \
+# Regression: an event wakes the watcher seconds after a push, before any check
+# has registered, and the empty head used to be reported as green.
+expect 'a head whose checks have not registered yet is not ready' \
   "$(jq '.commits.nodes[0].commit.statusCheckRollup = null' <<< "${BASE}")" \
-  '[.ci.total, .ci.is_green, .ready]' '[0,true,"mergeable"]'
+  '[.ci.total, .ci.is_green, .checks_settled, .ready, .actions]' '[0,true,false,null,["wait"]]' \
+  '{"head_seen":{"sha":"sha-new","at":999990}}'
+
+expect 'a PR with no checks configured is ready once the head has aged' \
+  "$(jq '.commits.nodes[0].commit.statusCheckRollup = null' <<< "${BASE}")" \
+  '[.ci.total, .checks_settled, .ready, .changed]' '[0,true,"mergeable",["checks_settled"]]' \
+  "$(snapshot "$(jq '.commits.nodes[0].commit.statusCheckRollup = null' <<< "${BASE}")" \
+    | jq -c '{fingerprint, head_seen: {sha: "sha-new", at: 999000}}')"
 
 expect 'draft PR with nothing outstanding reaches its own ready state' \
   "$(jq '.isDraft = true | .mergeStateStatus = "DRAFT"' <<< "${BASE}")" \
@@ -443,10 +453,17 @@ check 'a snapshot with no action preserves the request time' \
 SNAP_B="$(snapshot "$(jq '.headRefOid = "sha-2" | .commits.nodes[0].commit.oid = "sha-2"' <<< "${BASE}")")"
 readonly SNAP_B
 prior="$(save_and_read "${SNAP_B}" 1 0)"
+SEEN_B="$(jq -c '.head_seen' <<< "${prior}")"
+readonly SEEN_B
+sleep 1
+prior="$(save_and_read "${SNAP_B}")"
 check 'a new head SHA starts its own rerun budget' \
   '{"sha-2":1,"sha-new":2}' "$(jq -cS '.retries' <<< "${prior}")"
 check 'known threads survive a SHA change' \
   '["THREAD_1"]' "$(jq -c '.known_thread_ids' <<< "${prior}")"
+
+check 'the time a head was first seen is kept across polls of the same SHA' \
+  'true' "$(jq -c --argjson before "${SEEN_B}" '.head_seen == $before and .head_seen.sha == "sha-2"' <<< "${prior}")"
 
 # report_ready fires once per arrival only if the SHA it fired for is kept.
 check 'a ready snapshot records the SHA it was ready on' \

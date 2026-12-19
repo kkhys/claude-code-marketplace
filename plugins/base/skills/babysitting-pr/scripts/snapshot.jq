@@ -132,7 +132,15 @@ $raw.data.repository.pullRequest as $pr
     }
   }
 | . as $s
-| ($s.ci.is_green) as $green
+# Checks register a few seconds after a push. Until then the head looks like a
+# commit with no checks at all, which is green, and an event-driven read lands
+# inside that gap every time. A head with no checks counts toward `ready` only
+# once it has been known for $grace seconds.
+| ($s.ci.total > 0
+   or (($prior.head_seen.sha // null) == $s.pr.head_sha
+       and ($now_epoch - $prior.head_seen.at) >= $grace)) as $checks_settled
+| ($s.ci.is_green and $checks_settled) as $green
+| ($s | .fingerprint.checks_settled = $checks_settled) as $s
 | ($s.reviews.unresolved_thread_count == 0) as $review_clean
 | (($s.copilot.participant | not)
    or ($s.copilot.reviewed_head_sha and $s.copilot.unresolved_thread_count == 0)) as $copilot_clean
@@ -193,6 +201,7 @@ $raw.data.repository.pullRequest as $pr
 | $s + {
     terminal: $terminal,
     ready: $ready,
+    checks_settled: $checks_settled,
     blockers: $blockers,
     actions: $actions,
     # Plain `!=` rather than `$pf[.] // null`: jq's alternative operator treats

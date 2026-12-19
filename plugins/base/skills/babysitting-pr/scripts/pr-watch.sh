@@ -44,6 +44,7 @@ settle_secs=2
 retry_budget=3
 copilot_cap=5
 copilot_stall=900
+checks_grace=120
 log_lines=80
 state_file=""
 host="github.com"
@@ -305,6 +306,7 @@ build_snapshot() {
     --argjson budget "${retry_budget}" \
     --argjson cap "${copilot_cap}" \
     --argjson stall "${copilot_stall}" \
+    --argjson grace "${checks_grace}" \
     --from-file "${SNAPSHOT_JQ}"
 }
 
@@ -338,6 +340,8 @@ save_state() {
          copilot_requested_at: (if $copilot_delta > 0 then $now_epoch
                                 else ($prior.copilot_requested_at // null) end),
          ready_sha: (if $snap.ready != null then $head else null end),
+         head_seen: (if ($prior.head_seen.sha // null) == $head then $prior.head_seen
+                     else {sha: $head, at: $now_epoch} end),
          updated_at: $snap.polled_at
        }' > "${tmp}"
   mv "${tmp}" "${state_file}"
