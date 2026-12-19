@@ -289,10 +289,13 @@ expect 'a Copilot review on an older SHA triggers a re-request' \
   "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
   '[.copilot.participant, .copilot.reviewed_head_sha, .ready, .actions]' \
   '[true,false,null,["request_copilot_review"]]'
+expect 'nothing blocks a request for a head Copilot has not reviewed' \
+  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
+  '.copilot.request_blocked_by' 'null'
 
 expect 'an in-flight Copilot request waits instead of re-requesting' \
   "$(jq '.reviewRequests.nodes += [{"requestedReviewer":{"__typename":"Bot","login":"copilot-pull-request-reviewer"}}]' <<< "${BASE}")" \
-  '[.copilot.review_pending, .ready, .actions]' '[true,null,["wait"]]'
+  '[.copilot.review_pending, .copilot.request_blocked_by, .ready, .actions]' '[true,"pending",null,["wait"]]'
 
 expect 'a Copilot review on the head SHA with no comments closes the loop' \
   "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-new"}}]' <<< "${BASE}")" \
@@ -300,7 +303,7 @@ expect 'a Copilot review on the head SHA with no comments closes the loop' \
 
 expect 'the Copilot round cap becomes a blocker' \
   "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
-  '[.blockers, .actions]' '[["copilot_round_cap"],["wait"]]' \
+  '[.blockers, .actions, .copilot.request_blocked_by]' '[["copilot_round_cap"],["wait"],"cap"]' \
   '{"copilot_rounds":5}'
 
 # A request that never yields a review changes nothing, so the watcher has

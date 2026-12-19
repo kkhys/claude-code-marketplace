@@ -35,13 +35,16 @@ repository() {
     printf '%s/%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
     return 0
   fi
-  top="$(git rev-parse --show-toplevel 2> /dev/null)" || return 1
+  top="$(git rev-parse --show-toplevel 2> /dev/null)" || {
+    printf 'run-paths.sh: not inside a git repository\n' >&2
+    return 1
+  }
   basename -- "${top}"
 }
 
 run_name() {
   local repo branch
-  repo="$(repository)" || { printf 'run-paths.sh: not inside a git repository\n' >&2; return 1; }
+  repo="$(repository)" || return 1
   branch="$(git branch --show-current 2> /dev/null)"
   [[ -n "${branch}" ]] || { printf 'run-paths.sh: no current branch (detached HEAD)\n' >&2; return 1; }
   printf '%s-%s' "${repo}" "${branch}" | tr -c 'A-Za-z0-9._-' '-'
@@ -57,7 +60,7 @@ case "$1" in
     printf '%s/%s.%s\n' "${RUNS_DIR}" "${name}" "${extension}"
     ;;
   repository)
-    name="$(repository)" || { printf 'run-paths.sh: not inside a git repository\n' >&2; exit 1; }
+    name="$(repository)"
     printf '%s\n' "${name}"
     ;;
   transcript)

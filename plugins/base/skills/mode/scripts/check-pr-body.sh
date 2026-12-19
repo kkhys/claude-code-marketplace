@@ -22,7 +22,6 @@ lines="$(awk 'END { print NR }' "$1")"
 ((lines <= MAX_LINES)) || problems+=("${lines} lines, the limit is ${MAX_LINES}")
 
 last=-1
-found=0
 in_fence=0
 while IFS= read -r line || [[ -n "${line}" ]]; do
   if [[ "${line}" == '```'* ]]; then
@@ -41,10 +40,9 @@ while IFS= read -r line || [[ -n "${line}" ]]; do
     problems+=("heading repeated or out of order: ${line}")
   else
     last="${index}"
-    found=$((found + 1))
   fi
 done < "$1"
-((found > 0)) || problems+=("no heading from the fixed list (${HEADINGS[0]} … ${HEADINGS[5]})")
+((last >= 0)) || problems+=("no heading from the fixed list (${HEADINGS[0]} … ${HEADINGS[5]})")
 
 if ((${#problems[@]} > 0)); then
   printf 'check-pr-body.sh: %s\n' "${problems[@]}" >&2

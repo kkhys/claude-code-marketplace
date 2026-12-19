@@ -248,7 +248,7 @@ check 'the note of another branch is not named' '0' "$(compact_line "${out}" | g
 
 out="$(cd "${WORK}" && run_hook "${dir}" "${state}" "$(hook_input compact)")"
 check 'outside a repository the compaction line still prints, without a note' \
-  '1 0' "$(compact_line "${out}" | grep -c '^圧縮のあとです。') $(cat "${WORK}/status")"
+  'yes 0' "$([[ -n "$(compact_line "${out}")" ]] && echo yes || echo no) $(cat "${WORK}/status")"
 
 # The shipped skill, through the shipped script.
 out="$(run_hook "${REAL_SKILL_DIR}")"
@@ -345,21 +345,22 @@ check 'the entry skill states the same stop list' \
 
 # profiles.md lists every threshold with the documents that use it. A number
 # changed in one place only would make two sessions decide differently.
-stale="$(awk -F ' *[|] *' '
+thresholds="$(awk -F ' *[|] *' '
   /^## しきい値/ { on = 1; next }
   /^## / { on = 0 }
   on && NF >= 4 && $2 != "分かれ目" && $2 !~ /^-+$/ { print $3 "\t" $4 }
-' "${REAL_SKILL_DIR}/profiles.md" | while IFS=$'\t' read -r value files; do
+' "${REAL_SKILL_DIR}/profiles.md")"
+stale="$(while IFS=$'\t' read -r value files; do
   grep -oE '[0-9]+' <<< "${value}" | while read -r number; do
     grep -oE "${tick}[^${tick}]+${tick}" <<< "${files}" | tr -d "${tick}" | while read -r path; do
       grep -qE "(^|[^0-9])${number}([^0-9]|$)" "${REAL_SKILL_DIR}/${path}" 2> /dev/null \
         || echo "${path} does not carry ${number}"
     done
   done
-done)"
+done <<< "${thresholds}")"
 check 'every threshold in profiles.md appears in the documents that use it' '' "${stale}"
 check 'profiles.md has a threshold table with rows' \
-  'yes' "$( (($(awk '/^## しきい値/ { on = 1; next } /^## / { on = 0 } on && /^[|] / { n++ } END { print n + 0 }' "${REAL_SKILL_DIR}/profiles.md") >= 5)) && echo yes || echo no)"
+  'yes' "$( (($(grep -c . <<< "${thresholds}") >= 5)) && echo yes || echo no)"
 
 # profiles.md is read by its rows, so the one rule no row may override has to
 # be the first thing in the file, and the entry skill has to point at it.

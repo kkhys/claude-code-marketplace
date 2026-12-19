@@ -32,8 +32,7 @@ fi
 # check looks past leading spaces and double quotes, which an importer drops
 # before it decides what the cell is.
 clean() {
-  local value first
-  value="$(printf '%s' "$1" | tr '\t\n\r' '   ')"
+  local first value="${1//[$'\t\n\r']/ }"
   first="${value#"${value%%[![:space:]\"]*}"}"
   case "${first}" in
     =* | +* | -* | @*) printf "'%s" "${value}" ;;

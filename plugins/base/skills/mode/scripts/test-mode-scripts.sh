@@ -138,7 +138,7 @@ printf '#!/usr/bin/env bash\nexit 1\n' > "${WORK}/nogh/gh"
 chmod +x "${WORK}/nogh/gh"
 note_path="${WORK}/state2/base-mode/runs/acme-corp-duration-kit-feature-add-thing.md"
 progress() {
-  (cd "${repo}" && PATH="${GH_STUB:-${WORK}/nogh}:/usr/bin:/bin:$(dirname "$(command -v git)"):$(dirname "$(command -v jq)")" \
+  (cd "${repo}" && PATH="${GH_STUB:-${WORK}/nogh}:${PATH}" \
     XDG_STATE_HOME="${WORK}/state2" bash "${TEST_DIR}/progress-note.sh" "$@")
 }
 head_sha="$(git -C "${repo}" rev-parse --short HEAD)"

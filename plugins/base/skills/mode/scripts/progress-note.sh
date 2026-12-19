@@ -77,10 +77,8 @@ url="$(gh pr list --head "${branch}" --state open --json url,isCrossRepository \
 values[5]="PR: ${url:-なし}、head: ${head}"
 
 name="$(basename -- "${note}" .md)"
-tmp="$(mktemp "${note%/*}/.${name}.XXXXXX" 2> /dev/null)" || {
-  mkdir -p "${note%/*}"
-  tmp="$(mktemp "${note%/*}/.${name}.XXXXXX")"
-}
+mkdir -p "${note%/*}"
+tmp="$(mktemp "${note%/*}/.${name}.XXXXXX")"
 trap 'rm -f -- "${tmp}"' EXIT
 
 {
