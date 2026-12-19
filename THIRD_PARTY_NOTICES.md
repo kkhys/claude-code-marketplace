@@ -114,6 +114,7 @@ SOFTWARE.
 - Derived files (modified from the originals):
   - `plugins/base/skills/mode/SKILL.md` — the entry-skill shape (restate the goal and the smallest change first, a table that routes to other skills, an autonomy line) is adapted from `skills/poteto-mode/SKILL.md`; the table, the flow to a draft PR, the stop line and the message rules are this project's own
   - `plugins/base/skills/mode/worker.md` — the rules-for-subagents file read from the first line of a kickoff is adapted from `skills/poteto-mode/worker.md`; the rules themselves are this project's own
+  - `plugins/base/skills/mode/playbooks/opening-a-pr.md` — the playbook-under-the-entry-skill shape and the PR body (`## Why`, `## What changed`, `## Scope`, `## Tradeoffs`, `## Blast Radius`, `## Verification`, under 40 lines, empty headings dropped) are adapted from `skills/poteto-mode/playbooks/opening-a-pr.md`; the branch, commit, title, draft and stack rules are this project's own
 
 ```
 MIT License

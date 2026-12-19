@@ -1,0 +1,80 @@
+# PR を開く
+
+branch、commit、commit の分割、PR の 4 節。頼まれた節だけ行う。
+
+- 「コミットして」：「commit」だけ。PR は作らない。
+- 「コミット分けて」：「commit の分割」だけ。
+- 「PR 作って」：commit していない変更があれば「commit」をしてから「PR」。
+- 通しの依頼（「〜を直して PR まで」）：4 節を順に。
+
+通しの依頼に限り、commit の前に `/simplify` で diff を掃除し、PR を作ったあとに `code-review` スキルで自分の変更を review して、問題と判断した指摘を新しい commit で直す。どちらも、利用できるスキルの一覧にあることを確かめてから呼ぶ。なければその手順を飛ばし、報告に書く。
+
+クラウドのスレッド（`CLAUDE_CODE_REMOTE` が `true`）では、次の 3 つが変わる。
+
+- branch 名はスレッドが決める。「branch」の規約は当てない。
+- `gh pr create` と GraphQL は拒否される。REST で作り（`gh api repos/{owner}/{repo}/pulls -f title=… -f head=… -f base=… -f body=… -F draft=true`）、assignee は別の呼び出しで付ける（`gh api repos/{owner}/{repo}/issues/<number>/assignees -f 'assignees[]=kkhys'`）。
+- スレッドが PR 本文の先頭に入れる行は、そのまま残す。
+
+## branch
+
+1. `git branch --show-current`、`git status --short`、`git diff HEAD --stat` を見る。default branch（`main`、`master`）にいるなら branch を作る。すでに feature branch にいるなら、この節は飛ばす。
+2. 名前は `<type>/<description>`。type は略さずに書く：`feature/`、`fix/`、`refactor/`、`docs/`、`style/`（見た目や整形）、`chore/`（tooling、config、dependencies、CI）。description は英語の kebab-case で、主な意図を 2〜4 語で表す（`feature/add-login-authentication`）。`fix/` は問題そのものを書く（`fix/pagination-off-by-one`）。
+3. 意図が本当にあいまいなら、候補を 2〜3 個出してユーザーに選んでもらう。決まったら `git checkout -b <name>` を実行し、名前と理由を 1 行で伝える。
+
+## commit
+
+commit は意味ごとに細かく作る。頼まれなくてもそうする。実装は確かめられる 1 単位ずつ進め、1 単位が動いたらそこで commit する。1 つの commit は変える理由が 1 つで、できるだけその時点で test が通る。終わったあとに concern が混ざっていたら、「commit の分割」の表で分け直す（push 済みの commit はそのままにする）。
+
+1. `git branch --show-current`、`git status --short`、`git log --oneline -10` を見る。default branch にいるなら、先に「branch」を行う。default branch には commit しない。
+2. 変更が "and" なしで subject 1 行に収まるなら concern は 1 つで、そのまま commit する。収まらないなら「commit の分割」へ進む。
+3. stage はファイルを指定して行う。`.env` のように名前から secret が疑われるファイルは stage せず、ユーザーに伝える。
+4. message は `<type>(<scope>): <description>`。type は主な意図で選ぶ。scope は codebase 内の領域で、直近の log から慣習を読む（この marketplace では plugin 名：`feat(base): …`、`chore(mcp): …`）。省略するのは root の横断的な変更だけ。subject は命令形、小文字、末尾の period なし、50 文字未満。body は、変更が自明でないときに理由を書く。
+
+既定は新しい commit。amend してよいのは、次がすべて成り立つときだけ。
+
+- 直前の commit をまだ push していない（`git status -sb` で確かめる）
+- 変更がその commit の fixup（typo、入れ忘れたファイル）
+- 別の commit にするとノイズになる
+
+review 中は必ず新しい commit にする。修正 1 回につき 1 つ、その回に変えた範囲だけを入れ、通常どおり push する。push 済みの commit を amend すると force-push になり、既存の review comment が行から外れ、レビュアーが指摘の反映を確かめる回ごとの diff も消える。複数の既存 commit の整理は「commit の分割」で行い、ここで手動の rebase はしない。
+
+## commit の分割
+
+concern は意図の単位だ（bug fix、feature、refactoring、dependency の更新）。境界はファイルではなく concern で引く。問いは「レビュアーはこれらを一緒に見たいか、別々に見たいか」だ。
+
+| 変更 | 分け方 |
+| --- | --- |
+| test | 検証する code と同じ commit |
+| 純粋な rename / move | logic の変更より前の、別の commit |
+| dependency の更新と、それに合わせた code | 1 つの commit |
+| 複数の concern に関わるファイル | 主な concern の commit。hunk 単位の stage は、それで足りないときだけ |
+
+1. `git status --short` と `git diff HEAD` を読み、concern ごとにファイルを割り当てた plan を、stage の前に書き出す。順番は依存で決める（使われるものが先）。どの commit を 1 つ `git revert` してもほかが壊れないこと。壊れるなら同じ commit に入れる。
+2. group ごとに、依存の順でファイルを stage し、「commit」の 3 と 4 で commit する。
+3. `git log --oneline origin/main..HEAD` が筋の通った列として読めたら完了。おかしければ `git reset --soft HEAD~N` で分け直す。
+
+## PR
+
+1. `git branch --show-current`、`git status --short`、`git log --oneline -15` を見る。commit していない変更があれば、先に「commit」を行う。commit していない変更も、base branch にない commit もなければ、出すものがないと伝えて止まる。
+2. base branch を決める。会話で指定された branch、現在の branch の作成元、既定の `main` の順。
+3. stack にするかを下の基準で決める。既定は 1 つの PR。
+4. `git push -u origin HEAD` のあと、`gh pr create --draft --assignee kkhys --base <base> --title <title> --body <body>` を実行する。どの PR も draft で始める。
+5. 返ってきた PR の URL を、ユーザーがそのまま開ける形で表示する。
+
+title は `[base-branch] type: description`。角括弧に base branch 名、続けて Conventional Commits の type と、小文字の英語の description（`[develop] fix: resolve null pointer in login handler`）。body が何語でも title は英語にする。複数の type にまたがる変更は、この順で先に当てはまるものを選ぶ：feat > fix > perf > refactor > test > docs > style > ci > build > chore。body の言語は repository に従う。PR template があればその言語、なければ直近の merge 済み PR の言語（`gh pr list --state merged --limit 5 --json body --jq '.[].body'`）、履歴がなければ英語。
+
+body は、repository に PR template（`.github/pull_request_template.md` などの標準の場所）があれば、その構造に従い、実際の変更で各 section を埋める。複数あるなら既定の `pull_request_template.md`、それがなければ名前が変更の種類に最も合うものを選び、どれを選んだかを伝える。template がなければ、次の `##` 見出しをこの順に並べ、全体を 40 行以内にする。書くことのない見出しは落とす。
+
+- `## Why`：依頼の目的から書き始める
+- `## What changed`
+- `## Scope`
+- `## Tradeoffs`：レビュアーが聞きそうな、採らなかった案だけ
+- `## Blast Radius`
+- `## Verification`：実行したコマンドと、その結果
+
+stack は、適切なら頼まれなくても選ぶ。400 行は初期値だ。
+
+- stack にする：順番に merge でき、それぞれ単独で review と検証ができる単位が 2 つ以上ある（下準備の整理、振る舞いの変更、後片づけ）。機械的な変更（名前の変更、移動）と中身の変更が混ざる。型や API や DB の変更と、それを使う側の変更がある。まだ merge されていない自分の PR の続きを作る。
+- 1 つの PR にする：差分が 400 行未満で関心が 1 つ。切り分けると途中の層だけでは CI が通らない。互いに依存しない変更（stack ではなく別々の PR にする）。急ぎの修正。
+
+stack にするときは `base:creating-stacked-pr` に従う。各層は単独で CI が green になり、自分の `## Verification` を持つ。層は 2 つから 4 つを目安にする。`gh stack` が入っていなければ 1 つの PR にして、そう報告する。
