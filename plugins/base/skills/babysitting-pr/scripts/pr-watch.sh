@@ -44,6 +44,7 @@ settle_secs=2
 retry_budget=3
 copilot_cap=5
 copilot_stall=900
+copilot_effort=""
 checks_grace=120
 log_lines=80
 state_file=""
@@ -81,6 +82,9 @@ Options:
   --copilot-cap <n>         Max Copilot review rounds per PR (default: 5).
   --copilot-stall <secs>    Flag a Copilot request that produced no review after
                             this long as a blocker (default: 900).
+  --copilot-effort <level>  Review effort for --request-copilot-review (adaptive,
+                            lite, balanced, max). Without it, or when the level
+                            is refused, the request uses the default effort.
   --log-lines <n>           Log tail length for --failed-logs (default: 80).
   --state-file <path>       Override the state file location.
   -h, --help                Show this help.
@@ -111,6 +115,7 @@ parse_args() {
       --retry-budget) retry_budget="${2:?--retry-budget requires a value}"; shift 2 ;;
       --copilot-cap) copilot_cap="${2:?--copilot-cap requires a value}"; shift 2 ;;
       --copilot-stall) copilot_stall="${2:?--copilot-stall requires a value}"; shift 2 ;;
+      --copilot-effort) copilot_effort="${2:?--copilot-effort requires a value}"; shift 2 ;;
       --log-lines) log_lines="${2:?--log-lines requires a value}"; shift 2 ;;
       --state-file) state_file="${2:?--state-file requires a value}"; shift 2 ;;
       -h | --help) usage; exit 0 ;;
@@ -527,6 +532,24 @@ action_retry_failed() {
       retries_used: $used, retry_budget: $budget}'
 }
 
+# `gh pr edit --add-reviewer` cannot choose an effort; the REST endpoint can.
+# A refused effort (a level the repository does not offer, an endpoint the host
+# lacks) must not cost the review, so the request falls back to the plain one.
+# Prints the effort that was applied, empty for the default.
+request_copilot_review() {
+  local refusal
+  if [[ -n "${copilot_effort}" ]]; then
+    if refusal="$(gh api --method POST "repos/${owner}/${repo}/pulls/${pr_number}/copilot-code-review" \
+      -f review_effort="${copilot_effort}" 2>&1 > /dev/null)"; then
+      printf '%s' "${copilot_effort}"
+      return 0
+    fi
+    printf 'Notice: Copilot review effort %s was refused (%s); requesting with the default effort.\n' \
+      "${copilot_effort}" "$(head -n 1 <<< "${refusal}")" >&2
+  fi
+  gh pr edit "${pr_number}" --repo "${owner}/${repo}" --add-reviewer "@copilot" > /dev/null
+}
+
 action_request_copilot_review() {
   local gh_version snapshot head_sha rounds result
   gh_version="$(gh --version | head -n 1 | awk '{print $3}')"
@@ -543,16 +566,18 @@ action_request_copilot_review() {
       "${rounds}" "${copilot_cap}" >&2
     exit 3
   fi
-  if ! result="$(gh pr edit "${pr_number}" --repo "${owner}/${repo}" --add-reviewer "@copilot" 2>&1)"; then
-    printf 'Error: could not request a Copilot review.\n%s\n' "${result}" >&2
+  if ! result="$(request_copilot_review)"; then
+    printf 'Error: could not request a Copilot review.\n' >&2
     exit 4
   fi
   save_state "${snapshot}" 0 1
   jq -n \
     --arg head "${head_sha}" \
+    --arg effort "${result}" \
     --argjson rounds "$((rounds + 1))" \
     --argjson cap "${copilot_cap}" \
-    '{action: "request_copilot_review", head_sha: $head, rounds_used: $rounds, rounds_cap: $cap}'
+    '{action: "request_copilot_review", head_sha: $head, rounds_used: $rounds, rounds_cap: $cap,
+      effort: (if $effort == "" then null else $effort end)}'
 }
 
 # Actions logs stamp every line with an ISO timestamp and end with ~20 lines of

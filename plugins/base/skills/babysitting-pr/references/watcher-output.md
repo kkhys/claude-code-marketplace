@@ -72,7 +72,7 @@ REST は action にだけ使う。
 | run の失敗した job | `gh api repos/{o}/{r}/actions/runs/{run_id}/jobs` |
 | job 1 つの log（plain text） | `gh api repos/{o}/{r}/actions/jobs/{job_id}/logs` |
 | 失敗した job だけ rerun | `gh run rerun {run_id} --failed` |
-| Copilot review の依頼 | `gh pr edit {n} --add-reviewer "@copilot"` |
+| Copilot review の依頼 | `gh pr edit {n} --add-reviewer "@copilot"`。`--copilot-effort <level>` を付けたときは `gh api --method POST repos/{o}/{r}/pulls/{n}/copilot-code-review -f review_effort=<level>` で、拒否されたら前者に戻る |
 
 `gh pr edit --add-reviewer` は、新しいレビュアーを足すだけでなく、既存のレビュアーへの再依頼もする。CLI から Copilot loop を回せるのはこのためだ。`gh` 2.88.0 以上が要る。スクリプトが確かめ、足りなければ分かりやすい message で失敗する。
 
