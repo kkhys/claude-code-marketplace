@@ -150,11 +150,22 @@ run_hook "${repo}" "FAKE_GH_MERGED_HEADS=${tip}" > /dev/null
 check 'a squash merge is invisible until the remote-tracking ref is pruned' \
   'feat/squash main' "$(branches "${repo}")"
 git -C "${repo}" fetch -q --prune origin
+note="$(run_file "${repo}" note feat/squash)"
 out="$(run_hook "${repo}" "FAKE_GH_MERGED_HEADS=${tip}")"
-check 'a pruned upstream whose tip headed a merged PR is deleted' \
-  'main' "$(branches "${repo}")"
+check 'a pruned upstream whose tip headed a merged PR is deleted, with its note' \
+  'main no' "$(branches "${repo}") $(exists "${note}")"
 check 'the gone signal is named in the report' \
   '{"systemMessage": "Deleted merged local branches: feat/squash (gone)"}' "${out}"
+
+# Ancestry also matches a branch that never got a commit: work that was paused
+# with its changes in a stash. The branch goes as before; its note is the way
+# back, and nothing shows that any work landed.
+repo="$(new_repo paused)"
+git -C "${repo}" branch feat/paused main
+note="$(run_file "${repo}" note feat/paused)"
+run_hook "${repo}" > /dev/null
+check 'a branch that was never pushed keeps its note when it is deleted' \
+  'main yes' "$(branches "${repo}") $(exists "${note}")"
 
 # Same squash, but a commit was added locally after the push: deleting the
 # branch would lose it, so the hook keeps it and says so.
@@ -168,9 +179,10 @@ git -C "${repo}" checkout -q feat/late
 commit "${repo}" feat/late-extra
 git -C "${repo}" checkout -q main
 git -C "${repo}" fetch -q --prune origin
+note="$(run_file "${repo}" note feat/late)"
 out="$(run_hook "${repo}" "FAKE_GH_MERGED_HEADS=${pushed}")"
-check 'a gone branch with commits after the merged head survives' \
-  'feat/late main' "$(branches "${repo}")"
+check 'a gone branch with commits after the merged head survives, with its note' \
+  'feat/late main yes' "$(branches "${repo}") $(exists "${note}")"
 check 'the kept branch is reported so the user can decide' \
   '{"systemMessage": "Kept, upstream gone but not the head of a merged PR: feat/late"}' "${out}"
 

@@ -121,8 +121,9 @@ landed_reason() {
 # worktree path lands in its column.
 candidates=()
 reasons=()
+upstreams=()
 stale=()
-while IFS=: read -r branch track worktree; do
+while IFS=: read -r branch upstream track worktree; do
   if [[ -z "${branch}" || -n "${worktree}" || "${branch}" == "${current_branch}" ]]; then
     continue
   fi
@@ -137,7 +138,8 @@ while IFS=: read -r branch track worktree; do
   fi
   candidates+=("${branch}")
   reasons+=("${reason}")
-done < <(git for-each-ref refs/heads --format='%(refname:short):%(upstream:track):%(worktreepath)')
+  upstreams+=("${upstream}")
+done < <(git for-each-ref refs/heads --format='%(refname:short):%(upstream:short):%(upstream:track):%(worktreepath)')
 
 if [[ ${#candidates[@]} -eq 0 && ${#stale[@]} -eq 0 ]]; then
   log "No merged branches to clean up"
@@ -155,8 +157,13 @@ for ((i = 0; i < ${#candidates[@]}; i++)); do
   if out="$(git branch -D "${branch}" 2>&1)"; then
     deleted+=("${branch} (${reason})")
     log "Deleted ${branch} (${reason})"
-    bash "${PROGRESS_NOTE}" --clear --branch "${branch}" > /dev/null 2>&1 \
-      || log "Could not clear the progress note of ${branch}"
+    # Ancestry also matches a branch that never got a commit, work paused with
+    # its changes in a stash for one, and its note is the way back. A branch
+    # that was pushed, or whose tip headed a merged PR, has landed.
+    if [[ "${reason}" == gone || -n "${upstreams[$i]}" ]]; then
+      out="$(bash "${PROGRESS_NOTE}" --clear --branch "${branch}" 2>&1)" \
+        || log "Could not clear the progress note of ${branch}: ${out}"
+    fi
   else
     failed+=("${branch}")
     log "Failed to delete ${branch}: ${out}"
