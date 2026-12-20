@@ -13,6 +13,7 @@ set -euo pipefail
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly TEST_DIR
 readonly SCRIPT="${TEST_DIR}/cleanup-merged-branches.sh"
+readonly RUN_PATHS="${TEST_DIR}/../skills/mode/scripts/run-paths.sh"
 
 # Isolate from the developer's git config: commit signing, fetch.prune, aliases.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -23,6 +24,8 @@ unset CLAUDE_PROJECT_DIR
 WORK="$(mktemp -d)"
 readonly WORK
 trap 'rm -rf "${WORK}"' EXIT
+
+export XDG_STATE_HOME="${WORK}/state"
 
 # gh is stubbed: FAKE_GH_MERGED_HEADS lists the head SHAs it reports for
 # merged PRs, FAKE_GH_FAIL makes it fail like an offline or non-GitHub repo.
@@ -83,6 +86,18 @@ branches() {
   git -C "$1" for-each-ref refs/heads --format='%(refname:short)' | sort | xargs
 }
 
+run_file() {
+  local dir="$1" kind="$2" branch="$3" file
+  file="$(cd "${dir}" && bash "${RUN_PATHS}" "${kind}" "${branch}")"
+  mkdir -p "${file%/*}"
+  echo kept > "${file}"
+  echo "${file}"
+}
+
+exists() {
+  [[ -e "$1" ]] && echo yes || echo no
+}
+
 # run_hook <dir> [VAR=value ...]
 run_hook() {
   local dir="$1"
@@ -93,11 +108,18 @@ run_hook() {
 repo="$(new_repo merge-commit)"
 feature "${repo}" feat/a
 git -C "${repo}" merge -q --no-ff -m 'merge a' feat/a
+note="$(run_file "${repo}" note feat/a)"
+decisions="$(run_file "${repo}" log feat/a)"
+main_note="$(run_file "${repo}" note main)"
 out="$(run_hook "${repo}")"
 check 'a branch landed by merge commit is deleted' \
   'main' "$(branches "${repo}")"
 check 'the deletion is reported through systemMessage' \
   '{"systemMessage": "Deleted merged local branches: feat/a (merged)"}' "${out}"
+check 'the progress note of a deleted branch goes with it' \
+  'no' "$(exists "${note}")"
+check 'its decision log and the notes of other branches stay' \
+  'yes yes' "$(exists "${decisions}") $(exists "${main_note}")"
 
 repo="$(new_repo nothing)"
 check 'nothing to delete prints nothing' \
@@ -108,9 +130,12 @@ feature "${repo}" feat/pushed
 git -C "${repo}" checkout -q -b feat/local main
 commit "${repo}" feat/local
 git -C "${repo}" checkout -q main
+note="$(run_file "${repo}" note feat/local)"
 run_hook "${repo}" > /dev/null
 check 'unmerged branches survive, with or without an upstream' \
   'feat/local feat/pushed main' "$(branches "${repo}")"
+check 'the progress note of a kept branch stays' \
+  'yes' "$(exists "${note}")"
 
 # Squash: main gets a different commit and GitHub deletes the branch on the
 # server, which leaves the local remote-tracking ref in place until a prune.
@@ -125,11 +150,22 @@ run_hook "${repo}" "FAKE_GH_MERGED_HEADS=${tip}" > /dev/null
 check 'a squash merge is invisible until the remote-tracking ref is pruned' \
   'feat/squash main' "$(branches "${repo}")"
 git -C "${repo}" fetch -q --prune origin
+note="$(run_file "${repo}" note feat/squash)"
 out="$(run_hook "${repo}" "FAKE_GH_MERGED_HEADS=${tip}")"
-check 'a pruned upstream whose tip headed a merged PR is deleted' \
-  'main' "$(branches "${repo}")"
+check 'a pruned upstream whose tip headed a merged PR is deleted, with its note' \
+  'main no' "$(branches "${repo}") $(exists "${note}")"
 check 'the gone signal is named in the report' \
   '{"systemMessage": "Deleted merged local branches: feat/squash (gone)"}' "${out}"
+
+# Ancestry also matches a branch that never got a commit: work that was paused
+# with its changes in a stash. The branch goes as before; its note is the way
+# back, and nothing shows that any work landed.
+repo="$(new_repo paused)"
+git -C "${repo}" branch feat/paused main
+note="$(run_file "${repo}" note feat/paused)"
+run_hook "${repo}" > /dev/null
+check 'a branch that was never pushed keeps its note when it is deleted' \
+  'main yes' "$(branches "${repo}") $(exists "${note}")"
 
 # Same squash, but a commit was added locally after the push: deleting the
 # branch would lose it, so the hook keeps it and says so.
@@ -143,9 +179,10 @@ git -C "${repo}" checkout -q feat/late
 commit "${repo}" feat/late-extra
 git -C "${repo}" checkout -q main
 git -C "${repo}" fetch -q --prune origin
+note="$(run_file "${repo}" note feat/late)"
 out="$(run_hook "${repo}" "FAKE_GH_MERGED_HEADS=${pushed}")"
-check 'a gone branch with commits after the merged head survives' \
-  'feat/late main' "$(branches "${repo}")"
+check 'a gone branch with commits after the merged head survives, with its note' \
+  'feat/late main yes' "$(branches "${repo}") $(exists "${note}")"
 check 'the kept branch is reported so the user can decide' \
   '{"systemMessage": "Kept, upstream gone but not the head of a merged PR: feat/late"}' "${out}"
 
@@ -188,9 +225,23 @@ repo="$(new_repo worktree)"
 feature "${repo}" feat/wt
 git -C "${repo}" merge -q --no-ff -m 'merge wt' feat/wt
 git -C "${repo}" worktree add -q "${WORK}/worktree-checkout" feat/wt
-run_hook "${repo}" > /dev/null
+note="$(run_file "${repo}" note feat/wt)"
+out="$(run_hook "${repo}")"
 check 'a branch checked out in a worktree survives' \
   'feat/wt main' "$(branches "${repo}")"
+check 'it is not reported as a failed deletion, and keeps its note' \
+  '|yes' "${out}|$(exists "${note}")"
+
+repo="$(new_repo worktree-gone)"
+feature "${repo}" feat/wt-gone
+git -C "${repo}" merge -q --squash feat/wt-gone > /dev/null
+git -C "${repo}" commit -q -m 'squash'
+git -C "${repo}.git" branch -D feat/wt-gone > /dev/null
+git -C "${repo}" fetch -q --prune origin
+git -C "${repo}" worktree add -q "${WORK}/worktree-gone-checkout" feat/wt-gone
+out="$(run_hook "${repo}" "FAKE_GH_MERGED_HEADS=$(git -C "${repo}" rev-parse feat/wt-gone)")"
+check 'a gone branch checked out in a worktree survives without a report' \
+  'feat/wt-gone main|' "$(branches "${repo}")|${out}"
 
 repo="$(new_repo project-dir)"
 feature "${repo}" feat/pd
