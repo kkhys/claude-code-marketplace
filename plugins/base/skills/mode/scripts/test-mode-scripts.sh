@@ -469,6 +469,14 @@ check 'a badge line that carries anything else is refused' \
 printf '> Claude Code が作成しました。\n\n## Summary\n' > "${art}/files/former.md"
 check 'a body that opens with the former line is refused, and the refusal names the line to put there' \
   '1 nothing 1' "$(outcome verification "${art}/files/former.md") $(grep -cF "make the first line: ${ATTRIBUTION_BADGE}" "${WORK}/stderr" || true)"
+printf '\n%s\n\n## Summary\n' "${ATTRIBUTION_BADGE}" > "${art}/files/late.md"
+check 'a badge below the first line is refused' '1 nothing' "$(outcome verification "${art}/files/late.md")"
+printf '%s\n\n## Summary\n' "${ATTRIBUTION_BADGE/8250df/2ea44f}" > "${art}/files/colour.md"
+check 'a badge of another colour is refused' '1 nothing' "$(outcome verification "${art}/files/colour.md")"
+printf '%s\n\n## Summary\n' "${ATTRIBUTION_BADGE//generated/approved}" > "${art}/files/verdict.md"
+check 'a badge of another verdict is refused' '1 nothing' "$(outcome verification "${art}/files/verdict.md")"
+printf '%s\n  \n## Summary\n' "${ATTRIBUTION_BADGE}" > "${art}/files/spaces.md"
+check 'a second line of spaces is not a blank line' '1 nothing' "$(outcome verification "${art}/files/spaces.md")"
 check 'an attachment the body does not reference is refused' \
   '1 nothing' "$(outcome verification "${art}/files/verification.md" --attach "${art}/files/qa.mp4")"
 printf 'png' > "${art}/elsewhere.png"
@@ -479,7 +487,7 @@ check 'a short commit is refused' \
   '1 nothing' "$(outcome verification "${art}/files/verification.md" --commit 1111111)"
 
 printf '<!doctype html><body>%s<h1>x</h1></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/ui-diff.html"
-publish "${PR_URL}" ui-diff "${art}/files/ui-diff.html" > /dev/null
+publish "${PR_URL}" ui-diff "${art}/files/ui-diff.html" > /dev/null 2>&1 || true
 check 'an .html body is published as embedded_html' \
   '1' "$(grep -c -- '--name ui-diff --type embedded_html' "${art}/publish.args")"
 reset_artifacts
@@ -503,6 +511,12 @@ check 'an HTML body without the chip is refused' '1 nothing' "$(outcome ui-diff 
 printf '<!doctype html><body><p>Claude Code が作成しました。</p><h1>x</h1></body>\n' > "${art}/files/former.html"
 check 'a page that still shows the former line is refused, and the refusal names the element to put there' \
   '1 nothing 1' "$(outcome ui-diff "${art}/files/former.html") $(grep -cF "make it the first element of the body: ${ATTRIBUTION_CHIP}" "${WORK}/stderr" || true)"
+printf '<!doctype html><body>%s<h1>x</h1></body>\n' "${ATTRIBUTION_CHIP/8250df/2ea44f}" > "${art}/files/recoloured.html"
+check 'a chip of another colour is refused' '1 nothing' "$(outcome ui-diff "${art}/files/recoloured.html")"
+printf '<!doctype html><body><p><img alt="Claude Code generated" src="https://img.shields.io/badge/Claude_Code-generated-8250df?style=flat-square"></p></body>\n' > "${art}/files/fetched.html"
+check 'a page that fetches the badge image in place of the chip is refused' '1 nothing' "$(outcome ui-diff "${art}/files/fetched.html")"
+printf '<!doctype html><body><h1>x</h1></body>\n' > "${art}/files/unsigned.htm"
+check 'an .htm body without the chip is refused too' '1 nothing' "$(outcome ui-diff "${art}/files/unsigned.htm")"
 readonly SKILLS_DIR="${TEST_DIR}/../.."
 readonly TEMPLATES="${TEST_DIR}/../artifact-templates.md"
 holds_line() {
@@ -514,6 +528,14 @@ check 'the ui-diff page opens its body with that chip' \
   "${ATTRIBUTION_CHIP}" "$(grep -A 1 '^<body>' "${SKILLS_DIR}/pr-qa/references/ui-diff.html" | tail -n 1)"
 check 'no document shows a badge or a chip that the script would refuse' \
   '' "$(grep -rhE --include='*.md' --include='*.html' 'badge/Claude_Code-generated|>generated</span>' "${SKILLS_DIR}" | grep -vF -e "${ATTRIBUTION_BADGE}" -e "${ATTRIBUTION_CHIP}" || true)"
+check 'every badge line in a document is followed by a blank line' '' \
+  "$(awk -v badge="${ATTRIBUTION_BADGE}" 'previous == badge && $0 != "" { print FILENAME ":" FNR } { previous = $0 }' "${TEMPLATES}" "${SKILLS_DIR}/illustrate/SKILL.md")"
+check 'every Markdown template opens with the badge' '' \
+  "$(grep -A 1 -E '^`+markdown$' "${TEMPLATES}" | grep -vE '^(`+markdown|--)$' | grep -vFx -- "${ATTRIBUTION_BADGE}" || true)"
+check 'illustrate shows the chip and the badge line that the script accepts' 'yes yes' \
+  "$(grep -qF -- "${ATTRIBUTION_CHIP}" "${SKILLS_DIR}/illustrate/SKILL.md" && echo yes || echo no) $(holds_line "${ATTRIBUTION_BADGE}" "${SKILLS_DIR}/illustrate/SKILL.md")"
+check 'no document still shows the former line' '' \
+  "$(grep -rlF --include='*.md' --include='*.html' 'Claude Code が作成しました' "${SKILLS_DIR}" || true)"
 stored ui-diff viewer "${HEAD_SHA}" generic 'x' > "${art}/list.json"
 check 'a type that differs from the published one is refused, because a type cannot change' \
   '1 nothing' "$(outcome ui-diff "${art}/files/ui-diff.html")"
