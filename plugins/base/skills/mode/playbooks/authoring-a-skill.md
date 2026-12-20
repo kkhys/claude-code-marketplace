@@ -7,6 +7,7 @@
 1. 書く。セッションのスキル一覧に公式の `skill-creator` があれば、Skill tool で呼んで書く。なければ https://code.claude.com/docs/en/skills の形式に従う。Claude Code に固有の事実（frontmatter の効き方、置き換え、fork と background）は `references/skill-mechanics.md` にある。
 2. 確かめる。frontmatter に `name` と `description` がある。参照するファイルが存在する。スキル同士の相対パスが解決する。plugin の中の文書なら、`claude plugin validate` が marketplace と plugin（この marketplace では `plugins/base`）の両方で `--strict` で通る。
 3. 構造を変えたとき（発火の言葉、手順の順番、分け方）は、発火すべき依頼と発火すべきでない依頼で試す。plugin に `evals/` があればそこにケースを足して `claude plugin eval` で走らせ、なければ新しいセッション（`claude -p`）で試す。言い回しだけの変更なら飛ばす。
+   - model を走らせる確認（`claude plugin eval`、`claude -p`）は、直しのたびに走らせ直さず、`simplify` と review の直しを入れ終えた head で 1 回行う。`claude -p` は `bash <入口のスキルのディレクトリ>/scripts/headless-run.sh run` で起動する。`headless-run.sh status <出力のディレクトリ>` が `stale` と出す結果は、今の head の確認に数えない。
 4. `playbooks/opening-a-pr.md` を通す。
 
 迷ったら消す。判断を変える文だけを残す。することを書き、理由は省く。理由は、ないと決まりが分かりにくいときだけ書く。調子は範囲に合わせる。型、README、設定のように構造の側にある事実は、書き写さずにそこを指す（`principles/encode-lessons-in-structure.md`）。ほかのスキルや手順書はパスで指し、中身を繰り返さない。何度も出るのに書かれていない流れは、新しい手順書として提案する。
