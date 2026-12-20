@@ -375,11 +375,11 @@ check 'shipping.md reports a missing condition and does not fill it in' \
 check 'shipping.md uses a verdict that is already there for the head' \
   '1' "$(grep -c "^5\. .*${tick}## Verifier${tick} に、今の head での判定がすでにあれば、それを使い、起動しない。" "${SHIPPING}")"
 check 'a verifier the session has not registered is a missing condition, not a role to fill in' \
-  '1' "$(grep -c "^5\. .*${tick}base:verifier${tick} が Agent tool に登録されていない.*ほかの agent や自分の確認で代えず、検証役の行を欠けとして報告し、次の一手に、base の plugin の更新" "${SHIPPING}")"
+  '1' "$(grep -c "^5\. .*${tick}base:verifier${tick} が Agent tool に登録されていない（起動が ${tick}Agent type not found${tick} で落ちる）ときは、ほかの agent や自分の確認で代えず、検証役の行を欠けとして報告し、次の一手に、base の plugin の更新（${tick}claude plugin update${tick}）とセッションの開き直しを書く。" "${SHIPPING}")"
 check 'a request that ends at a draft PR stops before ready even when every condition holds' \
-  '1' "$(grep -c '^7\. 依頼が、PR を draft のまま残して終わるもの（入口の「依頼の形で終わる場所が変わる」）なら、すべて満たされていても ready にも merge にもせず、' "${SHIPPING}")"
+  '1' "$(grep -c '^7\. 依頼が、PR を draft のまま残して終わるもの（入口の「依頼の形で終わる場所が変わる」）なら、すべて満たされていても ready にも merge にもせず、条件ごとの結果と判定を報告して終える。それ以外で、すべて満たされたら、次を 1 つずつ単独で実行する。' "${SHIPPING}")"
 check 'the entry skill takes such a request through the conditions and the verifier, and no further' \
-  '1' "$(grep -c "依頼の形で終わる場所が変わる。.*「draft PR を作って」のように draft PR で終わる依頼は、見張りのあと ${tick}playbooks/shipping.md${tick} の条件の確認と検証役まで行い、ready と merge はしない。$" "${REAL_SKILL_DIR}/SKILL.md")"
+  '1' "$(grep -c "依頼の形で終わる場所が変わる。.*「PR は不要」と言われたら、commit で止まる。「〜を直して draft PR を作って」のように、code を変える依頼が draft PR で終わるときは、見張りのあと ${tick}playbooks/shipping.md${tick} の条件の確認と検証役まで行い、ready と merge はしない。$" "${REAL_SKILL_DIR}/SKILL.md")"
 check 'the entry skill sends a merge to the owner check before profiles.md' \
   '1' "$(grep -c "^- owner：.*merge だけは、${tick}profiles.md${tick} より先に ${tick}playbooks/shipping.md${tick} の 1 で owner を確かめる。$" "${REAL_SKILL_DIR}/SKILL.md")"
 check 'shipping.md does not merge a repository without checks' \

@@ -82,7 +82,7 @@ disable-model-invocation: true
 - `playbooks/technical-writing.md`：docs、RFC、README を書く、review する。agent 向けの文書を点検して減らす
 - `playbooks/sharpen.md`：依頼を研いでほしい、専門の語を教えてほしい
 
-どれにも合わない小さな作業は、言い直した目的と検証の方法を先に書いてから進む。bug-fix、feature、refactoring、perf-issue のように code を変える手順書は、draft PR、見張り、`playbooks/shipping.md`、reflect まで止まらずに進む。依頼の形で終わる場所が変わる。「コミットして」のように 1 段だけの依頼は、その段だけして止まる。「PR は不要」と言われたら、commit で止まる。「draft PR を作って」のように draft PR で終わる依頼は、見張りのあと `playbooks/shipping.md` の条件の確認と検証役まで行い、ready と merge はしない。
+どれにも合わない小さな作業は、言い直した目的と検証の方法を先に書いてから進む。bug-fix、feature、refactoring、perf-issue のように code を変える手順書は、draft PR、見張り、`playbooks/shipping.md`、reflect まで止まらずに進む。依頼の形で終わる場所が変わる。「コミットして」のように 1 段だけの依頼は、その段だけして止まる。「PR は不要」と言われたら、commit で止まる。「〜を直して draft PR を作って」のように、code を変える依頼が draft PR で終わるときは、見張りのあと `playbooks/shipping.md` の条件の確認と検証役まで行い、ready と merge はしない。
 
 ## 道具
 
