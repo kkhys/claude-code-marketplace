@@ -126,7 +126,7 @@ stack にするときは `playbooks/stacking.md` に従う。各層は単独で 
 
 1. 文言だけ、文書だけの変更なら、review を省いて終わる。省いたことを報告に書く。
 2. それ以外は、`code-review` スキルを Skill tool で 1 回呼び、問題と判断した指摘を新しい commit で直す。認証、権限、秘密情報に触る変更なら `security-review` スキルも呼ぶ。
-3. `pr-review-toolkit` が入っているときだけ、補助の agent を出す。エラー処理を変えたら `silent-failure-hunter`、テストを変えたら `pr-test-analyzer`、型を足したら `type-design-analyzer`。入っていなければ飛ばす。
+3. `pr-review-toolkit` が入っているときだけ、補助の agent を出す。エラー処理を変えたら `silent-failure-hunter`、テストを変えたら `pr-test-analyzer`（対象の写しを 1 か所壊して test が落ちるかを見るやり方と、すでに試した壊し方の一覧を渡す）、型を足したら `type-design-analyzer`。入っていなければ飛ばす。
 4. 危ない変更（認証、お金、DB の migration、並行処理、公開 API、データの削除）、400 行を超える変更、`profiles.md` の「コードを外部の CLI に送る」が「送ってよい」の repository、のどれかなら、続けて `playbooks/review-panel.md` を行う。誰に頼むかは、その表が決める。残った指摘は、新しい commit で直す。
 
 完了の条件は、2 から 4 の指摘がどれも、直したか、直さない理由を報告に書いたかのどちらかになっていること。直しの push で振る舞いが変わったら、「証拠」のとおりに確かめ直し、新しい head の SHA で証拠を出し直す。ブラウザで確かめた変更なら、`base:qa-recorder` を新しく起動する。本文の結果の文も、確かめ直した結果に合わせる。
