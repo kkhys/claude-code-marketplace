@@ -5,8 +5,8 @@ set -euo pipefail
 # from the user's own state, and say which head of the plugin it checked.
 #
 # Usage: headless-run.sh run --dir <directory> --out <directory> --prompt-file <file>
-#                            [--plugin-dir <directory>] [--gh-handler <executable> | --gh-real]
-#                            [--tool <name>]... [--timeout <seconds>] [-- <claude argument>...]
+#                            [--plugin-dir <directory>] [--gh-handler <executable>] [--tool <name>]...
+#                            [--timeout <seconds>] [-- <claude argument>...]
 #        headless-run.sh status <out directory>...
 #
 # run starts the session in --dir with the prompt on stdin and writes into
@@ -14,7 +14,7 @@ set -euo pipefail
 #   stream.jsonl  the session's stream-json output
 #   stderr.log    its stderr
 #   gh-calls.log  one line per gh call the session made, shell-quoted
-#   summary       head=<SHA the plugin was at>, ended=result|timeout|exited
+#   summary       plugin=<its directory>, head=<SHA it was at>, ended=result|timeout|exited
 #   state/ tmp/   the session's XDG_STATE_HOME and TMPDIR, so its progress
 #                 notes, reflect lines and watcher state never reach the
 #                 user's, or another run's
@@ -23,7 +23,7 @@ set -euo pipefail
 #                 else the caller has installed is visible, the real gh and
 #                 other agents' CLIs included
 # The gh stub records a call and fails. --gh-handler passes the call on to an
-# executable that answers it; --gh-real passes it on to the real gh.
+# executable that answers it: a fixture, or "$(command -v gh)" for the real gh.
 # The plugin is the one this script lives in unless --plugin-dir names another
 # (a variant, or the control checkout).
 #
@@ -47,7 +47,7 @@ readonly SCRIPT_DIR
 
 usage() {
   printf '%s\n' \
-    'usage: headless-run.sh run --dir D --out D --prompt-file F [--plugin-dir D] [--gh-handler X | --gh-real] [--tool NAME]... [--timeout SECONDS] [-- CLAUDE_ARGUMENT...]' \
+    'usage: headless-run.sh run --dir D --out D --prompt-file F [--plugin-dir D] [--gh-handler X] [--tool NAME]... [--timeout SECONDS] [-- CLAUDE_ARGUMENT...]' \
     '       headless-run.sh status OUT...' >&2
   exit 1
 }
@@ -83,13 +83,12 @@ summary_value() {
   sed -n "s/^$2=//p" "$1/summary" 2> /dev/null | head -n 1
 }
 
-# Prints the status line of one out directory; fails when it is stale.
 status_line() {
   local out="$1" plugin recorded ended state=stale
   plugin="$(summary_value "${out}" plugin)"
   recorded="$(summary_value "${out}" head)"
   ended="$(summary_value "${out}" ended)"
-  if [[ -n "${recorded}" && "${recorded}" != *-dirty && -d "${plugin}" \
+  if [[ "${recorded}" != *-dirty && -d "${plugin}" \
     && "$(plugin_head "${plugin}")" == "${recorded}" ]]; then
     state=current
   fi
@@ -108,7 +107,7 @@ descendants() {
 stop_tree() {
   local pid="$1" target targets=() waited=0
   while IFS= read -r target; do
-    [[ -z "${target}" ]] || targets+=("${target}")
+    targets+=("${target}")
   done < <(descendants "${pid}")
   targets+=("${pid}")
   kill -TERM "${targets[@]}" 2> /dev/null || true
@@ -123,14 +122,11 @@ run() {
   local dir="" out="" prompt="" plugin="${SCRIPT_DIR}/../../.." gh_target="" timeout="${DEFAULT_TIMEOUT}"
   local tools=("${DEFAULT_TOOLS[@]}") claude_args=()
   while (($# > 0)); do
-    case "$1" in
-      --) shift; claude_args=("$@"); break ;;
-      --gh-real)
-        gh_target="$(command -v gh)" || die 'no gh on PATH for --gh-real'
-        shift
-        continue
-        ;;
-    esac
+    if [[ "$1" == -- ]]; then
+      shift
+      claude_args=("$@")
+      break
+    fi
     (($# >= 2)) || usage
     case "$1" in
       --dir) dir="$2" ;;
@@ -178,7 +174,7 @@ exit 1
 EOF
   chmod +x "${out}/bin/gh"
   for tool in "${tools[@]}"; do
-    [[ "${tool}" != gh ]] || die 'gh is always the stub; use --gh-real or --gh-handler'
+    [[ "${tool}" != gh ]] || die 'gh is always the stub; pass the real one to --gh-handler'
     path="$(command -v "${tool}")" || die "no ${tool} on PATH"
     ln -s "${path}" "${out}/bin/${tool}"
   done
@@ -196,15 +192,9 @@ EOF
   disown "${pid}"
   trap 'stop_tree "${pid}"' EXIT
 
-  while kill -0 "${pid}" 2> /dev/null; do
-    if has_result "${out}"; then
-      break
-    fi
-    if ((SECONDS >= deadline)); then
-      ended=timeout
-      break
-    fi
-    sleep 1
+  while kill -0 "${pid}" 2> /dev/null && ! has_result "${out}"; do
+    ((SECONDS < deadline)) || { ended=timeout; break; }
+    sleep 0.5
   done
   stop_tree "${pid}"
   trap - EXIT

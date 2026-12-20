@@ -632,8 +632,8 @@ check 'a session that never answers is stopped at the timeout, exit 2' \
 check 'a result event quoted inside another event does not count' \
   "current	timeout	${plug_head}	${hl}/out3 stopped" "$(cat "${WORK}/stdout") $(stopped "$(seen pid)")"
 
-check '--gh-real, --tool and --plugin-dir are accepted together' \
-  '0' "$(status_of headless run --dir proj --out out4 --prompt-file prompt.txt --gh-real --tool codex --plugin-dir other)"
+check 'the real gh as the handler, --tool and --plugin-dir are accepted together' \
+  '0' "$(status_of headless run --dir proj --out out4 --prompt-file prompt.txt --gh-handler path/gh --tool codex --plugin-dir other)"
 check 'the call reaches the real gh, the named tool is linked, the head is the named plugin'"'"'s' \
   "real: pr list --head a b|${hl}/out4/bin/git ${hl}/out4/bin/codex|current	result	${other_head}	${hl}/out4" \
   "$(seen gh-out)|$(seen tools)|$(cat "${WORK}/stdout")"

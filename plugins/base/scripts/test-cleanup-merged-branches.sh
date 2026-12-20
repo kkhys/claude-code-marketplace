@@ -87,7 +87,6 @@ branches() {
   git -C "$1" for-each-ref refs/heads --format='%(refname:short)' | sort | xargs
 }
 
-# Creates the run file (note or log) of a branch and prints its path.
 run_file() {
   local dir="$1" kind="$2" branch="$3" file
   file="$(cd "${dir}" && bash "${RUN_PATHS}" "${kind}" "${branch}")"
