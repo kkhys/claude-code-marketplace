@@ -28,7 +28,9 @@ set -euo pipefail
 # directly: the body ends in a comment that carries the hash of the input.
 
 readonly NAMES=(verification in-pictures ui-diff decisions review-verification)
-readonly ATTRIBUTION='Claude Code が作成しました。'
+readonly ATTRIBUTION_BADGE='![Claude Code generated](https://img.shields.io/badge/Claude_Code-generated-8250df?style=flat-square)'
+# A page loads nothing from outside, so it draws the same chip itself.
+readonly ATTRIBUTION_CHIP='<p style="display:flex;margin:0 0 16px;font:11px/20px Verdana,Geneva,sans-serif;color:#fff"><span style="padding:0 6px;background:#555">Claude Code</span> <span style="padding:0 6px;background:#8250df">generated</span></p>'
 readonly MARK='publish-artifact:'
 
 usage() {
@@ -127,10 +129,11 @@ readonly body
 [[ -n "${body//[[:space:]]/}" ]] || refuse "${body_file} is empty"
 
 if [[ "${type}" == generic ]]; then
-  [[ "${body%%$'\n'*}" == "> ${ATTRIBUTION}" ]] \
-    || refuse "the first line must be: > ${ATTRIBUTION}"
+  [[ "${body}" == "${ATTRIBUTION_BADGE}"$'\n\n'* ]] \
+    || refuse "the body must open with the badge alone on its first line and a blank second line; make the first line: ${ATTRIBUTION_BADGE}"
 else
-  [[ "${body}" == *"${ATTRIBUTION}"* ]] || refuse "the page must show the line: ${ATTRIBUTION}"
+  [[ "${body}" == *"${ATTRIBUTION_CHIP}"* ]] \
+    || refuse "the page does not show the chip; make it the first element of the body: ${ATTRIBUTION_CHIP}"
   # A lint that keeps our own pages free of code, not a filter against a
   # hostile page: whoever writes the page also publishes it, and the tab runs
   # a preview in its own sandbox after a warning. A Content-Security-Policy

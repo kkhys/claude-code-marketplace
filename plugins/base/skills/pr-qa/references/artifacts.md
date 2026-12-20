@@ -33,7 +33,7 @@ script が 1 で終わったら、本文が型に合っていない。理由の�
   - 証拠: [verification](https://github.com/OWNER/REPO/pull/123/artifacts/1)
   ```
 
-- `### Test Cases (Human-Verified)` と `## Screenshot(s)` を持つ template：Human-Verified の checkbox、not-checked の一覧、`## Testing Environment(s)` の印は、SKILL.md の手順 6 のとおりに今までと同じ形で埋める。`## Screenshot(s)` には証拠の block の代わりに、上の 2 行を節の最後に置く。`base:qa-recorder` として、ユーザーが確かめる前に置くときは、Human-Verified の一覧のすぐ上に `> Claude Code が作成しました。` の 1 行を置く。人が確かめた印に見えるからだ。
+- `### Test Cases (Human-Verified)` と `## Screenshot(s)` を持つ template：Human-Verified の checkbox、not-checked の一覧、`## Testing Environment(s)` の印は、SKILL.md の手順 6 のとおりに今までと同じ形で埋める。`## Screenshot(s)` には証拠の block の代わりに、上の 2 行を節の最後に置く。`base:qa-recorder` として、ユーザーが確かめる前に置くときは、Human-Verified の一覧のすぐ上に、アーティファクトと同じバッジの行（`artifact-templates.md` の「どの型にも共通」）と、その次の空行を置く。人が確かめた印に見えるからだ。
 - どちらの見出しもない body：本文の最後に 2 行を置く。
 - `ui-diff` を出したときは、`## What changed` の最後（template のある body では上と同じ場所）に `- 画面の前後: [ui-diff](<URL>)（HTML。開いて目のアイコンで表示）` を置く。
 

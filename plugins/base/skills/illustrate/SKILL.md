@@ -29,7 +29,11 @@ allowed-tools:
 
 1. 変更を読む。`gh pr view <pr> --json title,body,files,commits`、`gh pr diff <pr>`、触られたファイル。branch が checkout されていれば working tree を読み、そうでなければ `git fetch` して `git show <headRefOid>:<path>` を読む。どの振る舞いが変わるか、なぜか、レビュアーが見落としそうな 1 点は何かを言えたら完了。1 分で読める diff（typo、bump、rename）には絵を描かず、そう伝えて止まる。
 
-2. 描く。自己完結した HTML page を scratchpad に `in-pictures.html` として書く。CSS と SVG は inline、font は system のもの、外部からは何も取得しない。script は書かない（`<script>`、`onclick` のような handler、`javascript:` の URL）。body の最初の要素は `<p>Claude Code が作成しました。</p>`、見出しは `Before / After` と `Flow` のうち合うものだけを、この順に置く。Artifacts タブの表示は幅約 1000 px なので、canvas の幅は 1000 px、本文の文字は 16 px 以上にする。明るい背景でも暗い背景でも読める色にする（`color-scheme: light dark`）。
+2. 描く。自己完結した HTML page を scratchpad に `in-pictures.html` として書く。CSS と SVG は inline、font は system のもの、外部からは何も取得しない。script は書かない（`<script>`、`onclick` のような handler、`javascript:` の URL）。body の最初の要素は下の札で、一字一句このまま置く（左が灰色の「Claude Code」、右が紫の「generated」。バッジの画像は外部から取得することになるので使わない）。見出しは `Before / After` と `Flow` のうち合うものだけを、この順に置く。Artifacts タブの表示は幅約 1000 px なので、canvas の幅は 1000 px、本文の文字は 16 px 以上にする。明るい背景でも暗い背景でも読める色にする（`color-scheme: light dark`）。
+
+   ```html
+   <p style="display:flex;margin:0 0 16px;font:11px/20px Verdana,Geneva,sans-serif;color:#fff"><span style="padding:0 6px;background:#555">Claude Code</span> <span style="padding:0 6px;background:#8250df">generated</span></p>
+   ```
 
 3. local の Chrome で render する。device scale は 2、`--window-size` は canvas に合わせる。
 
@@ -57,9 +61,9 @@ allowed-tools:
 ```markdown
 ## In pictures
 
-> Claude Code が作成しました。
+![Claude Code generated](https://img.shields.io/badge/Claude_Code-generated-8250df?style=flat-square)
 
 ![<headline>](./panel.png)
 ```
 
-ほかには何も書かない。絵がすべてを語る。
+バッジの行の次は必ず空行にする。ほかには何も書かない。絵がすべてを語る。
