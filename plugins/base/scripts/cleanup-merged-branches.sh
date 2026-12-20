@@ -14,9 +14,14 @@ set -euo pipefail
 #     which GitHub still knows after the branch is gone.
 # Runs synchronously and reports through systemMessage, so the user sees what
 # was deleted instead of discovering it later.
+# A deleted branch takes its progress note with it: nothing reads the note of
+# a branch that landed, and the session that would have cleared it may be gone.
 
 SCRIPT_NAME="$(basename "${BASH_SOURCE[0]}")"
 readonly SCRIPT_NAME
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+readonly SCRIPT_DIR
+readonly PROGRESS_NOTE="${SCRIPT_DIR}/../skills/mode/scripts/progress-note.sh"
 
 readonly PROTECTED_BRANCHES=(main master develop staging production)
 
@@ -152,6 +157,8 @@ for ((i = 0; i < ${#candidates[@]}; i++)); do
   if out="$(git branch -D "${branch}" 2>&1)"; then
     deleted+=("${branch} (${reason})")
     log "Deleted ${branch} (${reason})"
+    bash "${PROGRESS_NOTE}" --clear --branch "${branch}" > /dev/null 2>&1 \
+      || log "Could not clear the progress note of ${branch}"
   else
     failed+=("${branch}")
     log "Failed to delete ${branch}: ${out}"

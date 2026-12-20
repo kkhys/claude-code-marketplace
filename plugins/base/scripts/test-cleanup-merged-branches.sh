@@ -13,6 +13,7 @@ set -euo pipefail
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly TEST_DIR
 readonly SCRIPT="${TEST_DIR}/cleanup-merged-branches.sh"
+readonly RUN_PATHS="${TEST_DIR}/../skills/mode/scripts/run-paths.sh"
 
 # Isolate from the developer's git config: commit signing, fetch.prune, aliases.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -23,6 +24,9 @@ unset CLAUDE_PROJECT_DIR
 WORK="$(mktemp -d)"
 readonly WORK
 trap 'rm -rf "${WORK}"' EXIT
+
+# The hook removes progress notes; keep it away from the developer's own.
+export XDG_STATE_HOME="${WORK}/state"
 
 # gh is stubbed: FAKE_GH_MERGED_HEADS lists the head SHAs it reports for
 # merged PRs, FAKE_GH_FAIL makes it fail like an offline or non-GitHub repo.
@@ -83,6 +87,19 @@ branches() {
   git -C "$1" for-each-ref refs/heads --format='%(refname:short)' | sort | xargs
 }
 
+# Creates the run file (note or log) of a branch and prints its path.
+run_file() {
+  local dir="$1" kind="$2" branch="$3" file
+  file="$(cd "${dir}" && bash "${RUN_PATHS}" "${kind}" "${branch}")"
+  mkdir -p "${file%/*}"
+  echo kept > "${file}"
+  echo "${file}"
+}
+
+exists() {
+  [[ -e "$1" ]] && echo yes || echo no
+}
+
 # run_hook <dir> [VAR=value ...]
 run_hook() {
   local dir="$1"
@@ -93,11 +110,18 @@ run_hook() {
 repo="$(new_repo merge-commit)"
 feature "${repo}" feat/a
 git -C "${repo}" merge -q --no-ff -m 'merge a' feat/a
+note="$(run_file "${repo}" note feat/a)"
+decisions="$(run_file "${repo}" log feat/a)"
+main_note="$(run_file "${repo}" note main)"
 out="$(run_hook "${repo}")"
 check 'a branch landed by merge commit is deleted' \
   'main' "$(branches "${repo}")"
 check 'the deletion is reported through systemMessage' \
   '{"systemMessage": "Deleted merged local branches: feat/a (merged)"}' "${out}"
+check 'the progress note of a deleted branch goes with it' \
+  'no' "$(exists "${note}")"
+check 'its decision log and the notes of other branches stay' \
+  'yes yes' "$(exists "${decisions}") $(exists "${main_note}")"
 
 repo="$(new_repo nothing)"
 check 'nothing to delete prints nothing' \
@@ -108,9 +132,12 @@ feature "${repo}" feat/pushed
 git -C "${repo}" checkout -q -b feat/local main
 commit "${repo}" feat/local
 git -C "${repo}" checkout -q main
+note="$(run_file "${repo}" note feat/local)"
 run_hook "${repo}" > /dev/null
 check 'unmerged branches survive, with or without an upstream' \
   'feat/local feat/pushed main' "$(branches "${repo}")"
+check 'the progress note of a kept branch stays' \
+  'yes' "$(exists "${note}")"
 
 # Squash: main gets a different commit and GitHub deletes the branch on the
 # server, which leaves the local remote-tracking ref in place until a prune.
@@ -188,11 +215,12 @@ repo="$(new_repo worktree)"
 feature "${repo}" feat/wt
 git -C "${repo}" merge -q --no-ff -m 'merge wt' feat/wt
 git -C "${repo}" worktree add -q "${WORK}/worktree-checkout" feat/wt
+note="$(run_file "${repo}" note feat/wt)"
 out="$(run_hook "${repo}")"
 check 'a branch checked out in a worktree survives' \
   'feat/wt main' "$(branches "${repo}")"
-check 'it is not reported as a failed deletion' \
-  '' "${out}"
+check 'it is not reported as a failed deletion, and keeps its note' \
+  '|yes' "${out}|$(exists "${note}")"
 
 # The same with a pruned upstream: the track column is filled, the path follows.
 repo="$(new_repo worktree-gone)"
