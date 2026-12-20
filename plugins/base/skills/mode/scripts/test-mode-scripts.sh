@@ -636,7 +636,8 @@ check 'claude is pointed at the named plugin' \
 
 check 'a directory that already holds a run is refused' \
   '1' "$(status_of headless run --dir proj --out out1 --prompt-file prompt.txt)"
-check 'and keeps its summary' '1' "$(grep -c '^ended=' "${hl}/out1/summary")"
+check 'by the check for it, with the reason, and keeps its summary' \
+  '1 1' "$(grep -c 'is not empty; every run gets a directory of its own' "${WORK}/stderr") $(grep -c '^ended=' "${hl}/out1/summary")"
 check 'gh cannot be linked in place of the stub' \
   '1' "$(status_of headless run --dir proj --out out9 --prompt-file prompt.txt --tool gh)"
 check 'a run needs --dir, --out and --prompt-file' \
