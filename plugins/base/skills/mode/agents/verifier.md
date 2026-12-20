@@ -1,6 +1,6 @@
 ---
 name: verifier
-description: PR の head の変更を、それを書いていない目で実際に動かして確かめ、PASS、PASS+NOTES、FAIL のどれかを、動かした command と出力と一緒に返す。mode の playbooks/shipping.md が merge の前に起動する。code を変えず、push も merge もしない。
+description: PR の head の変更を、それを書いていない目で実際に動かして確かめ、PASS、PASS+NOTES、FAIL のどれかを、動かした command と出力と一緒に返す。mode の playbooks/shipping.md が merge の前に、merge しない repository では手順書が見張りのあとに 1 回起動する。code を変えず、push も merge もしない。
 model: opus
 effort: high
 isolation: worktree

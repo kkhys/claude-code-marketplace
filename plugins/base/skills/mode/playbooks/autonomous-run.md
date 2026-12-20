@@ -27,7 +27,7 @@
 ## 手順
 
 1. 「始める前に」の 4 行を返答に書く。それより前に、ファイルも branch も変えない。終わりの条件は、判定できる述語にする。
-2. 起こし方を選ぶ。待つ出来事（CI、merge、ref の前進）があるなら、それが起きると終わる background の command で待ち（PR なら `babysitting-pr` の `pr-watch.sh --wait`）、長い間隔の heartbeat を予備にする。出来事がないのに待つ時間があるなら、結果を確かめ直す価値が出る間隔の heartbeat にする。heartbeat は、セッションのスキル一覧にある `loop` スキルを Skill tool で呼ぶ（間隔を省くと、次に起きる時刻を 1 分から 1 時間の間で自分で決める。セッションを閉じると止まる）。一覧に `loop` がなければ、1 回の実行の中で、止める条件を先に書いてから繰り返す。待つものがなければ、起こし方は使わず、同じ turn の中で周を続ける。
+2. 起こし方を選ぶ。待つ出来事（CI、merge、ref の前進）があるなら、それが起きると終わる background の command で待ち（PR なら `babysit` の `pr-watch.sh --wait`）、長い間隔の heartbeat を予備にする。出来事がないのに待つ時間があるなら、結果を確かめ直す価値が出る間隔の heartbeat にする。heartbeat は、セッションのスキル一覧にある `loop` スキルを Skill tool で呼ぶ（間隔を省くと、次に起きる時刻を 1 分から 1 時間の間で自分で決める。セッションを閉じると止まる）。一覧に `loop` がなければ、1 回の実行の中で、止める条件を先に書いてから繰り返す。待つものがなければ、起こし方は使わず、同じ turn の中で周を続ける。
 3. 1 周は、変更 1 つ、確認 1 つ、記録 1 行。証拠が正当化する最小の変更を入れ、述語に照らして確かめ、進んだら `playbooks/opening-a-pr.md` の「commit」を行う。進まなかった変更は残さず捨てる。「効くかもしれない」念のための策も戻す。確認を最後にまとめず、次の単位の前に 1 つずつ確かめる（`principles/sequence-verifiable-units.md`）。
 4. 途中で見つけた、目的を支えるものは自分で片づける。関係する bug、不安定な検証、review の noise、道具の失敗、宙に浮いた後始末、直せるずれ。本筋と別の修正は、別の PR にする。base のスキルや手順書の直しは、この作業の差分に混ぜず、`playbooks/reflect.md` の記録に残す。取り消せる作業をユーザーに預けず、質問の道具も使わない。表に出すのは、止まる線に当たる操作、どの実験でも決まらない product や好みの判断、本当の行き止まりだけだ。述語を主軸に保ち、脇の修正のたびにそこへ戻る。
 5. 毎周、`tools/show-me-your-work.md` で 1 行残す。何が変わったかと、述語が動いたか。
@@ -37,7 +37,8 @@
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 8. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。5 の記録から、形を決めた判断を選び、アーティファクト `decisions` にして、リンクを `## Tradeoffs` の最後に置く（「PR」の「証拠」）。続けて「PR のあと」を行う。
-9. `babysitting-pr` を呼び、CI が green で未解決の thread がなくなるまで見張る。
+9. `babysit` を呼び、CI が green で未解決の thread がなくなるまで見張る。
 10. `playbooks/shipping.md` を Read で読み、1 から行う。merge したときも、止まったときも、続けて `playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
+   - shipping の 1 で owner が `kkhys` でなかったとき：ready にも merge にもしない。`bash <入口のスキルのディレクトリ>/../babysit/scripts/pr-watch.sh --pr <URL> --once` の snapshot で、`ci.is_green` が true でないか、`reviews.unresolved_thread_count` が 0 でなければ、見張りは green に着いていない。検証役を起動せず、止まっている理由を報告する。green に着いていて、`verification` の `## Verifier` に今の head（snapshot の `pr.head_sha`）での判定がなければ、Agent tool を `subagent_type: "base:verifier"` で 1 回だけ起動する。kickoff は PR の URL と head の SHA の 2 行だけで、`worker.md` の行も `model` も付けない。返った block を `artifact-templates.md` の `## Verifier` のとおりに `verification` に書き足し（`verification` がない PR では報告にだけ載せる）、判定を報告に書く。`FAIL` は内容を報告して止まり、直しには戻らない。
 
 報告：目的、終わりの条件、許可、回した周の数、着地したもの、捨てたもの、述語の最後の状態。止まったときは、試したこと、分かったこと、次に試すなら何か。7 から 10 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。最後に `tools/show-me-your-work.md` の「注意」の節を置く。

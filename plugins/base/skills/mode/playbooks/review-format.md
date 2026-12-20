@@ -10,8 +10,8 @@ GitHub に載せる review の形。`playbooks/reviewing-a-pr.md` の 8 で読�
 
 テンプレートを Read で読み、当てはめる。見出しは一字一句そのまま使い、中身は日本語で書く。
 
-- 承認：`../posting-pr-review/references/review-approve.md`
-- 要修正と、`COMMENT` で送信する review：`../posting-pr-review/references/review-request-changes.md`
+- 承認：`../post-review/references/review-approve.md`
+- 要修正と、`COMMENT` で送信する review：`../post-review/references/review-request-changes.md`
 
 上から順に次のものが並ぶ。当てはまらない行と見出しは、置かない。
 
@@ -96,7 +96,7 @@ PR に `AI: Devin` のラベルがある、作者が `devin-ai-integration[bot]`
 
 - ケースの表（# | ケース | 期待 | 実測 | 結果）、環境、録画、スクリーンショットは、アーティファクト `review-verification` に置く。本文には `Evidence` の link と、`Scope` の集計の 1 行だけを書く。表を本文に貼らない。
 - 行ごとの comment から証拠を指すときは、アーティファクトの link に、見出しとケースの番号を添える（`[review-verification の Cases 3](<URL>)`）。アーティファクトの見出しには anchor が付かないので、見出しへの直 link は張れない。
-- アーティファクトが使えないとき（`scripts/publish-artifact.sh` が 2 で終わった。権限がない、機能が無効、upload の失敗）は、`Evidence` の行を置かず、同じ中身を `<details><summary>Manual QA (16/17 passed)</summary>` の中に置く。画面の録画とスクリーンショットは、recording-pr-qa の `--review` の経路が、review の本文の `## Manual QA` に置く。
+- アーティファクトが使えないとき（`scripts/publish-artifact.sh` が 2 で終わった。権限がない、機能が無効、upload の失敗）は、`Evidence` の行を置かず、同じ中身を `<details><summary>Manual QA (16/17 passed)</summary>` の中に置く。画面の録画とスクリーンショットは、pr-qa の `--review` の経路が、review の本文の `## Manual QA` に置く。
 - 実測は、見えた事実と数字（件数、ms）で書く。「正しく動いた」と書かない。
 
 ## 書かないもの

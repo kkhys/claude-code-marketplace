@@ -1,7 +1,7 @@
 # Shape a reviewThreads connection (see review-threads.graphql) into the
 # unresolved-thread list every PR skill consumes. One definition keeps the
 # PENDING-draft filter, the deleted-user fallback, and the trust and reply
-# flags identical between the babysitting-pr watcher and
+# flags identical between the babysit watcher and
 # read-unresolved-pr-comments.sh.
 #
 # jq module: load with `jq -L <lib dir> 'include "unresolved-threads"; ...'`.
