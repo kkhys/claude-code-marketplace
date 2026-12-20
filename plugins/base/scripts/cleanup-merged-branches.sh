@@ -113,10 +113,13 @@ landed_reason() {
 # Collect first, delete after: the ref walk must not race its own deletions.
 # A branch checked out in any worktree cannot be deleted, so skip it rather
 # than queue a guaranteed failure.
+# The fields are split on a colon, which a ref name cannot contain. A tab is
+# IFS whitespace: read collapses the two tabs around an empty track and the
+# worktree path lands in its column.
 candidates=()
 reasons=()
 stale=()
-while IFS=$'\t' read -r branch track worktree; do
+while IFS=: read -r branch track worktree; do
   if [[ -z "${branch}" || -n "${worktree}" || "${branch}" == "${current_branch}" ]]; then
     continue
   fi
@@ -131,7 +134,7 @@ while IFS=$'\t' read -r branch track worktree; do
   fi
   candidates+=("${branch}")
   reasons+=("${reason}")
-done < <(git for-each-ref refs/heads --format='%(refname:short)%09%(upstream:track)%09%(worktreepath)')
+done < <(git for-each-ref refs/heads --format='%(refname:short):%(upstream:track):%(worktreepath)')
 
 if [[ ${#candidates[@]} -eq 0 && ${#stale[@]} -eq 0 ]]; then
   log "No merged branches to clean up"

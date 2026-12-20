@@ -188,9 +188,23 @@ repo="$(new_repo worktree)"
 feature "${repo}" feat/wt
 git -C "${repo}" merge -q --no-ff -m 'merge wt' feat/wt
 git -C "${repo}" worktree add -q "${WORK}/worktree-checkout" feat/wt
-run_hook "${repo}" > /dev/null
+out="$(run_hook "${repo}")"
 check 'a branch checked out in a worktree survives' \
   'feat/wt main' "$(branches "${repo}")"
+check 'it is not reported as a failed deletion' \
+  '' "${out}"
+
+# The same with a pruned upstream: the track column is filled, the path follows.
+repo="$(new_repo worktree-gone)"
+feature "${repo}" feat/wt-gone
+git -C "${repo}" merge -q --squash feat/wt-gone > /dev/null
+git -C "${repo}" commit -q -m 'squash'
+git -C "${repo}.git" branch -D feat/wt-gone > /dev/null
+git -C "${repo}" fetch -q --prune origin
+git -C "${repo}" worktree add -q "${WORK}/worktree-gone-checkout" feat/wt-gone
+out="$(run_hook "${repo}" "FAKE_GH_MERGED_HEADS=$(git -C "${repo}" rev-parse feat/wt-gone)")"
+check 'a gone branch checked out in a worktree survives without a report' \
+  'feat/wt-gone main|' "$(branches "${repo}")|${out}"
 
 repo="$(new_repo project-dir)"
 feature "${repo}" feat/pd
