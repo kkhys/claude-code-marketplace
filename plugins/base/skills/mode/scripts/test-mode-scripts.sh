@@ -339,6 +339,8 @@ esac
 STUB
 chmod +x "${art}/bin/gh"
 readonly PR_URL='https://github.com/acme-corp/duration-kit/pull/12'
+readonly ATTRIBUTION_BADGE='![Claude Code generated](https://img.shields.io/badge/Claude_Code-generated-8250df?style=flat-square)'
+readonly ATTRIBUTION_CHIP='<p style="display:flex;margin:0 0 16px;font:11px/20px Verdana,Geneva,sans-serif;color:#fff"><span style="padding:0 6px;background:#555">Claude Code</span> <span style="padding:0 6px;background:#8250df">generated</span></p>'
 readonly HEAD_SHA='1111111111111111111111111111111111111111'
 readonly OTHER_SHA='2222222222222222222222222222222222222222'
 
@@ -365,7 +367,7 @@ outcome() {
 }
 
 reset_artifacts
-printf '> Claude Code が作成しました。\n\n## Summary\n\n- Result: 1 check 中 1 合格\n\n\n\n' > "${art}/files/verification.md"
+printf '%s\n\n## Summary\n\n- Result: 1 check 中 1 合格\n\n\n\n' "${ATTRIBUTION_BADGE}" > "${art}/files/verification.md"
 verification="$(cat "${art}/files/verification.md")"
 check 'a new artifact is created and its number and URL are printed' \
   $'created\t7\t'"${PR_URL}/artifacts/7" "$(publish "${PR_URL}" verification "${art}/files/verification.md")"
@@ -392,7 +394,7 @@ check '--check prints nothing for a name nobody published' '|0' \
 stored verification viewer "${OTHER_SHA}" generic "${verification}" > "${art}/list.json"
 check 'the same input on a new commit is an update' \
   $'updated\t7\t'"${PR_URL}/artifacts/7" "$(publish "${PR_URL}" verification "${art}/files/verification.md")"
-stored verification viewer "${HEAD_SHA}" generic '> Claude Code が作成しました。'$'\n\nold' > "${art}/list.json"
+stored verification viewer "${HEAD_SHA}" generic "${ATTRIBUTION_BADGE}"$'\n\nold' > "${art}/list.json"
 check 'another input on the same commit is an update' \
   'updated' "$(publish "${PR_URL}" verification "${art}/files/verification.md" | cut -f 1)"
 jq --arg body "${verification}" '.[0].body = $body' "${art}/list.json" > "${art}/list.tmp" && mv "${art}/list.tmp" "${art}/list.json"
@@ -408,13 +410,13 @@ check 'an artifact of the same name by another creator is not the one to compare
 reset_artifacts
 printf 'png' > "${art}/files/1-open.png"
 printf 'mp4' > "${art}/files/qa.mp4"
-printf '> Claude Code が作成しました。\n\n## Recording\n\n![](./qa.mp4)\n\n## Screenshots\n\n![1 open](./1-open.png)\n' > "${art}/files/media.md"
+printf '%s\n\n## Recording\n\n![](./qa.mp4)\n\n## Screenshots\n\n![1 open](./1-open.png)\n' "${ATTRIBUTION_BADGE}" > "${art}/files/media.md"
 # What the script hashes for media.md and its two attachments, less the final newline.
 media_input() {
   cat "${art}/files/media.md"
   printf '1-open.png %s\nqa.mp4 %s' "$(git hash-object "${art}/files/1-open.png")" "$(git hash-object "${art}/files/qa.mp4")"
 }
-stored verification viewer "${HEAD_SHA}" generic '> Claude Code が作成しました。
+stored verification viewer "${HEAD_SHA}" generic "${ATTRIBUTION_BADGE}"'
 
 ## Recording
 
@@ -430,7 +432,7 @@ printf 'png taken again' > "${art}/files/1-open.png"
 check 'a screenshot taken again under the same name is a new input' \
   'updated' "$(cd "${art}/files" && publish "${PR_URL}" verification media.md --attach ./1-open.png --attach qa.mp4 | cut -f 1)"
 rm -f "${art}"/publish.*
-stored verification viewer "${HEAD_SHA}" generic '> Claude Code が作成しました。
+stored verification viewer "${HEAD_SHA}" generic "${ATTRIBUTION_BADGE}"'
 
 ## Recording
 
@@ -456,45 +458,90 @@ check 'a name outside the five is refused' '1 nothing' "$(outcome report "${art}
 check 'something that is not a pull request URL is refused' \
   '1' "$(status_of publish https://github.com/acme-corp/duration-kit/issues/12 verification "${art}/files/verification.md")"
 printf '## Summary\n' > "${art}/files/unsigned.md"
-check 'a Markdown body that does not open with the attribution line is refused' \
+check 'a Markdown body that does not open with the badge is refused' \
   '1 nothing' "$(outcome verification "${art}/files/unsigned.md")"
+printf '%s\n## Summary\n' "${ATTRIBUTION_BADGE}" > "${art}/files/crowded.md"
+check 'a badge without a blank line after it is refused' \
+  '1 nothing' "$(outcome verification "${art}/files/crowded.md")"
+printf '%s  \n\n## Summary\n' "${ATTRIBUTION_BADGE}" > "${art}/files/trailing.md"
+check 'a badge line that carries anything else is refused' \
+  '1 nothing' "$(outcome verification "${art}/files/trailing.md")"
+printf '> Claude Code が作成しました。\n\n## Summary\n' > "${art}/files/former.md"
+check 'a body that opens with the former line is refused, and the refusal names the line to put there' \
+  '1 nothing 1' "$(outcome verification "${art}/files/former.md") $(grep -cF "make the first line: ${ATTRIBUTION_BADGE}" "${WORK}/stderr" || true)"
+printf '\n%s\n\n## Summary\n' "${ATTRIBUTION_BADGE}" > "${art}/files/late.md"
+check 'a badge below the first line is refused' '1 nothing' "$(outcome verification "${art}/files/late.md")"
+printf '%s\n\n## Summary\n' "${ATTRIBUTION_BADGE/8250df/2ea44f}" > "${art}/files/colour.md"
+check 'a badge of another colour is refused' '1 nothing' "$(outcome verification "${art}/files/colour.md")"
+printf '%s\n\n## Summary\n' "${ATTRIBUTION_BADGE//generated/approved}" > "${art}/files/verdict.md"
+check 'a badge of another verdict is refused' '1 nothing' "$(outcome verification "${art}/files/verdict.md")"
+printf '%s\n  \n## Summary\n' "${ATTRIBUTION_BADGE}" > "${art}/files/spaces.md"
+check 'a second line of spaces is not a blank line' '1 nothing' "$(outcome verification "${art}/files/spaces.md")"
 check 'an attachment the body does not reference is refused' \
   '1 nothing' "$(outcome verification "${art}/files/verification.md" --attach "${art}/files/qa.mp4")"
 printf 'png' > "${art}/elsewhere.png"
-printf '> Claude Code が作成しました。\n\n![x](./elsewhere.png)\n' > "${art}/files/outside.md"
+printf '%s\n\n![x](./elsewhere.png)\n' "${ATTRIBUTION_BADGE}" > "${art}/files/outside.md"
 check 'an attachment outside the body'"'"'s directory is refused' \
   '1 nothing' "$(outcome verification "${art}/files/outside.md" --attach "${art}/elsewhere.png")"
 check 'a short commit is refused' \
   '1 nothing' "$(outcome verification "${art}/files/verification.md" --commit 1111111)"
 
-printf '<!doctype html><body><p>Claude Code が作成しました。</p><h1>x</h1></body>\n' > "${art}/files/ui-diff.html"
-publish "${PR_URL}" ui-diff "${art}/files/ui-diff.html" > /dev/null
+printf '<!doctype html><body>%s<h1>x</h1></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/ui-diff.html"
+publish "${PR_URL}" ui-diff "${art}/files/ui-diff.html" > /dev/null 2>&1 || true
 check 'an .html body is published as embedded_html' \
   '1' "$(grep -c -- '--name ui-diff --type embedded_html' "${art}/publish.args")"
 reset_artifacts
-printf '<!doctype html><body><p>Claude Code が作成しました。</p><SCRIPT>1</SCRIPT></body>\n' > "${art}/files/script.html"
+printf '<!doctype html><body>%s<SCRIPT>1</SCRIPT></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/script.html"
 check 'an HTML body with a script is refused' '1 nothing' "$(outcome ui-diff "${art}/files/script.html")"
-printf '<!doctype html><body><p>Claude Code が作成しました。</p><p onClick = "x()">y</p></body>\n' > "${art}/files/handler.html"
+printf '<!doctype html><body>%s<p onClick = "x()">y</p></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/handler.html"
 check 'an HTML body with an inline handler is refused' '1 nothing' "$(outcome ui-diff "${art}/files/handler.html")"
-printf '<!doctype html><body><p>Claude Code が作成しました。</p><img src="x"onerror=x()></body>\n' > "${art}/files/handler2.html"
+printf '<!doctype html><body>%s<img src="x"onerror=x()></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/handler2.html"
 check 'a handler that follows a quote instead of a space is refused too' '1 nothing' "$(outcome ui-diff "${art}/files/handler2.html")"
-printf '<!doctype html><body><p>Claude Code が作成しました。</p><img alt="x" src="data:image/png;base64,AAAA/onab="></body>\n' > "${art}/files/base64.html"
+printf '<!doctype html><body>%s<img alt="x" src="data:image/png;base64,AAAA/onab="></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/base64.html"
 check 'base64 that happens to spell a handler inside a data: URL is not one' \
   'created' "$(publish "${PR_URL}" ui-diff "${art}/files/base64.html" | cut -f 1)"
 reset_artifacts
-printf '<!doctype html><body><p>Claude Code が作成しました。</p><a href="JavaScript:x()">y</a></body>\n' > "${art}/files/url.html"
+printf '<!doctype html><body>%s<a href="JavaScript:x()">y</a></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/url.html"
 check 'an HTML body with a javascript: URL is refused' '1 nothing' "$(outcome ui-diff "${art}/files/url.html")"
-printf '<!doctype html><body><p>Claude Code が作成しました。</p><scr\0ipt>1</scr\0ipt></body>\n' > "${art}/files/nul.html"
+printf '<!doctype html><body>%s<scr\0ipt>1</scr\0ipt></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/nul.html"
 check 'a script tag split by a NUL in the file is refused, because the NUL is gone from what is sent' \
   '1 nothing' "$(outcome ui-diff "${art}/files/nul.html" 2> /dev/null)"
 printf '<!doctype html><body><h1>x</h1></body>\n' > "${art}/files/unsigned.html"
-check 'an HTML body without the attribution line is refused' '1 nothing' "$(outcome ui-diff "${art}/files/unsigned.html")"
+check 'an HTML body without the chip is refused' '1 nothing' "$(outcome ui-diff "${art}/files/unsigned.html")"
+printf '<!doctype html><body><p>Claude Code が作成しました。</p><h1>x</h1></body>\n' > "${art}/files/former.html"
+check 'a page that still shows the former line is refused, and the refusal names the element to put there' \
+  '1 nothing 1' "$(outcome ui-diff "${art}/files/former.html") $(grep -cF "make it the first element of the body: ${ATTRIBUTION_CHIP}" "${WORK}/stderr" || true)"
+printf '<!doctype html><body>%s<h1>x</h1></body>\n' "${ATTRIBUTION_CHIP/8250df/2ea44f}" > "${art}/files/recoloured.html"
+check 'a chip of another colour is refused' '1 nothing' "$(outcome ui-diff "${art}/files/recoloured.html")"
+printf '<!doctype html><body><p><img alt="Claude Code generated" src="https://img.shields.io/badge/Claude_Code-generated-8250df?style=flat-square"></p></body>\n' > "${art}/files/fetched.html"
+check 'a page that fetches the badge image in place of the chip is refused' '1 nothing' "$(outcome ui-diff "${art}/files/fetched.html")"
+printf '<!doctype html><body><h1>x</h1></body>\n' > "${art}/files/unsigned.htm"
+check 'an .htm body without the chip is refused too' '1 nothing' "$(outcome ui-diff "${art}/files/unsigned.htm")"
+readonly SKILLS_DIR="${TEST_DIR}/../.."
+readonly TEMPLATES="${TEST_DIR}/../artifact-templates.md"
+holds_line() {
+  grep -qFx -- "$1" "$2" && echo yes || echo no
+}
+check 'the template shows the badge line that the script accepts' 'yes' "$(holds_line "${ATTRIBUTION_BADGE}" "${TEMPLATES}")"
+check 'the template shows the chip that the script accepts' 'yes' "$(holds_line "${ATTRIBUTION_CHIP}" "${TEMPLATES}")"
+check 'the ui-diff page opens its body with that chip' \
+  "${ATTRIBUTION_CHIP}" "$(grep -A 1 '^<body>' "${SKILLS_DIR}/pr-qa/references/ui-diff.html" | tail -n 1)"
+check 'no document shows a badge or a chip that the script would refuse' \
+  '' "$(grep -rhE --include='*.md' --include='*.html' 'badge/Claude_Code-generated|>generated</span>' "${SKILLS_DIR}" | grep -vF -e "${ATTRIBUTION_BADGE}" -e "${ATTRIBUTION_CHIP}" || true)"
+check 'every badge line in a document is followed by a blank line' '' \
+  "$(awk -v badge="${ATTRIBUTION_BADGE}" 'previous == badge && $0 != "" { print FILENAME ":" FNR } { previous = $0 }' "${TEMPLATES}" "${SKILLS_DIR}/illustrate/SKILL.md")"
+check 'every Markdown template opens with the badge' '' \
+  "$(grep -A 1 -E '^`+markdown$' "${TEMPLATES}" | grep -vE '^(`+markdown|--)$' | grep -vFx -- "${ATTRIBUTION_BADGE}" || true)"
+check 'illustrate shows the chip and the badge line that the script accepts' 'yes yes' \
+  "$(grep -qF -- "${ATTRIBUTION_CHIP}" "${SKILLS_DIR}/illustrate/SKILL.md" && echo yes || echo no) $(holds_line "${ATTRIBUTION_BADGE}" "${SKILLS_DIR}/illustrate/SKILL.md")"
+check 'no document still shows the former line' '' \
+  "$(grep -rlF --include='*.md' --include='*.html' 'Claude Code が作成しました' "${SKILLS_DIR}" || true)"
 stored ui-diff viewer "${HEAD_SHA}" generic 'x' > "${art}/list.json"
 check 'a type that differs from the published one is refused, because a type cannot change' \
   '1 nothing' "$(outcome ui-diff "${art}/files/ui-diff.html")"
 
 reset_artifacts
-{ printf '<!doctype html><body><p>Claude Code が作成しました。</p><!--'; head -c 3000000 /dev/zero | tr '\0' 'A'; printf -- '--></body>\n'; } > "${art}/files/large.html"
+{ printf '<!doctype html><body>%s<!--' "${ATTRIBUTION_CHIP}"; head -c 3000000 /dev/zero | tr '\0' 'A'; printf -- '--></body>\n'; } > "${art}/files/large.html"
 stored ui-diff viewer "${OTHER_SHA}" embedded_html "$(cat "${art}/files/large.html")" > "${art}/list.json"
 check 'a page of several MB is compared and published without passing it as an argument' \
   'updated|unchanged' \

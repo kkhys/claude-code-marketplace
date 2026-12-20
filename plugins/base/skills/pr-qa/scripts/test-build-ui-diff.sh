@@ -57,8 +57,10 @@ build() {
 
 check 'two pairs build' '0' "$(status_of build "${WORK}/a.html")"
 page="$(cat "${WORK}/a.html")"
-check 'the page shows who made it, as the first element of the body' \
-  '<p class="by">Claude Code が作成しました。</p>' "$(grep -A 1 '^<body>' <<< "${page}" | tail -n 1)"
+check 'the first element of the body says who made the page' \
+  'Claude Code generated' "$(grep -A 1 '^<body>' <<< "${page}" | tail -n 1 | sed 's/<[^>]*>//g')"
+check 'the builder leaves the first element of the body as the template has it' \
+  "$(grep -A 1 '^<body>' "${TEST_DIR}/../references/ui-diff.html" | tail -n 1)" "$(grep -A 1 '^<body>' <<< "${page}" | tail -n 1)"
 check 'the page carries no script and loads nothing from outside' \
   '0 0' "$(grep -ci '<script' <<< "${page}" || true) $(grep -cE '(src|href)="https?:' <<< "${page}" || true)"
 check 'each pair has a side-by-side view and an overlay, in the order given' \

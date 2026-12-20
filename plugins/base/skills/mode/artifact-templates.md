@@ -4,17 +4,17 @@ PR のアーティファクトに置く文書の型。どの名前をいつ作�
 
 ## どの型にも共通
 
-- 1 行目は `> Claude Code が作成しました。`。ユーザーが中身を確かめる前に置かれるので、誰が作ったかを先に言う。HTML では、body の最初の要素に同じ文を書く。script はこの行がない本文を出さない。script は本文の最後に `<!-- publish-artifact: … -->` の 1 行を足す。次に出すとき、同じ入力から出したものかをこの行で見分けるので、自分では書かない。
+- 1 行目はバッジ `![Claude Code generated](https://img.shields.io/badge/Claude_Code-generated-8250df?style=flat-square)` だけの行で、2 行目は必ず空行にする。ユーザーが中身を確かめる前に置かれるので、誰が作ったかを先に言う。形は `playbooks/review-format.md` の「バッジ」で、名前は `Claude Code`、判定は `generated`、色は `8250df`。HTML は外部から何も取得しないので、body の最初の要素を、同じ見た目の札（下の「in-pictures」の 1 行）にする。script は、バッジと空行で始まらない本文と、札のない page を出さない。script は本文の最後に `<!-- publish-artifact: … -->` の 1 行を足す。次に出すとき、同じ入力から出したものかをこの行で見分けるので、自分では書かない。
 - 見出しは英語で、一字一句このまま、この順に置く。中身は PR の言語で書く。当てはまらない見出しは置かない。ここにない見出しを足さない。
 - 同じ結果からは、何度作っても同じ本文になるように書く。日時、かかった時間、一時ディレクトリの path、乱数、空いていた port のように、実行のたびに変わる値を入れない。出力を貼るときは、時刻と秒数の行を削ってから貼る。表の行はケースの番号順に並べる。
-- 見た目は `playbooks/review-format.md` の「見た目」に従う。違いは 2 つ。表を折りたたみの外に置いてよい。1 行目だけ引用（`>`）を使う。
+- 見た目は `playbooks/review-format.md` の「見た目」に従う。違いは 1 つ。表を折りたたみの外に置いてよい。
 - 画像と動画は本文のファイルと同じディレクトリに置き、`![<n> <state>](./<file>.png)`、単独の段落の `![](./qa.mp4)` と書いて、`--attach` で渡す。`<img>` の tag は書き換えられず、壊れた画像になる。画像は 10 MB まで。HTML には添付できないので、`data:` の URL で埋める。
 - 公開の repository に、秘密の情報や顧客のデータが写った素材を載せない。アーティファクトを消しても、upload したファイルは URL を知っていれば開ける。写り込むときは載せずに、ユーザーに聞く。
 
 ## verification と review-verification
 
 ````markdown
-> Claude Code が作成しました。
+![Claude Code generated](https://img.shields.io/badge/Claude_Code-generated-8250df?style=flat-square)
 
 ## Summary
 
@@ -83,7 +83,7 @@ PR のアーティファクトに置く文書の型。どの名前をいつ作�
 ## decisions
 
 ```markdown
-> Claude Code が作成しました。
+![Claude Code generated](https://img.shields.io/badge/Claude_Code-generated-8250df?style=flat-square)
 
 <何の作業で、いくつの判断をしたかを 1 文>
 
@@ -100,8 +100,14 @@ PR のアーティファクトに置く文書の型。どの名前をいつ作�
 
 ## in-pictures
 
-HTML の page 1 枚で、`base:illustrate` が作る。body の最初の要素は `<p>Claude Code が作成しました。</p>`。見出しは `Before / After`（変更の前と後を 1 枚で）と `Flow`（変わった流れの図）の 2 つで、この順に、合うものだけを置く。絵は 1 枚で足りることが多い。
+HTML の page 1 枚で、`base:illustrate` が作る。body の最初の要素は次の札で、一字一句このまま置く。左が灰色の「Claude Code」、右が紫（`#8250df`）の「generated」で、inline の CSS だけで描く。
+
+```html
+<p style="display:flex;margin:0 0 16px;font:11px/20px Verdana,Geneva,sans-serif;color:#fff"><span style="padding:0 6px;background:#555">Claude Code</span> <span style="padding:0 6px;background:#8250df">generated</span></p>
+```
+
+見出しは `Before / After`（変更の前と後を 1 枚で）と `Flow`（変わった流れの図）の 2 つで、この順に、合うものだけを置く。絵は 1 枚で足りることが多い。
 
 ## ui-diff
 
-HTML なので、型は `../pr-qa/references/ui-diff.html` にあり、`../pr-qa/scripts/build-ui-diff.py` がそこから作る。作り方は `../pr-qa/references/ui-diff.md`。
+HTML なので、型は `../pr-qa/references/ui-diff.html` にあり（body の最初の要素は in-pictures と同じ札）、`../pr-qa/scripts/build-ui-diff.py` がそこから作る。作り方は `../pr-qa/references/ui-diff.md`。
