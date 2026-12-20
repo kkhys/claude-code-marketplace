@@ -374,6 +374,8 @@ check 'shipping.md reports a missing condition and does not fill it in' \
   '1' "$(grep -c '^6\. .*欠けた条件と読んだ値を報告して止まる。.*欠けを埋めることではない。.*条件を緩めて通さない。' "${SHIPPING}")"
 check 'shipping.md uses a verdict that is already there for the head' \
   '1' "$(grep -c "^5\. .*${tick}## Verifier${tick} に、今の head での判定がすでにあれば、それを使い、起動しない。" "${SHIPPING}")"
+check 'a verifier the session has not registered is a missing condition, not a role to fill in' \
+  '1' "$(grep -c "^5\. .*${tick}base:verifier${tick} が Agent tool に登録されていない.*ほかの agent や自分の確認で代えず、検証役の行を欠けとして報告し、次の一手に、base の plugin の更新" "${SHIPPING}")"
 check 'a request that ends at a draft PR stops before ready even when every condition holds' \
   '1' "$(grep -c '^7\. 依頼が、PR を draft のまま残して終わるもの（入口の「依頼の形で終わる場所が変わる」）なら、すべて満たされていても ready にも merge にもせず、' "${SHIPPING}")"
 check 'the entry skill takes such a request through the conditions and the verifier, and no further' \
