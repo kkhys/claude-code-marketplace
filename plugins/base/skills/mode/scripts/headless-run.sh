@@ -14,7 +14,8 @@ set -euo pipefail
 #   stream.jsonl  the session's stream-json output
 #   stderr.log    its stderr
 #   gh-calls.log  one line per gh call the session made, shell-quoted
-#   summary       plugin=<its directory>, head=<SHA it was at>, ended=result|timeout|exited
+#   summary       plugin=<its directory>, head=<SHA it was at, with -dirty when it
+#                 had uncommitted changes>, ended=result|timeout|exited
 #   state/ tmp/   the session's XDG_STATE_HOME and TMPDIR, so its progress
 #                 notes, reflect lines and watcher state never reach the
 #                 user's, or another run's
@@ -69,9 +70,7 @@ has_result() {
   grep -q '^{"type":"result"' "$1/stream.jsonl" 2> /dev/null
 }
 
-# The head a run can be tied to. Uncommitted changes under the plugin have no
-# SHA, so they are marked and never compare as current.
-plugin_head() {
+plugin_revision() {
   local dir="$1" sha
   sha="$(git -C "${dir}" rev-parse HEAD 2> /dev/null)" \
     || die "${dir} is not in a git repository; a run must be tied to a head"
@@ -89,7 +88,7 @@ status_line() {
   recorded="$(summary_value "${out}" head)"
   ended="$(summary_value "${out}" ended)"
   if [[ "${recorded}" != *-dirty && -d "${plugin}" \
-    && "$(plugin_head "${plugin}")" == "${recorded}" ]]; then
+    && "$(plugin_revision "${plugin}")" == "${recorded}" ]]; then
     state=current
   fi
   printf '%s\t%s\t%s\t%s\n' "${state}" "${ended:-unknown}" "${recorded:-unknown}" "${out}"
@@ -153,7 +152,7 @@ run() {
 
   local claude head tool path
   claude="$(command -v claude)" || die 'no claude on PATH'
-  head="$(plugin_head "${plugin}")"
+  head="$(plugin_revision "${plugin}")"
 
   mkdir -p "${out}"
   out="$(absolute "${out}")"
@@ -187,21 +186,23 @@ EOF
       "${claude}" -p --plugin-dir "${plugin}" --output-format stream-json --verbose \
       ${claude_args[@]+"${claude_args[@]}"} < "${prompt}" > "${out}/stream.jsonl" 2> "${out}/stderr.log"
   ) &
-  local pid=$! ended=exited deadline=$((SECONDS + timeout))
+  local pid=$! ended deadline=$((SECONDS + timeout))
   # Disowned so that the shell prints no job notice when the session is killed.
   disown "${pid}"
   trap 'stop_tree "${pid}"' EXIT
 
-  while kill -0 "${pid}" 2> /dev/null && ! has_result "${out}"; do
-    ((SECONDS < deadline)) || { ended=timeout; break; }
+  while kill -0 "${pid}" 2> /dev/null && ! has_result "${out}" && ((SECONDS < deadline)); do
     sleep 0.5
   done
-  stop_tree "${pid}"
-  trap - EXIT
-  # Read once more: a session that ended by itself wrote the event on its way out.
   if has_result "${out}"; then
     ended=result
+  elif kill -0 "${pid}" 2> /dev/null; then
+    ended=timeout
+  else
+    ended=exited
   fi
+  stop_tree "${pid}"
+  trap - EXIT
 
   printf 'ended=%s\n' "${ended}" >> "${out}/summary"
   status_line "${out}" || true

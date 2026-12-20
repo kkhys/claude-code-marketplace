@@ -526,8 +526,6 @@ reset_artifacts
 check 'a saved artifact whose upload failed is exit 2, not a success' \
   '2' "$(STUB_RECORD=$'created\t7\tname\t-\tupload failed' status_of publish "${PR_URL}" verification "${art}/files/verification.md")"
 
-# headless-run.sh against a claude stub. The script runs from a copy inside a
-# throwaway plugin, so the head it records is a known one.
 hl="${WORK}/headless"
 plug="${hl}/plugin"
 mkdir -p "${plug}/skills/mode/scripts" "${hl}/path" "${hl}/proj" "${hl}/seen" "${hl}/other"
@@ -542,10 +540,6 @@ git init -q -b main "${hl}/other"
 plug_head="$(hl_commit "${plug}" init)"
 other_head="$(hl_commit "${hl}/other" init)"
 
-# The stub writes down what a session can see, calls gh once, and then behaves
-# as FAKE_MODE says: watch answers and stays alive behind a background command
-# (a PR watch does that to a real session), quiet exits without an answer,
-# hang never answers and only quotes a result event inside a string.
 cat > "${hl}/path/claude" <<'STUB'
 #!/bin/bash
 seen="${FAKE_SEEN}"
@@ -559,15 +553,15 @@ gh pr list --head 'a b' > "${seen}/gh-out" 2> /dev/null
 echo "$?" > "${seen}/gh-status"
 echo "$$" > "${seen}/pid"
 case "${FAKE_MODE}" in
-  watch)
+  answers-and-stays-alive)
     sleep 300 &
     echo "$!" > "${seen}/child"
     echo '{"type":"system","subtype":"init"}'
     echo '{"type":"result","subtype":"success"}'
     wait
     ;;
-  quiet) echo '{"type":"assistant"}' ;;
-  hang)
+  exits-unanswered) echo '{"type":"assistant"}' ;;
+  quotes-a-result-and-never-answers)
     echo '{"type":"user","text":"{\"type\":\"result\"}"}'
     sleep 300
     ;;
@@ -580,7 +574,7 @@ chmod +x "${hl}/path/claude" "${hl}/path/gh" "${hl}/path/codex" "${hl}/handler"
 printf 'ログインの不具合を直して\n' > "${hl}/prompt.txt"
 
 headless() {
-  (cd "${hl}" && PATH="${hl}/path:${PATH}" FAKE_SEEN="${hl}/seen" FAKE_MODE="${MODE:-watch}" \
+  (cd "${hl}" && PATH="${hl}/path:${PATH}" FAKE_SEEN="${hl}/seen" FAKE_MODE="${MODE:-answers-and-stays-alive}" \
     bash "${plug}/skills/mode/scripts/headless-run.sh" "$@")
 }
 seen() {
@@ -621,14 +615,14 @@ check 'the summary names the plugin, its head and how the run ended' \
 check 'the stream is kept' '2' "$(awk 'END { print NR }' "${hl}/out1/stream.jsonl")"
 
 check 'a session that exits without an answer makes the run exit 2' \
-  '2' "$(MODE=quiet status_of headless run --dir proj --out out2 --prompt-file prompt.txt --gh-handler handler)"
+  '2' "$(MODE=exits-unanswered status_of headless run --dir proj --out out2 --prompt-file prompt.txt --gh-handler handler)"
 check 'and is recorded as exited' \
   "current	exited	${plug_head}	${hl}/out2" "$(cat "${WORK}/stdout")"
 check 'a handler answers the recorded call with its own output and status' \
   'pr list --head a\ b|3|handled: pr list --head a b' "$(cat "${hl}/out2/gh-calls.log")|$(seen gh-status)|$(seen gh-out)"
 
 check 'a session that never answers is stopped at the timeout, exit 2' \
-  '2' "$(MODE=hang status_of headless run --dir proj --out out3 --prompt-file prompt.txt --timeout 1)"
+  '2' "$(MODE=quotes-a-result-and-never-answers status_of headless run --dir proj --out out3 --prompt-file prompt.txt --timeout 1)"
 check 'a result event quoted inside another event does not count' \
   "current	timeout	${plug_head}	${hl}/out3 stopped" "$(cat "${WORK}/stdout") $(stopped "$(seen pid)")"
 

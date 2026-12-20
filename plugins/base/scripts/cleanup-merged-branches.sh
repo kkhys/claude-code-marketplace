@@ -14,8 +14,6 @@ set -euo pipefail
 #     which GitHub still knows after the branch is gone.
 # Runs synchronously and reports through systemMessage, so the user sees what
 # was deleted instead of discovering it later.
-# A deleted branch takes its progress note with it: nothing reads the note of
-# a branch that landed, and the session that would have cleared it may be gone.
 
 SCRIPT_NAME="$(basename "${BASH_SOURCE[0]}")"
 readonly SCRIPT_NAME

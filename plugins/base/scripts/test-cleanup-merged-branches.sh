@@ -25,7 +25,6 @@ WORK="$(mktemp -d)"
 readonly WORK
 trap 'rm -rf "${WORK}"' EXIT
 
-# The hook removes progress notes; keep it away from the developer's own.
 export XDG_STATE_HOME="${WORK}/state"
 
 # gh is stubbed: FAKE_GH_MERGED_HEADS lists the head SHAs it reports for
@@ -221,7 +220,6 @@ check 'a branch checked out in a worktree survives' \
 check 'it is not reported as a failed deletion, and keeps its note' \
   '|yes' "${out}|$(exists "${note}")"
 
-# The same with a pruned upstream: the track column is filled, the path follows.
 repo="$(new_repo worktree-gone)"
 feature "${repo}" feat/wt-gone
 git -C "${repo}" merge -q --squash feat/wt-gone > /dev/null
