@@ -535,6 +535,7 @@ hl_commit() {
   git -C "$1" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m "$2"
   git -C "$1" rev-parse HEAD
 }
+echo '{}' > "${plug}/plugin.json"
 git init -q -b main "${plug}"
 git init -q -b main "${hl}/other"
 plug_head="$(hl_commit "${plug}" init)"
@@ -552,30 +553,53 @@ printf '%s %s\n' "$(command -v git)" "$(command -v codex || echo 'no codex')" > 
 gh pr list --head 'a b' > "${seen}/gh-out" 2> /dev/null
 echo "$?" > "${seen}/gh-status"
 echo "$$" > "${seen}/pid"
+echo 'a warning from the session' >&2
 case "${FAKE_MODE}" in
   answers-and-stays-alive)
-    sleep 300 &
+    bash -c 'set -m; sleep 300 & echo "$!" > "$1/grandchild"; wait' _ "${seen}" &
     echo "$!" > "${seen}/child"
+    (sleep 300 & echo "$!" > "${seen}/orphan")
     echo '{"type":"system","subtype":"init"}'
-    echo '{"type":"result","subtype":"success"}'
+    echo '{"duration_api_ms":1,"stop_reason":"end_turn","type":"result","subtype":"success"}'
     wait
+    ;;
+  commits-to-the-plugin-answers-and-exits)
+    git -C "${FAKE_PLUGIN}" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m 'during the run'
+    echo '{"duration_api_ms":1,"type":"result","subtype":"success"}'
     ;;
   exits-unanswered) echo '{"type":"assistant"}' ;;
   quotes-a-result-and-never-answers)
     echo '{"type":"user","text":"{\"type\":\"result\"}"}'
+    echo '{"type":"user","message":{"content":[{"type":"result"}]}}'
     sleep 300
     ;;
 esac
 STUB
 printf '#!/bin/bash\necho "real: $*"\n' > "${hl}/path/gh"
-printf '#!/bin/bash\necho "handled: $*"\nexit 3\n' > "${hl}/handler"
+printf '#!/bin/bash\nprintf "handled:"\nprintf " %%q" "$@"\necho\nexit 3\n' > "${hl}/handler"
 printf '#!/bin/bash\n' > "${hl}/path/codex"
-chmod +x "${hl}/path/claude" "${hl}/path/gh" "${hl}/path/codex" "${hl}/handler"
+REAL_GIT="$(command -v git)"
+export REAL_GIT
+cat > "${hl}/path/git" <<'STUB'
+#!/bin/bash
+if [[ -n "${FAKE_GIT_STATUS_FAILS:-}" && " $* " == *' status '* ]]; then
+  echo 'fatal: index file smaller than expected' >&2
+  exit 128
+fi
+exec "${REAL_GIT}" "$@"
+STUB
+chmod +x "${hl}/path/claude" "${hl}/path/gh" "${hl}/path/codex" "${hl}/path/git" "${hl}/handler"
 printf 'ログインの不具合を直して\n' > "${hl}/prompt.txt"
 
+# Every run is bounded: a session the script fails to stop must fail a check,
+# not hold the test for the default hour.
 headless() {
-  (cd "${hl}" && PATH="${hl}/path:${PATH}" FAKE_SEEN="${hl}/seen" FAKE_MODE="${MODE:-answers-and-stays-alive}" \
-    bash "${plug}/skills/mode/scripts/headless-run.sh" "$@")
+  local subcommand="$1"
+  shift
+  [[ "${subcommand}" != run ]] || set -- --timeout 20 "$@"
+  (cd "${hl}" && PATH="${hl}/path:${PATH}" FAKE_SEEN="${hl}/seen" FAKE_PLUGIN="${plug}" \
+    FAKE_MODE="${MODE:-answers-and-stays-alive}" \
+    exec bash "${plug}/skills/mode/scripts/headless-run.sh" "${subcommand}" "$@")
 }
 seen() {
   cat "${hl}/seen/$1"
@@ -598,8 +622,8 @@ check 'a run whose session answers exits 0' \
   '0' "$(status_of headless run --dir proj --out out1 --prompt-file prompt.txt -- --model sonnet)"
 check 'its last line says current, how it ended, the head and the directory' \
   "current	result	${plug_head}	${hl}/out1" "$(cat "${WORK}/stdout")"
-check 'the session and the background command it left are stopped once it answered' \
-  'stopped' "$(stopped "$(seen pid)" "$(seen child)")"
+check 'the session is stopped once it answered, with its child, a grandchild in a group of its own, and a process whose parent is gone' \
+  'stopped' "$(stopped "$(seen pid)" "$(seen child)" "$(seen grandchild)" "$(seen orphan)")"
 check 'claude gets the plugin of the script, stream-json, and the arguments after --' \
   "-p --plugin-dir ${plug} --output-format stream-json --verbose --model sonnet" "$(seen args | xargs)"
 check 'the session starts in --dir with the prompt on stdin' \
@@ -612,18 +636,19 @@ check 'a gh call is recorded shell-quoted, and fails without a handler' \
   'pr list --head a\ b|1|' "$(cat "${hl}/out1/gh-calls.log")|$(seen gh-status)|$(seen gh-out)"
 check 'the summary names the plugin, its head and how the run ended' \
   "plugin=${plug} head=${plug_head} ended=result" "$(xargs < "${hl}/out1/summary")"
-check 'the stream is kept' '2' "$(awk 'END { print NR }' "${hl}/out1/stream.jsonl")"
+check 'the stream and stderr are kept' \
+  '2 a warning from the session' "$(awk 'END { print NR }' "${hl}/out1/stream.jsonl") $(cat "${hl}/out1/stderr.log")"
 
 check 'a session that exits without an answer makes the run exit 2' \
   '2' "$(MODE=exits-unanswered status_of headless run --dir proj --out out2 --prompt-file prompt.txt --gh-handler handler)"
 check 'and is recorded as exited' \
   "current	exited	${plug_head}	${hl}/out2" "$(cat "${WORK}/stdout")"
-check 'a handler answers the recorded call with its own output and status' \
-  'pr list --head a\ b|3|handled: pr list --head a b' "$(cat "${hl}/out2/gh-calls.log")|$(seen gh-status)|$(seen gh-out)"
+check 'a handler gets the recorded call argument by argument, and answers with its own output and status' \
+  'pr list --head a\ b|3|handled: pr list --head a\ b' "$(cat "${hl}/out2/gh-calls.log")|$(seen gh-status)|$(seen gh-out)"
 
 check 'a session that never answers is stopped at the timeout, exit 2' \
   '2' "$(MODE=quotes-a-result-and-never-answers status_of headless run --dir proj --out out3 --prompt-file prompt.txt --timeout 1)"
-check 'a result event quoted inside another event does not count' \
+check 'a result event quoted or nested inside another event does not count' \
   "current	timeout	${plug_head}	${hl}/out3 stopped" "$(cat "${WORK}/stdout") $(stopped "$(seen pid)")"
 
 check 'the real gh as the handler, --tool and --plugin-dir are accepted together' \
@@ -634,6 +659,20 @@ check 'the call reaches the real gh, the named tool is linked, the head is the n
 check 'claude is pointed at the named plugin' \
   "--plugin-dir ${hl}/other" "$(seen args | xargs | grep -o -- '--plugin-dir [^ ]*')"
 
+mkdir "${hl}/out7"
+check 'an empty directory is taken, a timeout with a leading zero is decimal, a default tool named again is linked once' \
+  '0' "$(status_of headless run --dir proj --out out7 --prompt-file prompt.txt --timeout 08 --tool git)"
+
+# Started without the helper: the signal has to reach the script itself.
+: > "${hl}/seen/pid"
+(cd "${hl}" && PATH="${hl}/path:${PATH}" FAKE_SEEN="${hl}/seen" FAKE_MODE=quotes-a-result-and-never-answers \
+  exec bash "${plug}/skills/mode/scripts/headless-run.sh" run --dir proj --out out8 --prompt-file prompt.txt) > /dev/null 2>&1 &
+script_pid=$!
+until [[ -s "${hl}/seen/pid" ]]; do sleep 0.1; done
+kill -TERM "${script_pid}"
+wait "${script_pid}" 2> /dev/null || true
+check 'a script that is killed takes its session with it' 'stopped' "$(stopped "$(seen pid)")"
+
 check 'a directory that already holds a run is refused' \
   '1' "$(status_of headless run --dir proj --out out1 --prompt-file prompt.txt)"
 check 'by the check for it, with the reason, and keeps its summary' \
@@ -642,13 +681,33 @@ check 'gh cannot be linked in place of the stub' \
   '1' "$(status_of headless run --dir proj --out out9 --prompt-file prompt.txt --tool gh)"
 check 'a run needs --dir, --out and --prompt-file' \
   '1' "$(status_of headless run --dir proj --out out9)"
+check 'an option it does not know is refused' \
+  '1' "$(status_of headless run --dir proj --out out9 --prompt-file prompt.txt --plugin_dir other)"
 check 'a plugin outside a git repository cannot be tied to a head' \
   '1' "$(status_of headless run --dir proj --out out9 --prompt-file prompt.txt --plugin-dir "${WORK}")"
+check 'a name that is no program on PATH cannot be a tool' \
+  '1' "$(status_of headless run --dir proj --out out9 --prompt-file prompt.txt --tool printf)"
+check 'a plugin whose state git cannot read is not taken for clean' \
+  '1 1' "$(FAKE_GIT_STATUS_FAILS=1 status_of headless run --dir proj --out out9 --prompt-file prompt.txt) $(grep -c 'index file smaller than expected' "${WORK}/stderr")"
+check 'an out directory inside the plugin is refused: the run would make the plugin dirty' \
+  '1 1' "$(status_of headless run --dir proj --out plugin/out9 --prompt-file prompt.txt) $(grep -c 'is inside the plugin' "${WORK}/stderr")"
+check 'a refused run starts no session and leaves no directory behind' \
+  'no no' "$([[ -e "${hl}/out9" ]] && echo yes || echo no) $([[ -e "${plug}/out9" ]] && echo yes || echo no)"
 
 check 'status reads a run back as current while the plugin has not moved' \
   "0 current	result	${plug_head}	out1" "$(status_of headless status out1) $(cat "${WORK}/stdout")"
+check 'status does not take an unreadable plugin for clean either' \
+  "1 stale	result	${plug_head}	out1" "$(FAKE_GIT_STATUS_FAILS=1 status_of headless status out1) $(cat "${WORK}/stdout")"
+mkdir "${hl}/killed"
+printf 'plugin=%s\nhead=%s\n' "${plug}" "${plug_head}" > "${hl}/killed/summary"
+check 'a run that was killed before it recorded how it ended is stale' \
+  "1 stale	unknown	${plug_head}	killed" "$(status_of headless status killed) $(cat "${WORK}/stdout")"
+echo '{"version": 2}' > "${plug}/plugin.json"
+check 'an uncommitted edit of a tracked file makes the run stale, exit 1' \
+  "1 stale	result	${plug_head}	out1" "$(status_of headless status out1) $(cat "${WORK}/stdout")"
+git -C "${plug}" checkout -q -- plugin.json
 echo draft > "${plug}/skills/mode/SKILL.md"
-check 'an uncommitted change under the plugin makes the run stale, exit 1' \
+check 'and so does a file git does not track yet' \
   "1 stale	result	${plug_head}	out1" "$(status_of headless status out1) $(cat "${WORK}/stdout")"
 check 'a run on uncommitted changes still runs' \
   '0' "$(status_of headless run --dir proj --out out5 --prompt-file prompt.txt)"
@@ -664,6 +723,12 @@ check 'a new commit makes every earlier run stale' \
 check 'a directory without a run is stale, not an error of its own' \
   '1 stale	unknown	unknown	proj' "$(status_of headless status proj) $(cat "${WORK}/stdout")"
 check 'status needs a directory' '1' "$(status_of headless status)"
+
+plug_head="$(git -C "${plug}" rev-parse HEAD)"
+check 'a session that answers and exits by itself is a result too' \
+  '0' "$(MODE=commits-to-the-plugin-answers-and-exits status_of headless run --dir proj --out out10 --prompt-file prompt.txt)"
+check 'the head a run is tied to is the one the session started on, not one committed while it ran' \
+  "stale	result	${plug_head}	${hl}/out10" "$(cat "${WORK}/stdout")"
 
 echo
 echo "${pass_count} passed, ${fail_count} failed"

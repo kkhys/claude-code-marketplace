@@ -10,27 +10,33 @@ set -euo pipefail
 #        headless-run.sh status <out directory>...
 #
 # run starts the session in --dir with the prompt on stdin and writes into
-# --out, which must be new or empty and outside the plugin:
+# --out, which must be new or empty, outside the plugin, and in a directory
+# that exists:
 #   stream.jsonl  the session's stream-json output
 #   stderr.log    its stderr
 #   gh-calls.log  one line per gh call the session made, shell-quoted
 #   summary       plugin=<its directory>, head=<SHA it was at, with -dirty when it
-#                 had uncommitted changes>, ended=result|timeout|exited
+#                 had uncommitted changes>, ended=result|timeout|exited.
+#                 result says the session answered, not that it succeeded:
+#                 the event's subtype and is_error are in the stream
 #   state/ tmp/   the session's XDG_STATE_HOME and TMPDIR, so its progress
 #                 notes, reflect lines and watcher state never reach the
 #                 user's, or another run's
 #   bin/          the session's PATH with the system directories: the gh stub
 #                 and links to bash, git, jq, python3 and each --tool. Nothing
 #                 else the caller has installed is visible, the real gh and
-#                 other agents' CLIs included
+#                 other agents' CLIs included. Hooks of the user's other
+#                 plugins run under this PATH too: name what they need with
+#                 --tool (node, for one)
 # The gh stub records a call and fails. --gh-handler passes the call on to an
 # executable that answers it: a fixture, or "$(command -v gh)" for the real gh.
 # The plugin is the one this script lives in unless --plugin-dir names another
 # (a variant, or the control checkout).
 #
 # A session never exits while a background command it started is alive, a PR
-# watch for one. So run stops the session and everything it started as soon as
-# the result event is in the stream, or after --timeout.
+# watch for one. So run stops the session, its process group and every process
+# still under it as soon as the result event is in the stream, or after
+# --timeout. A process that left both the group and the tree is not found.
 #
 # status prints, like the last line of run, one line per out directory:
 #   <current|stale> <ended> <head> <directory>   (tab-separated)
@@ -66,15 +72,21 @@ absolute_file() {
   printf '%s/%s' "$(absolute "$(dirname -- "$1")")" "$(basename -- "$1")"
 }
 
+# The event is the line whose top-level type is result. type is not its first
+# key, and other events quote or nest the same words, so grep only narrows the
+# lines and jq decides. fromjson? skips a last line that is still being written.
 has_result() {
-  grep -q '^{"type":"result"' "$1/stream.jsonl" 2> /dev/null
+  grep '"type":"result"' "$1/stream.jsonl" 2> /dev/null \
+    | jq -R -e 'fromjson? | select(.type == "result")' > /dev/null 2>&1
 }
 
 plugin_revision() {
-  local dir="$1" sha
+  local dir="$1" sha changes
   sha="$(git -C "${dir}" rev-parse HEAD 2> /dev/null)" \
     || die "${dir} is not in a git repository; a run must be tied to a head"
-  [[ -z "$(git -C "${dir}" status --porcelain -- . 2> /dev/null)" ]] || sha+='-dirty'
+  changes="$(git -C "${dir}" status --porcelain -- . 2>&1)" \
+    || die "cannot read the state of ${dir}: ${changes}"
+  [[ -z "${changes}" ]] || sha+='-dirty'
   printf '%s' "${sha}"
 }
 
@@ -87,7 +99,7 @@ status_line() {
   plugin="$(summary_value "${out}" plugin)"
   recorded="$(summary_value "${out}" head)"
   ended="$(summary_value "${out}" ended)"
-  if [[ "${recorded}" != *-dirty && -d "${plugin}" \
+  if [[ -n "${ended}" && "${recorded}" != *-dirty && -d "${plugin}" \
     && "$(plugin_revision "${plugin}")" == "${recorded}" ]]; then
     state=current
   fi
@@ -103,18 +115,19 @@ descendants() {
   done
 }
 
-stop_tree() {
-  local pid="$1" target targets=() waited=0
+# The group reaches a process whose parent is gone, the tree one that was
+# started in a group of its own.
+stop_session() {
+  local pid="$1" target targets=("-$1") waited=0
   while IFS= read -r target; do
     targets+=("${target}")
   done < <(descendants "${pid}")
-  targets+=("${pid}")
-  kill -TERM "${targets[@]}" 2> /dev/null || true
+  kill -TERM -- "${targets[@]}" 2> /dev/null || true
   while kill -0 "${pid}" 2> /dev/null && ((waited < 50)); do
     sleep 0.1
     waited=$((waited + 1))
   done
-  kill -KILL "${targets[@]}" 2> /dev/null || true
+  kill -KILL -- "${targets[@]}" 2> /dev/null || true
 }
 
 run() {
@@ -141,6 +154,7 @@ run() {
   done
   [[ -n "${dir}" && -n "${out}" && -n "${prompt}" ]] || usage
   [[ "${timeout}" =~ ^[0-9]+$ ]] || die "--timeout takes seconds, got ${timeout}"
+  timeout=$((10#${timeout}))
   [[ -r "${prompt}" ]] || die "cannot read the prompt file ${prompt}"
   prompt="$(absolute_file "${prompt}")"
   if [[ -n "${gh_target}" ]]; then
@@ -150,12 +164,19 @@ run() {
   dir="$(absolute "${dir}")"
   plugin="$(absolute "${plugin}")"
 
-  local claude head tool path
+  local claude head tool path links=()
   claude="$(command -v claude)" || die 'no claude on PATH'
   head="$(plugin_revision "${plugin}")"
+  for tool in "${tools[@]}"; do
+    [[ "${tool##*/}" != gh ]] || die 'gh is always the stub; pass the real one to --gh-handler'
+    path="$(command -v "${tool}")" || die "no ${tool} on PATH"
+    [[ "${path}" == /* ]] || die "${tool} is not a program on PATH"
+    links+=("${path}")
+  done
+  out="$(absolute_file "${out}")"
+  [[ "${out}/" != "${plugin}/"* ]] || die "${out} is inside the plugin; a run there makes the plugin dirty"
 
   mkdir -p "${out}"
-  out="$(absolute "${out}")"
   [[ -z "$(ls -A "${out}")" ]] || die "${out} is not empty; every run gets a directory of its own"
   mkdir "${out}/bin" "${out}/state" "${out}/tmp"
   : > "${out}/gh-calls.log"
@@ -172,24 +193,26 @@ echo 'gh: not available in this run' >&2
 exit 1
 EOF
   chmod +x "${out}/bin/gh"
-  for tool in "${tools[@]}"; do
-    [[ "${tool}" != gh ]] || die 'gh is always the stub; pass the real one to --gh-handler'
-    path="$(command -v "${tool}")" || die "no ${tool} on PATH"
-    ln -s "${path}" "${out}/bin/${tool}"
+  for path in "${links[@]}"; do
+    ln -sf "${path}" "${out}/bin/${path##*/}"
   done
 
   printf 'plugin=%s\nhead=%s\n' "${plugin}" "${head}" > "${out}/summary"
 
+  local pid ended deadline=$((SECONDS + timeout))
+  # Job control gives the session a process group of its own to stop.
+  set -m
   (
     cd "${dir}"
     exec env PATH="${out}/bin:${SYSTEM_PATH}" XDG_STATE_HOME="${out}/state" TMPDIR="${out}/tmp" \
       "${claude}" -p --plugin-dir "${plugin}" --output-format stream-json --verbose \
       ${claude_args[@]+"${claude_args[@]}"} < "${prompt}" > "${out}/stream.jsonl" 2> "${out}/stderr.log"
   ) &
-  local pid=$! ended deadline=$((SECONDS + timeout))
+  pid=$!
+  trap 'stop_session "${pid}"' EXIT
+  set +m
   # Disowned so that the shell prints no job notice when the session is killed.
   disown "${pid}"
-  trap 'stop_tree "${pid}"' EXIT
 
   while kill -0 "${pid}" 2> /dev/null && ! has_result "${out}" && ((SECONDS < deadline)); do
     sleep 0.5
@@ -201,7 +224,7 @@ EOF
   else
     ended=exited
   fi
-  stop_tree "${pid}"
+  stop_session "${pid}"
   trap - EXIT
 
   printf 'ended=%s\n' "${ended}" >> "${out}/summary"
