@@ -515,6 +515,18 @@ printf '<!doctype html><body>%s<h1>x</h1></body>\n' "${ATTRIBUTION_CHIP/8250df/2
 check 'a chip of another colour is refused' '1 nothing' "$(outcome ui-diff "${art}/files/recoloured.html")"
 printf '<!doctype html><body><p><img alt="Claude Code generated" src="https://img.shields.io/badge/Claude_Code-generated-8250df?style=flat-square"></p></body>\n' > "${art}/files/fetched.html"
 check 'a page that fetches the badge image in place of the chip is refused' '1 nothing' "$(outcome ui-diff "${art}/files/fetched.html")"
+printf '<!doctype html><body><h1>x</h1>%s</body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/late.html"
+check 'a chip that is not the first element of the body is refused' '1 nothing' "$(outcome ui-diff "${art}/files/late.html")"
+printf '<!doctype html><!-- <body>%s --><body><h1>x</h1></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/commented.html"
+check 'a chip inside a comment that names a <body> is refused' '1 nothing' "$(outcome ui-diff "${art}/files/commented.html")"
+printf '<!doctype html><body><!-- first --> %s<h1>x</h1></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/after-comment.html"
+check 'a closed comment between <body> and the chip is not an element' '0 sent' "$(outcome ui-diff "${art}/files/after-comment.html")"
+reset_artifacts
+printf '<!doctype html>%s<h1>x</h1>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/bodiless.html"
+check 'a page without a <body> tag is refused' '1 nothing' "$(outcome ui-diff "${art}/files/bodiless.html")"
+printf '<!doctype html>\n<title><body></title><!-- <body> -->\n<body class="x">\n  %s\n<h1>x</h1></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/spaced.html"
+check 'attributes on <body>, white space before the chip and a <body named in the head are accepted' '0 sent' "$(outcome ui-diff "${art}/files/spaced.html")"
+reset_artifacts
 printf '<!doctype html><body><h1>x</h1></body>\n' > "${art}/files/unsigned.htm"
 check 'an .htm body without the chip is refused too' '1 nothing' "$(outcome ui-diff "${art}/files/unsigned.htm")"
 readonly SKILLS_DIR="${TEST_DIR}/../.."
@@ -572,6 +584,8 @@ check 'artifacts that cannot be read mean nothing can be published: exit 2' \
 reset_artifacts
 check 'a saved artifact whose upload failed is exit 2, not a success' \
   '2' "$(STUB_RECORD=$'created\t7\tname\t-\tupload failed' status_of publish "${PR_URL}" verification "${art}/files/verification.md")"
+check 'an empty column before the reason does not hide it' \
+  '2' "$(STUB_RECORD=$'created\t7\tname\t\tupload failed' status_of publish "${PR_URL}" verification "${art}/files/verification.md")"
 
 hl="${WORK}/headless"
 plug="${hl}/plugin"

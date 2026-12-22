@@ -44,6 +44,23 @@ refuse() {
   exit 1
 }
 
+# awk, not parameter expansion: cutting a page of several MB at a string that
+# is far away or absent takes bash minutes.
+chip_opens_body() {
+  [[ "$1" == *"${ATTRIBUTION_CHIP}"* ]] || return 1
+  CHIP="${ATTRIBUTION_CHIP}" LC_ALL=C awk '
+    {
+      at = index($0, ENVIRON["CHIP"])
+      if (!at) { before = before $0 "\n"; next }
+      before = before substr($0, 1, at - 1)
+      gsub(/<!--([^-]|-[^-]|--[^>])*-->/, "", before)
+      ok = before !~ /<!--/ && before ~ /<body([ \t\r\n][^>]*)?>[ \t\r\n]*$/
+      exit
+    }
+    END { exit !ok }
+  ' <<< "$1"
+}
+
 cannot() {
   printf 'publish-artifact.sh: cannot publish: %s\n' "$1" >&2
   exit 2
@@ -90,7 +107,9 @@ viewer_artifact_fields() {
 if ((check_only)); then
   current="$(viewer_artifact_fields)"
   if [[ -n "${current}" ]]; then
-    IFS=$'\t' read -r number _type current_commit _input_hash _uploads <<< "${current}"
+    # Tab is IFS whitespace: read would fold the tabs around an empty column
+    # into one and shift every column after it, so every row is cut on \x1f.
+    IFS=$'\x1f' read -r number _type current_commit _input_hash _uploads <<< "${current//$'\t'/$'\x1f'}"
     printf '%s\t%s\t%s/artifacts/%s\n' "${number}" "${current_commit/#-/}" "${url}" "${number}"
   fi
   exit 0
@@ -132,8 +151,8 @@ if [[ "${type}" == generic ]]; then
   [[ "${body}" == "${ATTRIBUTION_BADGE}"$'\n\n'* ]] \
     || refuse "the body must open with the badge alone on its first line and a blank second line; make the first line: ${ATTRIBUTION_BADGE}"
 else
-  [[ "${body}" == *"${ATTRIBUTION_CHIP}"* ]] \
-    || refuse "the page does not show the chip; make it the first element of the body: ${ATTRIBUTION_CHIP}"
+  chip_opens_body "${body}" \
+    || refuse "the page does not open its <body> with the chip; make it the first element of the body: ${ATTRIBUTION_CHIP}"
   # A lint that keeps our own pages free of code, not a filter against a
   # hostile page: whoever writes the page also publishes it, and the tab runs
   # a preview in its own sandbox after a warning. A Content-Security-Policy
@@ -181,7 +200,7 @@ readonly input_hash
 status=created
 current="$(viewer_artifact_fields)"
 if [[ -n "${current}" ]]; then
-  IFS=$'\t' read -r number current_type current_commit current_input_hash current_uploads <<< "${current}"
+  IFS=$'\x1f' read -r number current_type current_commit current_input_hash current_uploads <<< "${current//$'\t'/$'\x1f'}"
   [[ "${current_type}" == "${type}" ]] \
     || refuse "the ${name} artifact on this pull request is ${current_type}, and a type cannot change; publish it as ${current_type}"
   if [[ "${current_commit}" == "${commit}" && "${current_input_hash}" == "${input_hash}" && "${current_uploads}" == complete ]]; then
@@ -205,7 +224,7 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" != true ]]; then
     | gh pr-artifact publish "${url}" --name "${name}" --type "${type}" --commit "${commit}" \
       --body-file - ${attach_flags[@]+"${attach_flags[@]}"})" \
     || cannot "gh pr-artifact publish failed${record:+: ${record}}"
-  IFS=$'\t' read -r _ number _ _ reason <<< "${record}"
+  IFS=$'\x1f' read -r _ number _ _ reason <<< "${record//$'\t'/$'\x1f'}"
   [[ "${number}" =~ ^[0-9]+$ && -z "${reason}" ]] || cannot "gh pr-artifact publish answered: ${record}"
 else
   ((${#attachments[@]} == 0)) || cannot 'a cloud thread cannot upload attachments'
