@@ -397,6 +397,8 @@ late_recording="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
   ' "${file}" || basename "${file}"
 done)"
 check 'the recording comes after the review of one'"'"'s own change, and nothing is pushed while it runs' '' "${late_recording}"
+check 'a failed recording sends its fix through the review again' \
+  '3' "$(grep -lE '^[0-9]+\. 証拠を足す。.*「commit」して push し、[0-9]+ からやり直す。その直しも review を通してから、新しい subagent を起動する。' "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l | tr -d ' ')"
 check 'the entry skill sends a merge to the owner check before profiles.md' \
   '1' "$(grep -c "^- owner：.*merge だけは、${tick}profiles.md${tick} より先に ${tick}playbooks/shipping.md${tick} の 1 で owner を確かめる。$" "${REAL_SKILL_DIR}/SKILL.md")"
 check 'shipping.md does not merge a repository without checks' \
