@@ -145,11 +145,16 @@ progress() {
 }
 head_sha="$(git -C "${repo}" rev-parse --short HEAD)"
 
+check 'a first --request without --end is refused, and writes no note' \
+  "1 no" "$(status_of progress --request '「X を足して」' --stage 'feature.md 5') $([[ -e "${note_path}" ]] && echo yes || echo no)"
+check 'an --end outside full, draft and commit is refused' \
+  '1' "$(status_of progress --request '「X を足して」' --end merge)"
 check 'the first call creates the note at the fixed path and prints it' \
-  "${note_path}" "$(progress --request '「X を足して」' --stage 'feature.md 5' --next 'test を書く')"
-check 'the note has the seven headings in order, under the repository and branch' \
+  "${note_path}" "$(progress --request '「X を足して」' --end draft --stage 'feature.md 5' --next 'test を書く')"
+check 'the note has the eight headings in order, under the repository and branch' \
   '# acme-corp/duration-kit feature/add-thing
 ## 依頼
+## 終わる場所
 ## 途中で足された指示
 ## 今の段
 ## 済んだことと証拠
@@ -161,6 +166,19 @@ check 'a section nobody set says なし, the head is read from git, and a gh tha
   "$(awk '/^## 落とし穴/ { getline; a = $0 } /^## PR と head/ { getline; b = $0 } END { print a "|" b }' "${note_path}")"
 
 progress --stage 'feature.md 9' --done 'unittest 9 件 OK（out/test.log）' > /dev/null
+end_of_request() { awk '/^## 終わる場所/ { getline; print }' "${note_path}"; }
+check 'the end is kept by a later call, a --request and the same --end included' \
+  'draft|draft' "$(end_of_request)|$(progress --request '「X を足して」' --end draft > /dev/null; end_of_request)"
+check 'another --end alone is refused and changes nothing' \
+  '1 draft' "$(status_of progress --end full) $(end_of_request)"
+check 'the refusal says how a new request on the branch starts' \
+  '1' "$(grep -c -- 'remove the note with --clear first' "${WORK}/stderr")"
+check 'a later --request without --end keeps the end' \
+  '0 draft' "$(status_of progress --request '「X を足して」') $(end_of_request)"
+check 'a --gotcha is not the instruction that moves the end' \
+  '1 draft' "$(status_of progress --gotcha 'x' --end full) $(end_of_request)"
+check 'another --end replaces it together with the --added that moved the end' \
+  'full' "$(progress --added 'test も書いて' --end full > /dev/null; end_of_request)"
 check 'a later call replaces the sections it names and keeps the rest' \
   '「X を足して」|feature.md 9|unittest 9 件 OK（out/test.log）|test を書く' \
   "$(awk '/^## / { h = $0; next } { v[h] = $0 } END { print v["## 依頼"] "|" v["## 今の段"] "|" v["## 済んだことと証拠"] "|" v["## 次の一手"] }' "${note_path}")"
@@ -169,6 +187,14 @@ check 'the note is one file, with no temporary file left beside it' \
 before="$(cat "${note_path}")"
 progress > /dev/null
 check 'a call without flags changes nothing' "${before}" "$(cat "${note_path}")"
+other_end() {
+  local other_note
+  other_note="$(progress --branch watch/other "$@" 2> /dev/null)" || return 0
+  awk '/^## 終わる場所/ { getline; print }' "${other_note}"
+}
+check 'a note begun without a request has no end, and takes its first --end without --added' \
+  'なし|commit' "$(other_end --stage 'babysit')|$(other_end --end commit)"
+progress --branch watch/other --clear > /dev/null
 
 mkdir -p "${WORK}/ghstub"
 cat > "${WORK}/ghstub/gh" <<'STUB'
@@ -188,8 +214,10 @@ GH_STUB="${WORK}/ghstub" progress > /dev/null
 check 'the open PR of the branch is read from gh on every call, and a fork PR of the same name is skipped' \
   "PR: https://github.com/acme-corp/duration-kit/pull/12、head: ${head_sha}|seed が要る" \
   "$(awk '/^## PR と head/ { getline; b = $0 } /^## 落とし穴/ { getline; a = $0 } END { print b "|" a }' "${note_path}")"
+check 'a note of exactly 22 lines is written, and one of 23 is not' \
+  '0 22 1' "$(status_of progress --done $'a\nb\nc\nd') $(awk 'END { print NR }' "${note_path}") $(status_of progress --done $'a\nb\nc\nd\ne')"
 
-check 'a note past 20 lines is refused' \
+check 'a note past 22 lines is refused' \
   '1' "$(status_of progress --done "$(printf 'line\n%.0s' 1 2 3 4 5 6 7 8)")"
 check 'a refused call leaves the note as it was' \
   '1' "$(grep -c 'seed が要る' "${note_path}")"
@@ -199,7 +227,7 @@ check 'a flag without a value is refused' '1' "$(status_of progress --stage)"
 progress --done $'ran the suite\n## 落とし穴\n# not a heading' > /dev/null
 progress --next 'push' > /dev/null
 check 'a value line that starts with # cannot cut a section or add a heading' \
-  '3 lines, 7 headings' \
+  '3 lines, 8 headings' \
   "$(awk '/^## 済んだことと証拠/ { on = 1; next } /^## / { on = 0 } on { n++ } END { print n " lines," }' "${note_path}") $(grep -c '^## ' "${note_path}") headings"
 progress --done 'unittest 9 件 OK' > /dev/null
 
@@ -390,6 +418,9 @@ check '--check prints the number, commit and URL of the viewer'"'"'s artifact' \
   $'4\t'"${HEAD_SHA}"$'\t'"${PR_URL}/artifacts/4" "$(publish --check "${PR_URL}" verification)"
 check '--check prints nothing for a name nobody published' '|0' \
   "$(publish --check "${PR_URL}" decisions)|$?"
+jq '.[0].type = null' "${art}/list.json" > "${art}/list.tmp" && mv "${art}/list.tmp" "${art}/list.json"
+check '--check keeps the commit in its column when the type is empty' \
+  "${HEAD_SHA}" "$(publish --check "${PR_URL}" verification | cut -f 2)"
 
 stored verification viewer "${OTHER_SHA}" generic "${verification}" > "${art}/list.json"
 check 'the same input on a new commit is an update' \
@@ -515,6 +546,24 @@ printf '<!doctype html><body>%s<h1>x</h1></body>\n' "${ATTRIBUTION_CHIP/8250df/2
 check 'a chip of another colour is refused' '1 nothing' "$(outcome ui-diff "${art}/files/recoloured.html")"
 printf '<!doctype html><body><p><img alt="Claude Code generated" src="https://img.shields.io/badge/Claude_Code-generated-8250df?style=flat-square"></p></body>\n' > "${art}/files/fetched.html"
 check 'a page that fetches the badge image in place of the chip is refused' '1 nothing' "$(outcome ui-diff "${art}/files/fetched.html")"
+printf '<!doctype html><body><h1>x</h1>%s</body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/late.html"
+check 'a chip that is not the first element of the body is refused' '1 nothing' "$(outcome ui-diff "${art}/files/late.html")"
+printf '<!doctype html><!-- <body>%s --><body><h1>x</h1></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/commented.html"
+check 'a chip inside a comment that names a <body> is refused' '1 nothing' "$(outcome ui-diff "${art}/files/commented.html")"
+printf '<!doctype html><body><!-- first --> %s<h1>x</h1></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/after-comment.html"
+check 'a closed comment between <body> and the chip is not an element' '0 sent' "$(outcome ui-diff "${art}/files/after-comment.html")"
+reset_artifacts
+printf '<!doctype html>%s<h1>x</h1>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/bodiless.html"
+check 'a page without a <body> tag is refused' '1 nothing' "$(outcome ui-diff "${art}/files/bodiless.html")"
+printf '<!doctype html><body><!-- a --><h1>x</h1><!-- b -->%s</body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/between.html"
+check 'an element between two comments still comes before the chip' '1 nothing' "$(outcome ui-diff "${art}/files/between.html")"
+printf '<!doctype html><bodyguard>%s</bodyguard>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/bodyguard.html"
+check 'a tag whose name only starts with body is not <body>' '1 nothing' "$(outcome ui-diff "${art}/files/bodyguard.html")"
+printf '<!doctype html><h1>x</h1>%s\n<body>%s</body>\n' "${ATTRIBUTION_CHIP}" "${ATTRIBUTION_CHIP}" > "${art}/files/second.html"
+check 'a second chip that opens a later <body> does not make up for the first' '1 nothing' "$(outcome ui-diff "${art}/files/second.html")"
+printf '<!doctype html>\n<title><body></title><!-- <body> -->\n<body class="x">\n  %s\n<h1>x</h1></body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/spaced.html"
+check 'attributes on <body>, white space before the chip and a <body named in the head are accepted' '0 sent' "$(outcome ui-diff "${art}/files/spaced.html")"
+reset_artifacts
 printf '<!doctype html><body><h1>x</h1></body>\n' > "${art}/files/unsigned.htm"
 check 'an .htm body without the chip is refused too' '1 nothing' "$(outcome ui-diff "${art}/files/unsigned.htm")"
 readonly SKILLS_DIR="${TEST_DIR}/../.."
@@ -572,6 +621,8 @@ check 'artifacts that cannot be read mean nothing can be published: exit 2' \
 reset_artifacts
 check 'a saved artifact whose upload failed is exit 2, not a success' \
   '2' "$(STUB_RECORD=$'created\t7\tname\t-\tupload failed' status_of publish "${PR_URL}" verification "${art}/files/verification.md")"
+check 'an empty column before the reason does not hide it' \
+  '2' "$(STUB_RECORD=$'created\t7\tname\t\tupload failed' status_of publish "${PR_URL}" verification "${art}/files/verification.md")"
 
 hl="${WORK}/headless"
 plug="${hl}/plugin"

@@ -23,6 +23,7 @@
 
 ## guardrail
 
+- 外部の CLI や API を stub にするときは、先に本物の出力を 1 回取り、その形で stub を書く。思い込みの形で書いた stub は、本物で動かない code の test を通す。
 - 誤った実装に合わせるためだけに test を変えない。
 - 既存の assertion を弱めない。弱めてよいのは、期待される振る舞いが本当に変わり、その理由がはっきりしているときだけ。
 - regression test は bug に焦点を合わせる。fixture の広い書き換えや、関係のない coverage の拡大は避ける。

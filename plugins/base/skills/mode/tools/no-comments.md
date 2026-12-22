@@ -6,7 +6,7 @@ comment-reviewer の新しい目に従う。
 
 ## 範囲
 
-呼び出し元が渡したファイルか diff を使う。なければ、base branch（既定は `main`）に対する今の diff を、working tree も含めて使う。渡すのは差分の範囲だけだ。agent は shell を持たないので、diff はファイルに書き出し（`git diff <base> > <file>`）、そのパスで渡す。ユーザーが貼った code も、差分に入れば同じ範囲に入る。そこだけ編集を止める指示は付けず、消したものと直したものを報告に並べる。
+呼び出し元が渡したファイルか diff を使う。なければ、base branch（既定は `main`）に対する branch の diff を使う。変更を commit してあれば `git diff <base>...HEAD` で作る。元からある無関係の未 commit の差分（submodule の pointer など）を範囲に混ぜないためだ。自分の変更がまだ commit されていないときだけ、working tree も含める（`git diff <base>`）。渡すのは差分の範囲だけだ。agent は shell を持たないので、diff はファイルに書き出し（`> <file>`）、そのパスで渡す。ユーザーが貼った code も、差分に入れば同じ範囲に入る。そこだけ編集を止める指示は付けず、消したものと直したものを報告に並べる。
 
 ## 手順
 

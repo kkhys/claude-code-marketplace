@@ -33,8 +33,8 @@
 5. 毎周、`tools/show-me-your-work.md` で 1 行残す。何が変わったかと、述語が動いたか。
 6. 述語が満たされたら止まる。頭打ちは止まる理由ではないので、攻め方を変えて越える。同じ所で 3 周続けて述語が動かなければ、逃げ道のとおりに止まる。勝ちを宣言するために述語をゆるめない。
 7. code を変えたなら、PR の前の関門。diff が 1 行でも、次の 3 つが済むまで push と `gh pr create` をしない。
-   - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
-   - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
+   - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --end <full|draft|commit> --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
+   - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。追加行が 0（`git diff --numstat <base>...HEAD` の 1 列目がどれも 0）なら呼ばず、todo に `n/a: 追加行 0` と書く。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 8. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。5 の記録から、形を決めた判断を選び、アーティファクト `decisions` にして、リンクを `## Tradeoffs` の最後に置く（「PR」の「証拠」）。続けて「PR のあと」を行う。
 9. `babysit` を呼び、CI が green で未解決の thread がなくなるまで見張る。

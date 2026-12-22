@@ -322,26 +322,33 @@ check 'the entry skill carries the read-before-write rule in one line' \
 
 merge_line="merge と、draft から ready への切り替えは、owner が kkhys の repository では ${tick}playbooks/shipping.md${tick} の条件で行い、ほかの repository では止まる。"
 stop_line="止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。${merge_line}"
+readonly OPENS_NO_PR=' arena multi-phase-plan pause-safely review-panel shipping '
+points_at_a_pr() {
+  grep -qE 'playbooks/opening-a-pr\.md|gh pr create|gh stack submit|「PR の前の関門」' "$1"
+}
 no_stop_line="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
-  grep -q 'draft PR' "${file}" || continue
+  points_at_a_pr "${file}" || continue
+  [[ "${OPENS_NO_PR}" != *" $(basename "${file}" .md) "* ]] || continue
   awk -v line="${stop_line}" '
     index($0, line) == 1 { found = 1 }
     /^1\. / { exit }
     END { exit found ? 0 : 1 }
   ' "${file}" || basename "${file}"
 done)"
-check 'every playbook that opens a draft PR states the stop line before its first step' '' "${no_stop_line}"
+check 'every playbook that points at the way to a PR states the stop line before its first step, or is listed as opening none' '' "${no_stop_line}"
+check 'every playbook listed as opening no PR exists and still points at the way to one' \
+  '' "$(for name in ${OPENS_NO_PR}; do points_at_a_pr "${REAL_SKILL_DIR}/playbooks/${name}.md" 2> /dev/null || echo "${name}"; done)"
 bad_gate="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
   grep -q 'PR の前の関門。' "${file}" || continue
   awk '
     /PR の前の関門。.*次の 3 つが済むまで push と/ { gate = NR }
-    gate && NR == gate + 1 && /scripts\/progress-note\.sh --request/ { a = 1 }
-    gate && NR == gate + 2 && /simplify/ { b = 1 }
+    gate && NR == gate + 1 && /scripts\/progress-note\.sh --request "<依頼の原文>" --end <full\|draft\|commit> / { a = 1 }
+    gate && NR == gate + 2 && /simplify.*追加行が 0（.*）なら呼ばず、/ { b = 1 }
     gate && NR == gate + 3 && /tools\/no-comments\.md/ { c = 1 }
     END { exit (a && b && c) ? 0 : 1 }
   ' "${file}" || basename "${file}"
 done)"
-check 'every gate before a PR lists the progress note, simplify and no-comments, in that order' '' "${bad_gate}"
+check 'every gate before a PR lists the progress note with the end of the request, simplify unless no line was added, and no-comments, in that order' '' "${bad_gate}"
 check 'there are gates to check' \
   'yes' "$( (($(grep -l 'PR の前の関門。' "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 8)) && echo yes || echo no)"
 
@@ -377,9 +384,27 @@ check 'shipping.md uses a verdict that is already there for the head' \
 check 'a verifier the session has not registered is a missing condition, not a role to fill in' \
   '1' "$(grep -c "^5\. .*${tick}base:verifier${tick} が Agent tool に登録されていない（起動が ${tick}Agent type not found${tick} で落ちる）ときは、ほかの agent や自分の確認で代えず、検証役の行を欠けとして報告し、次の一手に、base の plugin の更新（${tick}claude plugin update${tick}）とセッションの開き直しを書く。" "${SHIPPING}")"
 check 'a request that ends at a draft PR stops before ready even when every condition holds' \
-  '1' "$(grep -c '^7\. 依頼が、PR を draft のまま残して終わるもの（入口の「依頼の形で終わる場所が変わる」）なら、すべて満たされていても ready にも merge にもせず、条件ごとの結果と判定を報告して終える。それ以外で、すべて満たされたら、次を 1 つずつ単独で実行する。' "${SHIPPING}")"
+  '1' "$(grep -c "^7\. 進行メモ（.*scripts/run-paths.sh note <pr.head_ref>${tick} が出すパス）の ${tick}## 終わる場所${tick} を読む。${tick}draft${tick} か ${tick}commit${tick} で、この依頼が merge も ready も名指ししていなければ、すべて満たされていても ready にも merge にもせず、条件ごとの結果と判定を報告して終える。メモがないか、その節が ${tick}なし${tick} のときだけ、依頼が PR を draft のまま残して終わるものか（入口の「依頼の形で終わる場所が変わる」）で同じように決める。それ以外で、すべて満たされたら、次を 1 つずつ単独で実行する。" "${SHIPPING}")"
 check 'the entry skill takes such a request through the conditions and the verifier, and no further' \
-  '1' "$(grep -c "依頼の形で終わる場所が変わる。.*「PR は不要」と言われたら、commit で止まる。「〜を直して draft PR を作って」のように、code を変える依頼が draft PR で終わるときは、見張りのあと ${tick}playbooks/shipping.md${tick} の条件の確認と検証役まで行い、ready と merge はしない。$" "${REAL_SKILL_DIR}/SKILL.md")"
+  '1' "$(grep -c "依頼の形で終わる場所が変わる。.*「PR は不要」と言われたら、commit で止まる。「〜を直して draft PR を作って」のように、code を変える依頼が draft PR で終わるときは、見張りのあと ${tick}playbooks/shipping.md${tick} の条件の確認と検証役まで行い、ready と merge はしない。" "${REAL_SKILL_DIR}/SKILL.md")"
+check 'the end of a request comes from the user'"'"'s own words and goes into the progress note' \
+  '1' "$(grep -c "終わる場所は、ユーザー自身の言葉からだけ決め、自分が書いた確認の質問への承諾では狭めない。決めた値は、進行メモの最初の 1 回に ${tick}--end${tick} で渡す（最後までは ${tick}full${tick}、draft PR で終わるなら ${tick}draft${tick}、commit で止まるなら ${tick}commit${tick}）。$" "${REAL_SKILL_DIR}/SKILL.md")"
+late_recording="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
+  awk '
+    /^[0-9]+\. .*「PR のあと」を行う。/ { review = NR }
+    /^[0-9]+\. 証拠を足す。/ { bad = !(review == NR - 1 && /subagent が返るまで、commit も push もしない。/) }
+    END { exit bad }
+  ' "${file}" || basename "${file}"
+done)"
+check 'the recording comes after the review of one'"'"'s own change, and nothing is pushed while it runs' '' "${late_recording}"
+check 'there are recordings to check, each on the head the review left' \
+  'yes' "$( (($(grep -lE '^[0-9]+\. 証拠を足す。[0-9]+ の直しを push し終えた head で行う。' "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 3)) && echo yes || echo no)"
+check 'the review starts no recorder before the first recording' \
+  '1' "$(grep -c "${tick}base:qa-recorder${tick} がすでに録画した変更なら、新しく起動する。まだ録画していなければ、呼び出し元の手順書の「証拠を足す」段が、直し終えた head で 1 回起動する。" "${REAL_SKILL_DIR}/playbooks/opening-a-pr.md")"
+check 'a failed recording sends its fix through the review again' \
+  '3' "$(grep -lE '^[0-9]+\. 証拠を足す。.*「commit」して push し、[0-9]+ からやり直す。その直しも review を通してから、新しい subagent を起動する。' "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l | tr -d ' ')"
+check 'every first --request a document shows brings --end' \
+  '' "$(grep -rnF --include='*.md' -- '--request "<依頼の原文>"' "${REAL_SKILL_DIR}" | grep -vF -- '--request "<依頼の原文>" --end <full|draft|commit>' || true)"
 check 'the entry skill sends a merge to the owner check before profiles.md' \
   '1' "$(grep -c "^- owner：.*merge だけは、${tick}profiles.md${tick} より先に ${tick}playbooks/shipping.md${tick} の 1 で owner を確かめる。$" "${REAL_SKILL_DIR}/SKILL.md")"
 check 'shipping.md does not merge a repository without checks' \
