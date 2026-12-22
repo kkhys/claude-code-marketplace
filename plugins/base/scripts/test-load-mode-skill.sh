@@ -397,10 +397,14 @@ late_recording="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
   ' "${file}" || basename "${file}"
 done)"
 check 'the recording comes after the review of one'"'"'s own change, and nothing is pushed while it runs' '' "${late_recording}"
+check 'there are recordings to check, each on the head the review left' \
+  'yes' "$( (($(grep -lE '^[0-9]+\. 証拠を足す。[0-9]+ の直しを push し終えた head で行う。' "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 3)) && echo yes || echo no)"
 check 'the review starts no recorder before the first recording' \
   '1' "$(grep -c "${tick}base:qa-recorder${tick} がすでに録画した変更なら、新しく起動する。まだ録画していなければ、呼び出し元の手順書の「証拠を足す」段が、直し終えた head で 1 回起動する。" "${REAL_SKILL_DIR}/playbooks/opening-a-pr.md")"
 check 'a failed recording sends its fix through the review again' \
   '3' "$(grep -lE '^[0-9]+\. 証拠を足す。.*「commit」して push し、[0-9]+ からやり直す。その直しも review を通してから、新しい subagent を起動する。' "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l | tr -d ' ')"
+check 'every first --request a document shows brings --end' \
+  '' "$(grep -rnF --include='*.md' -- '--request "<依頼の原文>"' "${REAL_SKILL_DIR}" | grep -vF -- '--request "<依頼の原文>" --end <full|draft|commit>' || true)"
 check 'the entry skill sends a merge to the owner check before profiles.md' \
   '1' "$(grep -c "^- owner：.*merge だけは、${tick}profiles.md${tick} より先に ${tick}playbooks/shipping.md${tick} の 1 で owner を確かめる。$" "${REAL_SKILL_DIR}/SKILL.md")"
 check 'shipping.md does not merge a repository without checks' \
