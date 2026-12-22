@@ -187,7 +187,11 @@ check 'the note is one file, with no temporary file left beside it' \
 before="$(cat "${note_path}")"
 progress > /dev/null
 check 'a call without flags changes nothing' "${before}" "$(cat "${note_path}")"
-other_end() { awk '/^## 終わる場所/ { getline; print }' "$(progress --branch watch/other "$@")"; }
+other_end() {
+  local other_note
+  other_note="$(progress --branch watch/other "$@" 2> /dev/null)" || return 0
+  awk '/^## 終わる場所/ { getline; print }' "${other_note}"
+}
 check 'a note begun without a request has no end, and takes its first --end without --added' \
   'なし|commit' "$(other_end --stage 'babysit')|$(other_end --end commit)"
 progress --branch watch/other --clear > /dev/null
