@@ -384,7 +384,7 @@ check 'shipping.md uses a verdict that is already there for the head' \
 check 'a verifier the session has not registered is a missing condition, not a role to fill in' \
   '1' "$(grep -c "^5\. .*${tick}base:verifier${tick} が Agent tool に登録されていない（起動が ${tick}Agent type not found${tick} で落ちる）ときは、ほかの agent や自分の確認で代えず、検証役の行を欠けとして報告し、次の一手に、base の plugin の更新（${tick}claude plugin update${tick}）とセッションの開き直しを書く。" "${SHIPPING}")"
 check 'a request that ends at a draft PR stops before ready even when every condition holds' \
-  '1' "$(grep -c "^7\. 進行メモ（.*scripts/run-paths.sh note <pr.head_ref>${tick} が出すパス）の ${tick}## 終わる場所${tick} を読む。${tick}draft${tick} で、この依頼が merge も ready も名指ししていなければ、すべて満たされていても ready にも merge にもせず、条件ごとの結果と判定を報告して終える。メモがないか、その節が ${tick}なし${tick} のときだけ、依頼が PR を draft のまま残して終わるものか（入口の「依頼の形で終わる場所が変わる」）で同じように決める。それ以外で、すべて満たされたら、次を 1 つずつ単独で実行する。" "${SHIPPING}")"
+  '1' "$(grep -c "^7\. 進行メモ（.*scripts/run-paths.sh note <pr.head_ref>${tick} が出すパス）の ${tick}## 終わる場所${tick} を読む。${tick}draft${tick} か ${tick}commit${tick} で、この依頼が merge も ready も名指ししていなければ、すべて満たされていても ready にも merge にもせず、条件ごとの結果と判定を報告して終える。メモがないか、その節が ${tick}なし${tick} のときだけ、依頼が PR を draft のまま残して終わるものか（入口の「依頼の形で終わる場所が変わる」）で同じように決める。それ以外で、すべて満たされたら、次を 1 つずつ単独で実行する。" "${SHIPPING}")"
 check 'the entry skill takes such a request through the conditions and the verifier, and no further' \
   '1' "$(grep -c "依頼の形で終わる場所が変わる。.*「PR は不要」と言われたら、commit で止まる。「〜を直して draft PR を作って」のように、code を変える依頼が draft PR で終わるときは、見張りのあと ${tick}playbooks/shipping.md${tick} の条件の確認と検証役まで行い、ready と merge はしない。" "${REAL_SKILL_DIR}/SKILL.md")"
 check 'the end of a request comes from the user'"'"'s own words and goes into the progress note' \
