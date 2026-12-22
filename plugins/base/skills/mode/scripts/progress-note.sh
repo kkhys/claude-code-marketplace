@@ -102,7 +102,7 @@ section() {
 
 kept_end="$(section "${HEADINGS[1]}")"
 if ((given[1] && given[2] == 0)) && [[ -n "${kept_end}" && "${kept_end}" != "${EMPTY}" && "${kept_end}" != "${input[1]}" ]]; then
-  printf 'progress-note.sh: the note says the request ends at %s; --end %s replaces it only together with --added, the instruction of the user that moved the end\n' \
+  printf 'progress-note.sh: the note says the request ends at %s; --end %s replaces it only together with --added, the instruction of the user that moved the end. For a new request on this branch, remove the note with --clear first\n' \
     "${kept_end}" "${input[1]}" >&2
   exit 1
 fi

@@ -171,6 +171,8 @@ check 'the end is kept by a later call, a --request and the same --end included'
   'draft|draft' "$(end_of_request)|$(progress --request '「X を足して」' --end draft > /dev/null; end_of_request)"
 check 'another --end alone is refused and changes nothing' \
   '1 draft' "$(status_of progress --end full) $(end_of_request)"
+check 'the refusal says how a new request on the branch starts' \
+  '1' "$(grep -c -- 'remove the note with --clear first' "${WORK}/stderr")"
 check 'another --end replaces it together with the --added that moved the end' \
   'full' "$(progress --added 'test も書いて' --end full > /dev/null; end_of_request)"
 check 'a later call replaces the sections it names and keeps the rest' \
