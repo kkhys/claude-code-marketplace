@@ -382,6 +382,14 @@ check 'the entry skill takes such a request through the conditions and the verif
   '1' "$(grep -c "依頼の形で終わる場所が変わる。.*「PR は不要」と言われたら、commit で止まる。「〜を直して draft PR を作って」のように、code を変える依頼が draft PR で終わるときは、見張りのあと ${tick}playbooks/shipping.md${tick} の条件の確認と検証役まで行い、ready と merge はしない。" "${REAL_SKILL_DIR}/SKILL.md")"
 check 'the end of a request comes from the user'"'"'s own words and goes into the progress note' \
   '1' "$(grep -c "終わる場所は、ユーザー自身の言葉からだけ決め、自分が書いた確認の質問への承諾では狭めない。決めた値は、進行メモの最初の 1 回に ${tick}--end${tick} で渡す（最後までは ${tick}full${tick}、draft PR で終わるなら ${tick}draft${tick}、commit で止まるなら ${tick}commit${tick}）。$" "${REAL_SKILL_DIR}/SKILL.md")"
+late_recording="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
+  awk '
+    /^[0-9]+\. .*「PR のあと」を行う。/ { review = NR }
+    /^[0-9]+\. 証拠を足す。/ { bad = !(review == NR - 1 && /subagent が返るまで、commit も push もしない。/) }
+    END { exit bad }
+  ' "${file}" || basename "${file}"
+done)"
+check 'the recording comes after the review of one'"'"'s own change, and nothing is pushed while it runs' '' "${late_recording}"
 check 'the entry skill sends a merge to the owner check before profiles.md' \
   '1' "$(grep -c "^- owner：.*merge だけは、${tick}profiles.md${tick} より先に ${tick}playbooks/shipping.md${tick} の 1 で owner を確かめる。$" "${REAL_SKILL_DIR}/SKILL.md")"
 check 'shipping.md does not merge a repository without checks' \
