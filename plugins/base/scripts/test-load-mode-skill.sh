@@ -322,15 +322,22 @@ check 'the entry skill carries the read-before-write rule in one line' \
 
 merge_line="merge と、draft から ready への切り替えは、owner が kkhys の repository では ${tick}playbooks/shipping.md${tick} の条件で行い、ほかの repository では止まる。"
 stop_line="止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。${merge_line}"
+readonly OPENS_NO_PR=' arena multi-phase-plan pause-safely review-panel shipping '
+points_at_a_pr() {
+  grep -qE 'playbooks/opening-a-pr\.md|gh pr create|gh stack submit|「PR の前の関門」' "$1"
+}
 no_stop_line="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
-  grep -q 'draft PR' "${file}" || continue
+  points_at_a_pr "${file}" || continue
+  [[ "${OPENS_NO_PR}" != *" $(basename "${file}" .md) "* ]] || continue
   awk -v line="${stop_line}" '
     index($0, line) == 1 { found = 1 }
     /^1\. / { exit }
     END { exit found ? 0 : 1 }
   ' "${file}" || basename "${file}"
 done)"
-check 'every playbook that opens a draft PR states the stop line before its first step' '' "${no_stop_line}"
+check 'every playbook that points at the way to a PR states the stop line before its first step, or is listed as opening none' '' "${no_stop_line}"
+check 'every playbook listed as opening no PR exists and still points at the way to one' \
+  '' "$(for name in ${OPENS_NO_PR}; do points_at_a_pr "${REAL_SKILL_DIR}/playbooks/${name}.md" 2> /dev/null || echo "${name}"; done)"
 bad_gate="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
   grep -q 'PR の前の関門。' "${file}" || continue
   awk '
