@@ -10,7 +10,7 @@
 4. 前後の計測を機械で比べる（JSON を sqlite に入れる、diff する）。「はっきりしない」と、別の面での計測は、合格にしない。そう報告する。
 5. 「commit」を行う。PR の本文の `## Verification` には、主な数字を 1 つだけ引く。実行ごとの値、幅、制限の要因は、ファイルに書き出して link する。
 6. PR の前の関門。diff が 1 行でも、次の 3 つが済むまで push と `gh pr create` をしない。
-   - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
+   - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --end <full|draft|commit> --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 7. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。続けて「PR のあと」を行う。

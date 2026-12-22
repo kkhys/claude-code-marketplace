@@ -24,7 +24,7 @@ branch、commit、commit の分割、PR、PR のあとの 5 節。頼まれた�
 1. `git branch --show-current`、`git status --short`、`git diff HEAD --stat` を見る。default branch（`main`、`master`）にいるなら branch を作る。すでに feature branch にいるなら、この節は飛ばす。
 2. 名前は `<type>/<description>`。type は略さずに書く：`feature/`、`fix/`、`refactor/`、`docs/`、`style/`（見た目や整形）、`chore/`（tooling、config、dependencies、CI）。description は英語の kebab-case で、主な意図を 2〜4 語で表す（`feature/add-login-authentication`）。`fix/` は問題そのものを書く（`fix/pagination-off-by-one`）。
 3. 意図が本当にあいまいなら、候補を 2〜3 個出してユーザーに選んでもらう。決まったら `git checkout -b <name>` を実行し、名前と理由を 1 行で伝える。
-4. 通しの依頼では、続けて進行メモを作る：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --stage "<手順書と段>" --next "<次の一手>"`。圧縮や中断のあとに読み直すためのものだ（`rules.md` の「圧縮に備える」）。
+4. 通しの依頼では、続けて進行メモを作る：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --end <full|draft|commit> --stage "<手順書と段>" --next "<次の一手>"`。圧縮や中断のあとに読み直すためのものだ（`rules.md` の「圧縮に備える」）。
 
 ## commit
 

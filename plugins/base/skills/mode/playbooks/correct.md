@@ -19,7 +19,7 @@
 3. `playbooks/opening-a-pr.md` の「branch」を行い、いちばん多い種類から、種類 1 つにつき「commit」1 つで直す。新しい check はどれも、過去の本物の間違いで落ちることを証明する。同じ command を手元と CI で走らせる。例外は、違反している行に、理由、期限、人の承認を添えて置く。
 4. agent 向けの指示のファイルに、決まりと、それを強制しているものを対にした表を保つ。ユーザーに訂正されたら、間違いを直して決まりを足す。決まりがすでにあり、何も強制していないなら、それは繰り返しだ。同じ変更の中で、いちばん上の段で直す。間違いが起きえなくなった決まりは、表から落とす。
 5. PR の前の関門。diff が 1 行でも、次の 3 つが済むまで push と `gh pr create` をしない。
-   - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
+   - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --end <full|draft|commit> --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
    - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 6. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。続けて「PR のあと」を行う。

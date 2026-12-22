@@ -145,11 +145,16 @@ progress() {
 }
 head_sha="$(git -C "${repo}" rev-parse --short HEAD)"
 
+check 'a first --request without --end is refused, and writes no note' \
+  "1 no" "$(status_of progress --request '「X を足して」' --stage 'feature.md 5') $([[ -e "${note_path}" ]] && echo yes || echo no)"
+check 'an --end outside full, draft and commit is refused' \
+  '1' "$(status_of progress --request '「X を足して」' --end merge)"
 check 'the first call creates the note at the fixed path and prints it' \
-  "${note_path}" "$(progress --request '「X を足して」' --stage 'feature.md 5' --next 'test を書く')"
-check 'the note has the seven headings in order, under the repository and branch' \
+  "${note_path}" "$(progress --request '「X を足して」' --end draft --stage 'feature.md 5' --next 'test を書く')"
+check 'the note has the eight headings in order, under the repository and branch' \
   '# acme-corp/duration-kit feature/add-thing
 ## 依頼
+## 終わる場所
 ## 途中で足された指示
 ## 今の段
 ## 済んだことと証拠
@@ -161,6 +166,13 @@ check 'a section nobody set says なし, the head is read from git, and a gh tha
   "$(awk '/^## 落とし穴/ { getline; a = $0 } /^## PR と head/ { getline; b = $0 } END { print a "|" b }' "${note_path}")"
 
 progress --stage 'feature.md 9' --done 'unittest 9 件 OK（out/test.log）' > /dev/null
+end_of_request() { awk '/^## 終わる場所/ { getline; print }' "${note_path}"; }
+check 'the end is kept by a later call, a --request and the same --end included' \
+  'draft|draft' "$(end_of_request)|$(progress --request '「X を足して」' --end draft > /dev/null; end_of_request)"
+check 'another --end alone is refused and changes nothing' \
+  '1 draft' "$(status_of progress --end full) $(end_of_request)"
+check 'another --end replaces it together with the --added that moved the end' \
+  'full' "$(progress --added 'test も書いて' --end full > /dev/null; end_of_request)"
 check 'a later call replaces the sections it names and keeps the rest' \
   '「X を足して」|feature.md 9|unittest 9 件 OK（out/test.log）|test を書く' \
   "$(awk '/^## / { h = $0; next } { v[h] = $0 } END { print v["## 依頼"] "|" v["## 今の段"] "|" v["## 済んだことと証拠"] "|" v["## 次の一手"] }' "${note_path}")"
@@ -189,7 +201,7 @@ check 'the open PR of the branch is read from gh on every call, and a fork PR of
   "PR: https://github.com/acme-corp/duration-kit/pull/12、head: ${head_sha}|seed が要る" \
   "$(awk '/^## PR と head/ { getline; b = $0 } /^## 落とし穴/ { getline; a = $0 } END { print b "|" a }' "${note_path}")"
 
-check 'a note past 20 lines is refused' \
+check 'a note past 22 lines is refused' \
   '1' "$(status_of progress --done "$(printf 'line\n%.0s' 1 2 3 4 5 6 7 8)")"
 check 'a refused call leaves the note as it was' \
   '1' "$(grep -c 'seed が要る' "${note_path}")"
@@ -199,7 +211,7 @@ check 'a flag without a value is refused' '1' "$(status_of progress --stage)"
 progress --done $'ran the suite\n## 落とし穴\n# not a heading' > /dev/null
 progress --next 'push' > /dev/null
 check 'a value line that starts with # cannot cut a section or add a heading' \
-  '3 lines, 7 headings' \
+  '3 lines, 8 headings' \
   "$(awk '/^## 済んだことと証拠/ { on = 1; next } /^## / { on = 0 } on { n++ } END { print n " lines," }' "${note_path}") $(grep -c '^## ' "${note_path}") headings"
 progress --done 'unittest 9 件 OK' > /dev/null
 
