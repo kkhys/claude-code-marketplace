@@ -21,7 +21,7 @@
 8. 設計に異論が残るなら、出す前に、反対の立場からその設計を問い直し、残った弱点を報告に書く。
 9. PR の前の関門。diff が 1 行でも、次の 3 つが済むまで push と `gh pr create` をしない。
    - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --end <full|draft|commit> --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
-   - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
+   - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。追加行が 0（`git diff --numstat <base>...HEAD` の 1 列目がどれも 0）なら呼ばず、todo に `n/a: 追加行 0` と書く。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 10. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。
 11. `playbooks/opening-a-pr.md` の「PR のあと」を行う。自分の変更を review し、問題と判断した指摘を新しい commit で直す段だ。変更の中身で、`code-review`、`security-review`、`playbooks/review-panel.md` のどれを呼ぶかが決まる。

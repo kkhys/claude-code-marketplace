@@ -40,6 +40,7 @@ owner が kkhys でない repository では、この表、その repository の 
 | Copilot review を再依頼する | 5 回まで | `../babysit/SKILL.md` |
 | 繰り返しを止める | 同じ所で 3 周進まない | `playbooks/autonomous-run.md`、`playbooks/hillclimb.md` |
 | 性能の数字を出す | 両側を交互に 5 回以上 | `playbooks/perf-issue.md` |
+| PR の前の関門で `simplify` を呼ばない | 追加行が 0 | `playbooks/feature.md` ほか、関門を持つ手順書 |
 | subagent に並列で割り振る | 同じファイルに触らない単位が 3 つ以上 | `playbooks/swarm.md` |
 | subagent の `model` か `effort` を 1 段上げる | 2 回続けて確かめに落ちた | `rules.md` |
 | 進行メモ、resume note | 22 行以内 | `rules.md`、`playbooks/pause-safely.md` |

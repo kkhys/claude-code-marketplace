@@ -11,7 +11,7 @@ pixel まで同じであることは、あなたのもの。baseline が仕様�
 5. 証拠は、PR を作ったあとにアーティファクトへ置く（`playbooks/opening-a-pr.md` の「証拠」）。component ごとの diff の数値は `verification` の `## Checks` に、baseline と今の対は `../pr-qa/references/ui-diff.md` の 4 から先のとおりに `ui-diff` にする。差の画像は `verification` の `## Screenshots` に添付する。script が 2 で終わったときだけ、PR の本文の `## Verification` に、component ごとの diff の数値と、画像のパスを置く。
 6. PR の前の関門。diff が 1 行でも、次の 3 つが済むまで push と `gh pr create` をしない。
    - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --end <full|draft|commit> --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
-   - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。
+   - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。追加行が 0（`git diff --numstat <base>...HEAD` の 1 列目がどれも 0）なら呼ばず、todo に `n/a: 追加行 0` と書く。
    - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
 7. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。PR は component ごとか、安全なまとまりごとに分ける。本文は `tools/unslop.md` に通す。続けて「PR のあと」を行う。
 8. `babysit` を呼び、CI が green で未解決の thread がなくなるまで見張る。

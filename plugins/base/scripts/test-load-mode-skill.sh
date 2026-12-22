@@ -336,12 +336,12 @@ bad_gate="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
   awk '
     /PR の前の関門。.*次の 3 つが済むまで push と/ { gate = NR }
     gate && NR == gate + 1 && /scripts\/progress-note\.sh --request "<依頼の原文>" --end <full\|draft\|commit> / { a = 1 }
-    gate && NR == gate + 2 && /simplify/ { b = 1 }
+    gate && NR == gate + 2 && /simplify.*追加行が 0（.*）なら呼ばず、/ { b = 1 }
     gate && NR == gate + 3 && /tools\/no-comments\.md/ { c = 1 }
     END { exit (a && b && c) ? 0 : 1 }
   ' "${file}" || basename "${file}"
 done)"
-check 'every gate before a PR lists the progress note, simplify and no-comments, in that order' '' "${bad_gate}"
+check 'every gate before a PR lists the progress note with the end of the request, simplify unless no line was added, and no-comments, in that order' '' "${bad_gate}"
 check 'there are gates to check' \
   'yes' "$( (($(grep -l 'PR の前の関門。' "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 8)) && echo yes || echo no)"
 
