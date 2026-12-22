@@ -17,7 +17,7 @@
 | 文書だけ、文言だけ | 誰にも頼まない | 誰にも頼まない |
 | 50 行未満 | 誰にも頼まない | 誰にも頼まない |
 | ふつうの変更 | 誰にも頼まない（呼び出し元の `code-review` 1 回で足りる） | 外部の CLI を 1 つ。Codex、なければ Cursor。推論の強さは中 |
-| 危ない変更（認証、お金、DB の migration、並行処理、公開 API、データの削除）か、400 行を超える変更 | Claude の subagent を 2 つ、モデルを変えて | Codex と Cursor の両方を並行で。Cursor は Gemini 系のモデル。推論の強さは高 |
+| 危ない変更（認証、お金、DB の migration、並行処理、公開 API、データの削除）か、400 行を超える変更 | Claude の subagent を 2 つ、モデルを変えて | Codex と Cursor の両方を並行で。Codex の推論の強さは高。Cursor は Gemini 系のモデルで、同じ依頼を 2 回（worktree は別）。回ごとに見つける不具合が違うので、指摘を合わせる |
 
 危ない変更は行数より先に見る。10 行でも認証に触れば最後の行だ。
 
@@ -25,7 +25,7 @@
 
 ## 3. 依頼文を書く
 
-依頼文は 1 つのファイルに書き、全員に同じものを渡す。中身は下の 4 つだけにする。会話の内容、ユーザーの名前、e-mail は入れない。意図は相手が commit から読む。
+依頼文はファイルに書く。Codex と Claude の subagent には下の 1 つ目を、Gemini には 2 つ目を渡す。中身は型にあるものだけにする。会話の内容、ユーザーの名前、e-mail は入れない。意図は相手が commit から読む。
 
 ```
 この repository の <base>..<head> の変更を review する。意図は git log <base>..<head> から読む。
@@ -37,6 +37,38 @@
 
 ファイルを書き換えない。commit しない。push しない。再現は、ファイルを書かずに走る command で示す。
 ```
+
+Gemini 用。`<…>` は、その repository の CLAUDE.md と既存のテストから埋める。diff は先にファイルへ書き出しておく（`git diff <base>..<head>`）。
+
+```
+この worktree の <base>..<head> の変更を review する。diff は <diff のファイル> にある。意図は diff、変更した docs、テストから読む。範囲の外の commit、ほかの branch は見ない。
+
+目的は、この変更が意図どおりに動かない場面を見つけ、落ちるテストで証明すること。既存のテストが通ることは、何の証明にもならない。
+
+進め方:
+1. diff を読み、変更した実装の全体と、それを呼ぶ側、それが読む状態を書き換える側を読む。大きなファイルは必要な行の範囲だけを読む。
+2. 変更が関わる状態と、途中で待つ箇所（await、応答待ち、timer、購読、cache）をすべて挙げる。次に、待っている間に起こりうる出来事（利用者の操作、切断と再接続、別の経路からの更新、失敗、二重の実行、cache の消去、破棄）を挙げる。
+3. 「待っている箇所 × 出来事」の表を作る。2 つの出来事が同時に、または続けて起きる組み合わせも入れる。マスごとに、code を追って最後にどの状態になるか、意図ではどうなるべきかを書く。待つ箇所がなければ、「入力 × 状態」の表にする。
+   - 意図は、利用者の最後の操作、docs、commit から決める。今の code の動きをそのまま「意図どおり」としない。
+   - 「送らない」「中止する」「何もしない」で終わるマスは、それだけで安全としない。障害が回復したあとまで追い、利用者の最後の操作が反映されるか、失敗が利用者に伝わるかを見る。どちらでもなければ食い違いとする。
+   - 変更が足した条件（if、guard、flag）ごとに、その条件が見ていない状態を挙げ、その状態で同じ問題が起きるかをマスに入れる。
+4. 食い違いがあるか、code だけでは決められないマスから、危ない順に 5 件以上を選び、1 件ずつ再現テストを書いて実行する。テストの期待値は 3 の「意図」から書き、回復したあとの最後の状態を確かめる。通ったら、そのマスは安全と記録して次へ進む。落ちたら、テストの書き方の誤りではなく実装の誤りであることを確かめる。5 件を実行する前に終わらない。
+
+指摘は、落ちるテストで証明したものだけにする。style、naming、構造、将来の変更があって初めて問題になる risk は書かない。
+
+道具の使い方:
+- 再現テストは、ファイル編集の道具で <テストの置き場> に tmpReview1<テストの拡張子>、tmpReview2<テストの拡張子> のような新しいファイルとして作る。近くの既存のテストの準備をまねる。既存のファイルは読み取り専用で、変えられない。
+- テストは `<テストを 1 ファイルだけ走らせる command>` だけで、foreground で 1 つずつ実行する。`2>&1` も含めて `>` を使う command は拒否される。拒否されたら、同じことを繰り返さず次へ進む。
+- 環境のせいでテストが動かないときは、環境を直そうとせず、その旨を書いて次へ進む。
+- commit と push はしない。
+
+最後に必ず、次の 3 つを文章で返す。途中で行き詰まっても、そこまでの分を返す。
+- 指摘の一覧（なければ「指摘なし」）。1 件ごとに、path:line、問題、どの順で何が起きるか、テストのファイル名、失敗の出力、意図が求める結果。
+- 3 の表。マスごとに「落ちた」「通った」「code から安全と判断」「未確認」のどれか。
+- 実行したテストの一覧と結果。
+```
+
+テストを走らせる command は、その repository が指定する版の道具で動く形にする（mise を使う repository なら `mise exec -- npx vitest run <file>`）。CLI の shell は別の版の node を先に見つけることがある。
 
 ## 4. 頼む
 
@@ -56,17 +88,24 @@ codex exec - --sandbox read-only -C <worktree> -c model_reasoning_effort=<medium
 - sandbox は読み取り専用のまま使う。モデルは指定せず、保存済みの login と既定のモデル（GPT 系）を使う。
 - 推論の強さは中が `medium`、高が `high`。`-c model_reasoning_effort` が拒否されたら、付けずに実行して、そう報告する。
 
-Cursor の CLI（`grok`、古い名前は `agent`、`cursor-agent`）：使う前に、見つかった名前の `--help` を読む。文書にあるのは次の形で、`--help` と違っていたら実物に合わせる。
+Cursor の CLI（`grok`、古い名前は `agent`、`cursor-agent`。grok 2.0.25 で確かめた形。`--help` と違っていたら実物に合わせる）：
+
+先に、worktree の既存のファイルを読み取り専用にする。sandbox の `read-only` でも `/tmp` の下は書けるからだ。`-h` がないと symlink の先の directory まで読み取り専用になり、worktree を消せなくなる。
 
 ```bash
-<cli> -p "$(cat <out>/prompt.md)" -m <model> --cwd <worktree> --output-format plain > <out>/cursor.md
+git -C <worktree> ls-files -z | (cd <worktree> && xargs -0 chmod -h a-w)
 ```
 
-- モデルは名前を決め打ちせず、その CLI のモデル一覧（`--help` にある一覧の command）から Gemini 系を選ぶ。
-- ファイルの書き込みと command の実行を止める flag（`--sandbox`、`--deny`、`--disallowed-tools` など）が `--help` にあるときだけ、それを付けて使う。なければ Cursor は使わず、`--help` で分かったことを報告する。
-- 推論の強さの flag（`--effort`）は、`--help` に値の一覧があるときだけ付ける。
+```bash
+GROK_CLAUDE_SKILLS_ENABLED=false GROK_CLAUDE_HOOKS_ENABLED=false GROK_CLAUDE_MCPS_ENABLED=false GROK_CLAUDE_AGENTS_ENABLED=false GROK_CLAUDE_RULES_ENABLED=false grok --prompt-file <out>/prompt-gemini.md -m gemini-4-argon --cwd <worktree> --sandbox read-only --permission-mode dontAsk --no-subagents --no-plan --no-memory --disable-web-search --background-wait-timeout 60 --disallowed-tools "Execute,Delete,use_tool,search_tool,send_feedback,ask_user_question,image_gen,image_edit,image_to_video,reference_to_video" --deny "Bash(*>*)" --deny "Bash(*git push*)" --deny "Bash(*git commit*)" --deny "Bash(*git reset*)" --deny "Bash(*git clean*)" --deny "Bash(*git checkout*)" --deny "Bash(*git restore*)" --deny "Bash(*git stash*)" --deny "Bash(*sudo*)" --deny "Bash(gh *)" --deny "Bash(npm *)" --deny "Bash(pnpm *)" --output-format streaming-json > <out>/gemini.jsonl 2> <out>/gemini.err
+```
+
+- `--deny "Bash(*>*)"` は外さない。これがないと、ファイルへのリダイレクトが承認待ちとして拒否され、そこで turn が打ち切られて、exit 0 のまま出力が空になる。deny の規則による拒否はモデルに返り、turn が続く。
+- 終わったら、exit code ではなく中身で判定する。`jq -r 'select(.type=="end")|.stopReason' <out>/gemini.jsonl` が `end_turn` で、`jq -rj 'select(.type=="text")|.data' <out>/gemini.jsonl` の出力が空でなければ成功だ。その出力が review の結果になる。
+- `git -C <worktree> status --short` に、新しいテスト以外の行があれば、既存のファイルが変わっている。そう報告し、その実行の指摘は worktree を作り直して確かめる。
+- `gemini-4-argon` が一覧（`grok models`）になければ、Gemini 系の別のモデルを選び、どれを使ったかを報告する。推論の強さは指定しない。
 - `--always-approve`（`--yolo`）は付けない。保存済みの login を使い、API key を環境変数に足さない。
-- 実行を止めた CLI は自分では再現できない。依頼文の「実行していないものは報告するな」を、「再現の command と、意図が求める出力を書け。こちらで走らせる」に替えて渡す。
+- 上の flag のどれかが `--help` になければ、Cursor は使わず、`--help` で分かったことを報告する。
 
 ## 5. 確かめる
 
@@ -75,7 +114,7 @@ Cursor の CLI（`grok`、古い名前は `agent`、`cursor-agent`）：使う�
 指摘を 1 つずつ確かめる。
 
 1. 指摘の `path:line` を自分で読む。そこにその code がなければ捨てる。
-2. 指摘の command を、自分の worktree で、自分で組み立て直して走らせる。出力が付いていない指摘、走らせても失敗が出ない指摘は捨てる。
+2. 指摘の command を、自分の worktree で、自分で組み立て直して走らせる。出力が付いていない指摘、走らせても失敗が出ない指摘は捨てる。落ちるテストが付いていても、テストの準備の誤りで落ちていないか、指摘が言う code の動きが実際の行と合うかを読んで確かめる。
 3. 失敗が出ても、それが 1 の意図を壊さないなら捨てる。
 4. root cause が同じ指摘は 1 つにまとめる。
 
