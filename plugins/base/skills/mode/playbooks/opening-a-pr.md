@@ -118,7 +118,7 @@ stack にするときは `playbooks/stacking.md` に従う。各層は単独で 
 - script が 1 で終わったら、本文が型に合っていない。出た理由のとおりに本文を直して、やり直す。アーティファクトの型（Markdown か HTML か）はあとから変えられないので、型が違うと言われたら、今ある型のまま出す。
 - script が 2 で終わったときだけ、証拠を PR の本文に置く。拡張 `gh pr-artifact` が入っていない、機能が無効、権限がない、upload の失敗、のどれかだ。文字は該当の見出しの `<details>` に入れ、画像と動画は `gh pr edit <PR の URL> --body-file <file> --attach <file>` で置く。別の手段で publish し直さない。
 - クラウドのスレッドでは拡張が使えない。script は文字だけのアーティファクトを REST で置き、添付があれば 2 で終わるので、画像と動画は本文に置く。
-- 公開の repository には、秘密の情報や顧客のデータが写った素材を載せない。写り込むときは載せずに、ユーザーに聞く。
+- 公開かどうかは `gh repo view <owner/repository> --json visibility --jq .visibility` で読み、推測しない。素材を載せる前と、subagent の kickoff に公開範囲を書く前に読む。`PUBLIC` の repository には、秘密の情報や顧客のデータが写った素材を載せない。写り込むときは載せずに、ユーザーに聞く。
 
 ## PR のあと
 
