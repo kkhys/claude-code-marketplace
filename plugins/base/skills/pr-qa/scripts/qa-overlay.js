@@ -496,6 +496,17 @@
   }
   // Keys pressed, shown as keycaps the way a screen recorder does. A run of keys stays on screen
   // together and fades once typing stops; a password field shows dots.
+  // Every element a closed shadow root can sit on, besides custom elements and body.
+  const SHADOW_HOSTS = ["article", "aside", "blockquote", "div", "footer", "h1", "h2", "h3", "h4", "h5", "h6",
+    "header", "main", "nav", "p", "section", "span"];
+  // From the window, e.target is the outermost shadow host; the path starts at the field itself, unless
+  // its root is closed. Then the kind of field is unknown, and the key counts as a password's.
+  const isSecret = (e) => {
+    const origin = e.composedPath?.()[0] ?? e.target;
+    if (origin?.type === "password") return true;
+    const name = origin?.localName ?? "";
+    return (name.includes("-") || SHADOW_HOSTS.includes(name)) && !origin.shadowRoot && !origin.isContentEditable;
+  };
   const MODIFIERS = ["Meta", "Control", "Alt", "Shift"];
   const KEYCAP = { Meta: "⌘", Control: "⌃", Alt: "⌥", Shift: "⇧", Enter: "↵ Enter", Escape: "esc", Tab: "⇥ Tab",
     Backspace: "⌫", Delete: "⌦", " ": "Space", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
@@ -543,7 +554,7 @@
       const held = MODIFIERS.filter((m) => e.getModifierState?.(m));
       // Shift alone with a printable key is already in the character it produced.
       const chord = held.length === 1 && held[0] === "Shift" && e.key.length === 1 ? [] : held;
-      const secret = e.target?.type === "password" && e.key.length === 1;
+      const secret = e.key.length === 1 && isSecret(e);
       const cap = secret ? "•" : KEYCAP[e.key] ?? (chord.length && e.key.length === 1 ? e.key.toUpperCase() : e.key);
       // A chord replaces the row; plain typing extends it.
       caps = chord.length ? [...chord.map((m) => KEYCAP[m]), cap] : [...(chorded ? [] : caps), cap].slice(-MAX_KEYS);

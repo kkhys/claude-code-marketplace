@@ -302,6 +302,25 @@ const test = async (name, fn) => {
     assert.equal(keys().match(/<kbd>/g).length, 12);
   });
 
+  // Seen from the window, e.target is the host of the shadow root, not the field in it.
+  await test("a password inside a shadow root is dots, also when the root is closed", () => {
+    const shown = (host, origin = host) => {
+      listeners.keydown({ key: "k", target: {}, getModifierState: (m) => m === "Meta" });
+      listeners.keydown({ key: "s", target: host, composedPath: () => [origin, host], getModifierState: () => false });
+      return parts[".keys"].innerHTML;
+    };
+    const plain = "<kbd>s</kbd>", dots = "<kbd>•</kbd>";
+    const host = (localName, more = {}) => ({ localName, shadowRoot: null, ...more });
+    assert.equal(shown(host("open-login", { shadowRoot: {} }), { localName: "input", type: "password" }), dots);
+    assert.equal(shown(host("open-login", { shadowRoot: {} }), { localName: "input", type: "text" }), plain);
+    // A closed root names only its host, so the kind of field is unknown.
+    assert.equal(shown(host("closed-login")), dots);
+    assert.equal(shown(host("div")), dots);
+    assert.equal(shown(host("div", { isContentEditable: true })), plain);
+    assert.equal(shown(host("body")), plain);
+    assert.equal(shown(host("input", { type: "text" })), plain);
+  });
+
   await test("chapter displays literal text until its hold finishes", async () => {
     const heldChapter = win.__qa.chapter("3. <test>", "Expected <result>", 0);
     assert.equal(typeof heldChapter.then, "function");
