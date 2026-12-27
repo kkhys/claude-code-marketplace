@@ -65,8 +65,8 @@ review はあなたのもの。ただし相手の code はあなたのもので�
 
 ```bash
 gh pr view <url> --json author,headRefOid --jq '[.author.login, .headRefOid]'
-gh api "repos/<owner>/<repo>/pulls/<number>/reviews?per_page=100" \
-  --jq '[.[] | select(.user.login == "<自分の login>")] | {submitted: map(select(.state != "PENDING")) | length, pending: map(select(.state == "PENDING")) | map(.id)}'
+gh api --paginate --slurp "repos/<owner>/<repo>/pulls/<number>/reviews?per_page=100" \
+  | jq '[.[][] | select(.user.login == "<自分の login>")] | {submitted: map(select(.state != "PENDING")) | length, pending: map(select(.state == "PENDING")) | map(.id)}'
 ```
 
 作者が自分でない、`headRefOid` が 2 の commit と同じ、`submitted` が 3 未満。3 つとも成り立てば、`pending` の id を使って送信する。1 つでも成り立たなければ、review を PENDING のまま残して止まり、ユーザーに聞く。head が進んでいたときも同じだ。review を作り直さず、検証をやり直して送信することもしない。進んだ commit と、増えた差分の要約を報告の 1 行目に書く。

@@ -214,6 +214,21 @@ check_contexts() {
 EOF
 }
 
+# In the order they were submitted, which the last-review rules rely on.
+submitted_reviews() {
+  cat <<EOF
+      reviews(first: 100$1) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          state
+          submittedAt
+          author { login }
+          commit { oid }
+        }
+      }
+EOF
+}
+
 graphql_query() {
   cat <<'EOF'
 query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
@@ -233,16 +248,7 @@ query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
       author { login }
 EOF
   cat "${LIB_DIR}/review-requests.graphql"
-  cat <<'EOF'
-      reviews(last: 30) {
-        nodes {
-          state
-          submittedAt
-          author { login }
-          commit { oid }
-        }
-      }
-EOF
+  submitted_reviews ""
   cat "${LIB_DIR}/review-threads.graphql"
   cat <<'EOF'
       commits(last: 1) {
@@ -259,6 +265,16 @@ EOF
   }
 }
 EOF
+  cat "${LIB_DIR}/review-comment.graphql"
+}
+
+complete_reviews() {
+  # shellcheck disable=SC2016  # a GraphQL variable, not a shell one
+  local after=', after: $endCursor'
+  local reviews='.data.repository.pullRequest.reviews'
+  append_remaining_pages "$1" "${reviews}" "${reviews}" \
+    "$(pull_request_page_query "$(submitted_reviews "${after}")")" \
+    -f owner="${owner}" -f repo="${repo}" -F number="${pr_number}"
 }
 
 # The checks past the first page are read from the commit the first page named,
@@ -328,8 +344,9 @@ build_snapshot() {
   done
 
   if ! raw="$(complete_checks "${raw}")" \
+    || ! raw="$(complete_reviews "${raw}")" \
     || ! raw="$(complete_review_threads "${raw}" "${owner}" "${repo}" "${pr_number}")"; then
-    printf 'Error: could not read all checks and review threads of %s/%s#%s (error above).\n' \
+    printf 'Error: could not read all checks, reviews and threads of %s/%s#%s (error above).\n' \
       "${owner}" "${repo}" "${pr_number}" >&2
     exit 1
   fi

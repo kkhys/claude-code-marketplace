@@ -102,7 +102,7 @@ cat > "${WORK_DIR}/fixture.json" <<'EOF'
               "line": 5,
               "startLine": null,
               "comments": { "nodes": [
-                { "author": { "login": "copilot-pull-request-reviewer" }, "authorAssociation": "NONE",
+                { "author": { "login": "copilot-pull-request-reviewer", "__typename": "Bot" }, "authorAssociation": "NONE",
                   "body": "unused variable", "url": "https://example.test/c6",
                   "createdAt": "2026-08-08T00:00:00Z",
                   "pullRequestReview": { "state": "SUBMITTED" } },

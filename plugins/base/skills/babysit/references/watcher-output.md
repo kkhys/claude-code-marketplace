@@ -64,7 +64,7 @@
 
 `--wait` は `gh event subscription create` で PR の subscription を 1 つ作り、`gh event listen --subscription <id> --timeout 300` で眠る。順番は、listener を起動する、stderr に attach の合図（`Listening for events.`）が出るのを待つ、snapshot を読む、listener が抜けるのを待つ、の繰り返しだ。attach より前の変化は event にならないので、読むのは必ず attach のあとにする。exit 0（event）と 8（timeout）はどちらも「読み直す」の合図で、それ以外の exit、2.105.0 より古い gh、subscription を作れない（権限がない、github.com 以外）ときは、その回から `--interval` ごとの poll になる。subscription は 24 時間で切れるので、残り 10 分を切ったら作り直し、終了時（TERM と INT を含む）に `gh event subscription delete` で消す。PR の会話欄の comment は event を送らない。5 分の timeout がそれを拾う。 merge は見張りを終わらせるので、`merged` は 2 回続けて読めたときだけ返す。snapshot の読み取りに失敗しても見張りは続き、次に起きたときに読み直す。3 回続けて失敗すると exit 1 で終わる。
 
-snapshot を読むたびに GraphQL query 1 つで、PR の metadata、review thread、提出済みの review、依頼中のレビュアー、head commit の `statusCheckRollup` を取る。`mergeable` が `UNKNOWN` で返ったら 3 回まで取り直す。GitHub は mergeability を、最初に読まれてから遅れて計算するからだ。check か thread が 100 件を超えると、続きのページを最後まで読む。続きを読めなければ、読めた分だけで判定せず、その回の読み取りを失敗にする。
+snapshot を読むたびに GraphQL query 1 つで、PR の metadata、review thread、提出済みの review、依頼中のレビュアー、head commit の `statusCheckRollup` を取る。`mergeable` が `UNKNOWN` で返ったら 3 回まで取り直す。GitHub は mergeability を、最初に読まれてから遅れて計算するからだ。check、review、thread、thread の comment が 1 ページに収まらないと、続きのページを最後まで読む。続きを読めなければ、読めた分だけで判定せず、その回の読み取りを失敗にする。
 
 REST は、thread を書いた人の権限と、action に使う。
 

@@ -14,16 +14,17 @@ include "attribution";
 # public PR, and a comment is a request to change code.
 def trusted_bots: ["copilot", "copilot-pull-request-reviewer"];
 
-#
-# Of the associations only OWNER says so. MEMBER is anyone in the organization
+# Of the associations only OWNER means write access. MEMBER is anyone in the organization
 # and COLLABORATOR anyone invited, read-only roles included, so for those the
 # permission itself counts: complete_review_threads in review-threads.sh reads
 # it into authorPermission, and without that field they are not trusted.
 def is_trusted:
   .authorAssociation == "OWNER"
   or (.authorPermission == "admin" or .authorPermission == "write")
-  or (((.author.login // "") | ascii_downcase | rtrimstr("[bot]")) as $login
-      | trusted_bots | index($login) != null);
+  # The type too: a user can carry a name that looks like the bot's.
+  or (.author.__typename == "Bot"
+      and (((.author.login // "") | ascii_downcase | rtrimstr("[bot]")) as $login
+           | trusted_bots | index($login) != null));
 
 # An agent's reply opens with the marker (older replies) or with a Claude Code
 # badge of a reply kind, which replaced it; an "(aside)" line may stand before
@@ -44,12 +45,17 @@ def is_agent_reply: agent_reply_kind != null;
 # GraphQL drops the "[bot]" that REST needs; without it the lookup answers for
 # the user who happens to have the bot's name.
 def rest_login:
-  if .author == null then "" else .author.login + (if .author.__typename == "Bot" then "[bot]" else "" end) end;
+  (.author.login // "") + (if .author.__typename == "Bot" then "[bot]" else "" end);
+
+# Comments attached to a PENDING review are not published yet; acting on them
+# would leak an unsent draft review.
+def is_published: (.pullRequestReview.state // "SUBMITTED") != "PENDING";
 
 def logins_to_look_up:
   [ ((.nodes) // [])[]
     | select(.isResolved == false)
     | ((.comments.nodes) // [])[]
+    | select(is_published)
     | select(.authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR")
     | rest_login | select(. != "") ] | unique;
 
@@ -63,9 +69,7 @@ def unresolved_threads:
         start_line: .startLine,
         is_outdated: .isOutdated,
         comments: [ ((.comments.nodes) // [])[]
-                    # Comments attached to a PENDING review are not published
-                    # yet; acting on them would leak an unsent draft review.
-                    | select((.pullRequestReview.state // "SUBMITTED") != "PENDING")
+                    | select(is_published)
                     | {
                         author: (.author.login // "ghost"),
                         association: .authorAssociation,

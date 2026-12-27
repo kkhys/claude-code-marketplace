@@ -148,7 +148,7 @@ copilot_thread() {
     comments: {
       nodes: [
         {
-          author: { login: "copilot-pull-request-reviewer[bot]" },
+          author: { login: "copilot-pull-request-reviewer", __typename: "Bot" },
           authorAssociation: "NONE",
           body: "Quote this variable.",
           url: "https://example.test/c1",
@@ -539,7 +539,12 @@ case "${1:-} ${2:-}" in
   # whole responses.
   "api graphql")
     if [[ "$*" == *--paginate* ]]; then
-      [[ "$*" == *statusCheckRollup* ]] && pages=checks || pages=threads
+      case "$*" in
+        *statusCheckRollup*) pages=checks ;;
+        *"reviews(first"*) pages=reviews ;;
+        *"node(id"*) pages=comments ;;
+        *) pages=threads ;;
+      esac
       printf '%s\n' "$*" | tr '\n' ' ' >> "${dir}/page-calls.log"
       cat "${dir}/pages-${pages}.json" 2> /dev/null && exit 0
       printf 'gh: HTTP 502\n' >&2
@@ -746,19 +751,46 @@ check 'an unresolved thread past the first page is reported' \
   '[1,null,["process_review_comment"]]' \
   "$(jq -c '[.reviews.unresolved_thread_count, .ready, .actions]' "${WAIT_DIR}/out.json")"
 
+# Regression: only the last 30 reviews were read, so later ones pushed Copilot's
+# out and a head it had not seen counted as clean.
+jq -n '[{data: {repository: {pullRequest: {reviews: {nodes: [
+  {state: "COMMENTED", submittedAt: "2026-08-05T00:00:00Z",
+   author: {login: "copilot-pull-request-reviewer"}, commit: {oid: "sha-old"}}]}}}}}]' \
+  > "${WAIT_DIR}/pages-reviews.json"
+MORE_REVIEWS="$(jq --argjson more "${MORE}" '.reviews.pageInfo = $more' <<< "${BASE}")"
+readonly MORE_REVIEWS
+run_once "${MORE_REVIEWS}"
+check 'a Copilot review past the first page still counts' \
+  '[true,false,null]' \
+  "$(jq -c '[.copilot.participant, .copilot.reviewed_head_sha, .ready]' "${WAIT_DIR}/out.json")"
+
+# Regression: a thread was cut at 50 comments, so an answer at the cut hid the
+# reviewer's objection to it.
+jq -n '[{data: {node: {comments: {nodes: [
+  {author: {login: "kkhys", __typename: "User"}, authorAssociation: "OWNER", body: "Still broken.",
+   url: "u", createdAt: "2026-08-05T00:00:00Z", pullRequestReview: {state: "COMMENTED"}}]}}}}]' \
+  > "${WAIT_DIR}/pages-comments.json"
+MORE_COMMENTS="$(jq --argjson more "${MORE}" --argjson t "$(reply_thread OWNER "${FIXED_BADGE}"$'\n\n修正しました。')" \
+  '.reviewThreads.nodes += [$t | .comments.pageInfo = $more]' <<< "${BASE}")"
+readonly MORE_COMMENTS
+run_once "${MORE_COMMENTS}"
+check 'a comment past the first page of a thread reopens an answered one' \
+  '[3,false]' "$(jq -c '.reviews.threads[0] | [(.comments | length), .replied]' "${WAIT_DIR}/out.json")"
+
 # A page that cannot be read must not leave the first page standing as the whole.
-for page in checks threads; do
-  rm "${WAIT_DIR}/pages-${page}.json"
+for page in checks:"${MORE_CHECKS}" reviews:"${MORE_REVIEWS}" threads:"${MORE_THREADS}" comments:"${MORE_COMMENTS}"; do
+  name="${page%%:*}"
+  rm "${WAIT_DIR}/pages-${name}.json"
   ONCE_RC=0
-  run_once "$([[ "${page}" == checks ]] && printf '%s' "${MORE_CHECKS}" || printf '%s' "${MORE_THREADS}")" || ONCE_RC=$?
-  check "a failed read of the further ${page} fails the snapshot" \
+  run_once "${page#*:}" || ONCE_RC=$?
+  check "a failed read of the further ${name} fails the snapshot" \
     'exit 1, 0 bytes' "exit ${ONCE_RC}, $(wc -c < "${WAIT_DIR}/out.json" | tr -d ' ') bytes"
 
-  printf '[{"data":{"repository":null}}]' > "${WAIT_DIR}/pages-${page}.json"
+  printf '[{"data":{"repository":null,"node":null}}]' > "${WAIT_DIR}/pages-${name}.json"
   ONCE_RC=0
-  run_once "$([[ "${page}" == checks ]] && printf '%s' "${MORE_CHECKS}" || printf '%s' "${MORE_THREADS}")" || ONCE_RC=$?
-  check "a page of ${page} without data fails the snapshot too" \
-    'failed, 0 bytes' "$([[ "${ONCE_RC}" != 0 ]] && printf 'failed'), $(wc -c < "${WAIT_DIR}/out.json" | tr -d ' ') bytes"
+  run_once "${page#*:}" || ONCE_RC=$?
+  check "a page of ${name} without data fails the snapshot too" \
+    'exit 1, 0 bytes' "exit ${ONCE_RC}, $(wc -c < "${WAIT_DIR}/out.json" | tr -d ' ') bytes"
 done
 
 # --- who may ask for a change ---------------------------------------------------
@@ -782,6 +814,9 @@ check 'a member or collaborator is trusted by the permission they hold' \
   "$(trusted_by writer MEMBER) $(trusted_by writer COLLABORATOR) $(trusted_by reader MEMBER) $(trusted_by reader COLLABORATOR)"
 check 'a bot is looked up as a bot, not as the user of the same name' \
   'false' "$(trusted_by helper COLLABORATOR Bot)"
+check 'the review bot is trusted, a user with its name is not' \
+  'true false' \
+  "$(trusted_by copilot-pull-request-reviewer NONE Bot) $(trusted_by copilot-pull-request-reviewer NONE User)"
 check 'a permission this account may not read is not write access' \
   'false' "$(trusted_by hidden MEMBER)"
 check 'the owner needs no lookup, and an outsider gets none' \

@@ -13,14 +13,8 @@ reviewThreads(first: 100, after: $endCursor) {
     line
     startLine
     comments(first: 50) {
-      nodes {
-        author { login __typename }
-        authorAssociation
-        body
-        url
-        createdAt
-        pullRequestReview { state }
-      }
+      pageInfo { hasNextPage endCursor }
+      nodes { ...reviewComment }
     }
   }
 }

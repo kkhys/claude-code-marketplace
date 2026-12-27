@@ -38,7 +38,8 @@ query($owner: String!, $repo: String!, $prNumber: Int!, $endCursor: String) {
       '"$(cat "${LIB_DIR}/review-threads.graphql")"'
     }
   }
-}')"
+}
+'"$(cat "${LIB_DIR}/review-comment.graphql")")"
 response="$(complete_review_threads "${response}" "${OWNER}" "${REPO}" "${PR_NUMBER}")"
 
 jq -L "${LIB_DIR}" '
