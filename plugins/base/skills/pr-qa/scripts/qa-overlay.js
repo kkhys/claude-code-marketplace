@@ -499,9 +499,12 @@
   const KIND_IS_KNOWN = ["input", "textarea", "select", "button", "a", "body"];
   // From the window, e.target is the outermost shadow host; the path starts at the field itself, unless
   // its root is closed. Then only the host shows, so whatever is not known to be plain counts as secret.
-  const isSecret = (e) => {
+  // Meta or Control makes a shortcut, which types nothing; Control with Alt is AltGr, which does.
+  const isSecret = (e, held) => {
     const origin = e.composedPath?.()[0] ?? e.target;
-    return origin?.type === "password" || !(KIND_IS_KNOWN.includes(origin?.localName) || origin?.isContentEditable);
+    if (origin?.type === "password") return true;
+    if (held.includes("Meta") || (held.includes("Control") && !held.includes("Alt"))) return false;
+    return !(KIND_IS_KNOWN.includes(origin?.localName) || origin?.isContentEditable);
   };
   const MODIFIERS = ["Meta", "Control", "Alt", "Shift"];
   const KEYCAP = { Meta: "⌘", Control: "⌃", Alt: "⌥", Shift: "⇧", Enter: "↵ Enter", Escape: "esc", Tab: "⇥ Tab",
@@ -550,7 +553,7 @@
       const held = MODIFIERS.filter((m) => e.getModifierState?.(m));
       // Shift alone with a printable key is already in the character it produced.
       const chord = held.length === 1 && held[0] === "Shift" && e.key.length === 1 ? [] : held;
-      const secret = e.key.length === 1 && isSecret(e);
+      const secret = e.key.length === 1 && isSecret(e, held);
       const cap = secret ? "•" : KEYCAP[e.key] ?? (chord.length && e.key.length === 1 ? e.key.toUpperCase() : e.key);
       // A chord replaces the row; plain typing extends it.
       caps = chord.length ? [...chord.map((m) => KEYCAP[m]), cap] : [...(chorded ? [] : caps), cap].slice(-MAX_KEYS);

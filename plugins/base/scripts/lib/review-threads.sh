@@ -21,10 +21,15 @@ append_remaining_pages() {
 # Prints admin, write, read, or none. Only an account that can write may read
 # this; for any other the answer is unknown, which is not write access.
 collaborator_permission() {
-  local answer
-  if answer="$(gh api "repos/$1/$2/collaborators/$3/permission" --jq '.permission' 2>&1)"; then
+  local answer path="repos/$1/$2/collaborators/$3/permission"
+  if answer="$(gh api "${path}" --jq '.permission' 2> /dev/null)"; then
     printf '%s' "${answer}"
-  elif [[ "${answer}" == *"Must have push access"* || "${answer}" == *"(HTTP 404)"* ]]; then
+    return 0
+  fi
+  # Repeated only to quote the reason: gh also writes to stderr on success.
+  answer="$(gh api "${path}" 2>&1 > /dev/null || true)"
+  if [[ "${answer}" == *"Must have push access"* || "${answer}" == *"(HTTP 404)"* ]]; then
+    printf 'Notice: comments of %s are not trusted, their permission is unreadable: %s\n' "$3" "${answer}" >&2
     printf 'none'
   else
     printf 'Error: could not read the permission of %s: %s\n' "$3" "${answer}" >&2
@@ -59,6 +64,10 @@ complete_review_threads() {
   local response="$1" owner="$2" repo="$3" number="$4"
   local threads='.data.repository.pullRequest.reviewThreads'
   local fragment query long index id
+  if ! jq -e '.data.repository.pullRequest' <<< "${response}" > /dev/null; then
+    printf 'Error: no pull request data returned for %s/%s#%s.\n' "${owner}" "${repo}" "${number}" >&2
+    return 1
+  fi
   fragment="$(cat "${REVIEW_THREADS_LIB}/review-comment.graphql")"
   query="$(pull_request_page_query "$(cat "${REVIEW_THREADS_LIB}/review-threads.graphql")")"
   response="$(append_remaining_pages "${response}" "${threads}" "${threads}" "${query} ${fragment}" \

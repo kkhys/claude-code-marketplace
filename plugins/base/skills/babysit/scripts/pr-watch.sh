@@ -218,7 +218,7 @@ submitted_reviews() {
         nodes {
           state
           submittedAt
-          author { login }
+          author { login __typename }
           commit { oid }
         }
       }

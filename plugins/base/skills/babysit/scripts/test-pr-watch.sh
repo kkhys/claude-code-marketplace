@@ -285,11 +285,11 @@ expect 'a null pullRequest yields an empty snapshot instead of a jq crash' \
 # --- Copilot review loop -----------------------------------------------------
 
 expect 'a Copilot review on an older SHA triggers a re-request' \
-  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
+  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer","__typename":"Bot"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
   '[.copilot.participant, .copilot.reviewed_head_sha, .ready, .actions]' \
   '[true,false,null,["request_copilot_review"]]'
 expect 'nothing blocks a request for a head Copilot has not reviewed' \
-  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
+  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer","__typename":"Bot"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
   '.copilot.request_blocked_by' 'null'
 
 expect 'an in-flight Copilot request waits instead of re-requesting' \
@@ -297,11 +297,11 @@ expect 'an in-flight Copilot request waits instead of re-requesting' \
   '[.copilot.review_pending, .copilot.request_blocked_by, .ready, .actions]' '[true,"pending",null,["wait"]]'
 
 expect 'a Copilot review on the head SHA with no comments closes the loop' \
-  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-new"}}]' <<< "${BASE}")" \
+  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer","__typename":"Bot"},"commit":{"oid":"sha-new"}}]' <<< "${BASE}")" \
   '[.copilot.reviewed_head_sha, .ready]' '[true,"mergeable"]'
 
 expect 'the Copilot round cap becomes a blocker' \
-  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
+  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer","__typename":"Bot"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
   '[.blockers, .actions, .copilot.request_blocked_by]' '[["copilot_round_cap"],["wait"],"cap"]' \
   '{"copilot_rounds":5}'
 
@@ -326,7 +326,7 @@ expect 'age is not reported once the review has landed' \
   "${BASE}" '.copilot.request_age_seconds' 'null' '{"copilot_requested_at":999000}'
 
 expect 'Copilot threads are counted separately from other reviewers' \
-  "$(jq --argjson t "$(copilot_thread)" '.reviewThreads.nodes += [$t] | .reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-new"}}]' <<< "${BASE}")" \
+  "$(jq --argjson t "$(copilot_thread)" '.reviewThreads.nodes += [$t] | .reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer","__typename":"Bot"},"commit":{"oid":"sha-new"}}]' <<< "${BASE}")" \
   '[.copilot.unresolved_thread_count, .copilot.unresolved_thread_ids]' '[1,["THREAD_1"]]'
 
 # --- mergeability ------------------------------------------------------------
@@ -378,12 +378,27 @@ expect 'superseded reviews from the same author are dropped' \
 # --- Copilot identity --------------------------------------------------------
 
 expect 'the Copilot coding agent is not mistaken for the review bot' \
-  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-swe-agent[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
+  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-swe-agent","__typename":"Bot"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
   '[.copilot.participant, .ready]' '[false,"mergeable"]'
 
 expect 'the bare "Copilot" login counts as the review bot' \
-  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"Copilot"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
+  "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"Copilot","__typename":"Bot"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")" \
   '[.copilot.participant, .actions]' '[true,["request_copilot_review"]]'
+
+# Anyone can review a public PR, under a name that looks like the bot's.
+expect 'a user named like the review bot does not stand in for its review' \
+  "$(jq '.reviews.nodes += [
+      {"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer","__typename":"Bot"},"commit":{"oid":"sha-old"}},
+      {"state":"COMMENTED","submittedAt":"2026-08-04T01:00:00Z","author":{"login":"copilot-pull-request-reviewer1","__typename":"User"},"commit":{"oid":"sha-new"}}
+    ]' <<< "${BASE}")" \
+  '[.copilot.reviewed_head_sha, .ready, .actions]' '[false,null,["request_copilot_review"]]'
+
+expect 'the last Copilot review is the latest one, whatever the order of the answer' \
+  "$(jq '.reviews.nodes += [
+      {"state":"COMMENTED","submittedAt":"2026-08-05T00:00:00Z","author":{"login":"copilot-pull-request-reviewer","__typename":"Bot"},"commit":{"oid":"sha-new"}},
+      {"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer","__typename":"Bot"},"commit":{"oid":"sha-old"}}
+    ]' <<< "${BASE}")" \
+  '.copilot.reviewed_head_sha' 'true'
 
 # --- failed job log trimming -------------------------------------------------
 
@@ -544,10 +559,16 @@ case "${1:-} ${2:-}" in
         *) pages=threads ;;
       esac
       printf '%s\n' "$*" | tr '\n' ' ' >> "${dir}/page-calls.log"
+      # A thread with a file of its own gets that one.
+      for own in "${dir}"/pages-comments-*.json; do
+        id="${own##*/pages-comments-}"
+        [[ "$*" == *"id=${id%.json} "* ]] && cat "${own}" && exit 0
+      done
       cat "${dir}/pages-${pages}.json" 2> /dev/null && exit 0
       printf 'gh: HTTP 502\n' >&2
       exit 1
     fi
+    printf '%s\n' "$*" > "${dir}/query.log"
     n=$(($(cat "${dir}/reads" 2> /dev/null || printf '0') + 1))
     printf '%s' "${n}" > "${dir}/reads"
     fixture="${dir}/read-${n}.json"
@@ -560,7 +581,13 @@ case "${1:-} ${2:-}" in
     ;;
   "api repos/"*"/permission")
     case "$2" in
-      */writer/*) printf 'write\n' ;;
+      */writer/*)
+        printf '* Request to https://api.github.com\n' >&2
+        printf 'write\n'
+        ;;
+      */boss/*) printf 'admin\n' ;;
+      */helper/*) printf 'write\n' ;;
+      */gone/*) printf 'gh: Not Found (HTTP 404)\n' >&2; exit 1 ;;
       */reader/*) printf 'read\n' ;;
       */helper\[bot\]/*) printf 'none\n' ;;
       */hidden/*) printf 'gh: Must have push access to view collaborator permission. (HTTP 403)\n' >&2; exit 1 ;;
@@ -746,7 +773,7 @@ check 'an unresolved thread past the first page is reported' \
 
 jq -n '[{data: {repository: {pullRequest: {reviews: {nodes: [
   {state: "COMMENTED", submittedAt: "2026-08-05T00:00:00Z",
-   author: {login: "copilot-pull-request-reviewer"}, commit: {oid: "sha-old"}}]}}}}}]' \
+   author: {login: "copilot-pull-request-reviewer", __typename: "Bot"}, commit: {oid: "sha-old"}}]}}}}}]' \
   > "${WAIT_DIR}/pages-reviews.json"
 MORE_REVIEWS="$(jq --argjson more "${MORE}" '.reviews.pageInfo = $more' <<< "${BASE}")"
 readonly MORE_REVIEWS
@@ -781,6 +808,45 @@ for page in checks:"${MORE_CHECKS}" reviews:"${MORE_REVIEWS}" threads:"${MORE_TH
     'exit 1, 0 bytes' "exit ${ONCE_RC}, $(wc -c < "${WAIT_DIR}/out.json" | tr -d ' ') bytes"
 done
 
+# The stub answers whatever is asked, so what the queries ask for is held here:
+# without pageInfo or the cursor the first page would pass for the whole.
+run_once "${BASE}"
+check 'every connection asks whether there is more, and comments ask for the type of account' \
+  '4 1 1' \
+  "$(grep -c 'pageInfo { hasNextPage endCursor }' "${WAIT_DIR}/query.log") $(grep -c 'author { login __typename }$' <(sed -n '/^fragment reviewComment/,$p' "${WAIT_DIR}/query.log")) $(grep -c '^fragment reviewComment' "${WAIT_DIR}/query.log")"
+for page in checks:"${MORE_CHECKS}" reviews:"${MORE_REVIEWS}" threads:"${MORE_THREADS}" comments:"${MORE_COMMENTS}"; do
+  run_once "${page#*:}" || true
+  # shellcheck disable=SC2016  # a GraphQL variable, not a shell one
+  check "the further ${page%%:*} are asked for after the cursor" \
+    '1' "$(grep -c 'after: $endCursor' "${WAIT_DIR}/page-calls.log")"
+done
+
+for id in T_A T_B; do
+  jq -n --arg body "${id}" '[{data: {node: {comments: {nodes: [
+    {author: {login: "kkhys", __typename: "User"}, authorAssociation: "OWNER", body: $body,
+     url: "u", createdAt: "2026-08-05T00:00:00Z", pullRequestReview: {state: "COMMENTED"}}]}}}}]' \
+    > "${WAIT_DIR}/pages-comments-${id}.json"
+done
+run_once "$(jq --argjson more "${MORE}" --argjson t "$(copilot_thread)" \
+  '.reviewThreads.nodes = [($t | .id = "T_0"),
+    ("T_A", "T_B" | . as $id | $t | .id = $id | .comments.pageInfo = $more)]' <<< "${BASE}")"
+check 'each long thread gets its own further comments' \
+  '[["T_0",1,"Quote this variable."],["T_A",2,"T_A"],["T_B",2,"T_B"]]' \
+  "$(jq -c '[.reviews.threads[] | [.thread_id, (.comments | length), .comments[-1].body]]' "${WAIT_DIR}/out.json")"
+
+# A pull request read to the end does not fit into an argument of jq.
+wait_setup "${BASE}"
+jq -n '"x" * 1200000' | jq --argjson pr "${BASE}" --argjson t "$(copilot_thread)" \
+  '. as $body | {data: {repository: {pullRequest:
+     ($pr | .reviewThreads.nodes = [$t | .comments.nodes[0].body = $body])}}}' > "${WAIT_DIR}/read-1.json"
+cp "${WAIT_DIR}/read-1.json" "${WAIT_DIR}/read-last.json"
+LARGE_RC=0
+PATH="${STUB_PATH}" GH_STUB_DIR="${WAIT_DIR}" bash "${TEST_DIR}/pr-watch.sh" \
+  --pr 'https://github.com/o/r/pull/1' --once --state-file "${WAIT_DIR}/state.json" \
+  > "${WAIT_DIR}/out.json" 2> "${WAIT_DIR}/err.txt" || LARGE_RC=$?
+check 'a response larger than an argument may be is read' \
+  '0 1200000' "${LARGE_RC} $(jq '.reviews.threads[0].comments[0].body | length' "${WAIT_DIR}/out.json")"
+
 thread_by() {
   jq --arg login "$1" --arg association "$2" --arg type "${3:-User}" \
     '.comments.nodes[0] |= (.author = {login: $login, __typename: $type} | .authorAssociation = $association)' \
@@ -802,8 +868,29 @@ check 'a bot is looked up as a bot, not as the user of the same name' \
 check 'the review bot is trusted, a user with its name is not' \
   'true false' \
   "$(trusted_by copilot-pull-request-reviewer NONE Bot) $(trusted_by copilot-pull-request-reviewer NONE User)"
+run_once "$(jq --argjson t "$(copilot_thread)" '.reviewThreads.nodes = [$t | .comments.nodes = [
+    ("boss", "gone", "helper", "helper[bot]", "reader", "writer") as $login | $t.comments.nodes[0]
+    | .authorAssociation = "MEMBER"
+    | .author = {login: ($login | rtrimstr("[bot]")),
+                 __typename: (if ($login | endswith("[bot]")) then "Bot" else "User" end)}]]' <<< "${BASE}")"
+check 'every author of a thread is looked up, each by their own permission' \
+  '[true,false,true,false,false,true]' \
+  "$(jq -c '[.reviews.threads[0].comments[].trusted]' "${WAIT_DIR}/out.json")"
 check 'a permission this account may not read is not write access' \
   'false' "$(trusted_by hidden MEMBER)"
+check 'an unreadable permission is said on stderr' \
+  '1' "$(trusted_by hidden MEMBER > /dev/null; grep -c 'hidden' "${WAIT_DIR}/err.txt")"
+
+# Without push access one's own permission is unreadable too; the thread must
+# still count as answered, or it is answered again at every wake-up.
+OWN_REPLY="$(jq '.comments.nodes[-1] |= (.author.login = "hidden" | .viewerDidAuthor = true)' \
+  <<< "$(reply_thread MEMBER "${FIXED_BADGE}"$'\n\n修正しました。')")"
+readonly OWN_REPLY
+run_once "$(jq --argjson t "${OWN_REPLY}" '.reviewThreads.nodes += [$t]' <<< "${BASE}")"
+check 'the viewer'"'"'s own reply answers a thread without push access' \
+  '[false,true,"fixed"]' \
+  "$(jq -c '.reviews.threads[0] | [.comments[-1].trusted, .replied, .reply_kind]' "${WAIT_DIR}/out.json")"
+
 check 'the owner needs no lookup, and an outsider gets none' \
   'true false 0' "$(trusted_by kkhys OWNER) $(trusted_by writer NONE) $(calls 'api repos')"
 check 'a lookup that breaks fails the snapshot instead of passing for a refusal' \
@@ -851,12 +938,12 @@ check 'a request already in flight is not sent again and counts no round' \
   '["pending",0,null,0], 0 with effort, 0 plain' \
   "$(jq -c --slurpfile state "${WAIT_DIR}/state.json" '[.skipped, .rounds_used, .effort, ($state[0].copilot_rounds // 0)]' "${WAIT_DIR}/out.json"), $(calls 'api --method') with effort, $(calls 'pr edit') plain"
 
-run_request adaptive "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-new"}}]' <<< "${BASE}")"
+run_request adaptive "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer","__typename":"Bot"},"commit":{"oid":"sha-new"}}]' <<< "${BASE}")"
 check 'a head Copilot already reviewed is not requested again' \
   '["reviewed",0], 0 with effort, 0 plain' \
   "$(jq -c '[.skipped, .rounds_used]' "${WAIT_DIR}/out.json"), $(calls 'api --method') with effort, $(calls 'pr edit') plain"
 
-run_request adaptive "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer[bot]"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")"
+run_request adaptive "$(jq '.reviews.nodes += [{"state":"COMMENTED","submittedAt":"2026-08-04T00:00:00Z","author":{"login":"copilot-pull-request-reviewer","__typename":"Bot"},"commit":{"oid":"sha-old"}}]' <<< "${BASE}")"
 check 'a review of an older head still gets a request for the new one' \
   '[null,1], 1 with effort' \
   "$(jq -c '[.skipped, .rounds_used]' "${WAIT_DIR}/out.json"), $(calls 'api --method') with effort"

@@ -1,6 +1,7 @@
 fragment reviewComment on PullRequestReviewComment {
   author { login __typename }
   authorAssociation
+  viewerDidAuthor
   body
   url
   createdAt

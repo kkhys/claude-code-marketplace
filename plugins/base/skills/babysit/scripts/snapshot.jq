@@ -37,13 +37,14 @@ def is_copilot:
     | select(.state != "PENDING")
     | {
         author: (.author.login // "ghost"),
+        is_bot: (.author.__typename == "Bot"),
         state: .state,
         commit: (.commit.oid // null),
         submitted_at: .submittedAt
       } ] | sort_by(.submitted_at) as $reviews
 | [ $pr.reviewRequests.nodes[]?
     | (.requestedReviewer.login // .requestedReviewer.slug // "") ] as $requested
-| ([ $reviews[] | select(.author | is_copilot) ] | last) as $copilot_review
+| ([ $reviews[] | select(.is_bot and (.author | is_copilot)) ] | last) as $copilot_review
 | ([ $requested[] | select(is_copilot) ] | length > 0) as $copilot_requested
 | [ $threads[]
     | select([ .comments[].author | select(is_copilot) ] | length > 0) ] as $copilot_threads

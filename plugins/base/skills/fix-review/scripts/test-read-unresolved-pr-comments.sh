@@ -318,5 +318,31 @@ check 'resolved threads are excluded' \
 check 'published comments keep their fields' \
   '["alice","quote this"]' '[.unresolved_threads[0].comments[0] | .author, .body]'
 
+# The first page alone would pass for the whole list.
+CUT_RC=0
+cp "${WORK_DIR}/fixture.json" "${WORK_DIR}/cut.json"
+CUT_OUT="$(PATH="${WORK_DIR}/bin:${PATH}" GH_FIXTURE="${WORK_DIR}/cut.json" bash "${SCRIPT}" 2> /dev/null)" || CUT_RC=$?
+readonly CUT_OUT CUT_RC
+if [[ "${CUT_RC}" -ne 0 && -z "${CUT_OUT}" ]]; then
+  printf 'ok   a further page that cannot be read fails the whole list\n'
+  pass_count=$((pass_count + 1))
+else
+  printf 'FAIL a further page that cannot be read fails the whole list (exit %s)\n' "${CUT_RC}" >&2
+  fail_count=$((fail_count + 1))
+fi
+
+# Null data would otherwise read as "nothing open".
+printf '{"data":{"repository":{"pullRequest":null}}}' > "${WORK_DIR}/null.json"
+NULL_RC=0
+NULL_OUT="$(PATH="${WORK_DIR}/bin:${PATH}" GH_FIXTURE="${WORK_DIR}/null.json" bash "${SCRIPT}" 2> /dev/null)" || NULL_RC=$?
+readonly NULL_OUT NULL_RC
+if [[ "${NULL_RC}" -ne 0 && -z "${NULL_OUT}" ]]; then
+  printf 'ok   an answer without a pull request fails instead of listing no threads\n'
+  pass_count=$((pass_count + 1))
+else
+  printf 'FAIL an answer without a pull request fails (exit %s): %s\n' "${NULL_RC}" "${NULL_OUT}" >&2
+  fail_count=$((fail_count + 1))
+fi
+
 printf '\n%s passed, %s failed\n' "${pass_count}" "${fail_count}"
 [[ "${fail_count}" -eq 0 ]]

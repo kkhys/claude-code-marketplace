@@ -74,6 +74,7 @@ def unresolved_threads:
                         author: (.author.login // "ghost"),
                         association: .authorAssociation,
                         trusted: is_trusted,
+                        own: (.viewerDidAuthor == true),
                         body: .body,
                         url: .url,
                         created_at: .createdAt
@@ -83,9 +84,10 @@ def unresolved_threads:
     # The agent's reply is the last word until the reviewer writes again. The
     # marker or the badge alone is not enough: an outsider could type either to
     # hide a thread.
+    # The viewer's own reply counts even where their permission is unreadable.
     # A reply answers something, so the comment that opens a thread never counts.
     | .replied = ((.comments | length) > 1
-                  and (.comments[-1] | .trusted and ((.body // "") | is_agent_reply)))
+                  and (.comments[-1] | (.trusted or .own) and ((.body // "") | is_agent_reply)))
     # deferred and question leave the thread to the reviewer; only a caller
     # that knows the kind can tell which answered threads it may resolve.
     | .reply_kind = (if .replied then (.comments[-1].body | agent_reply_kind) else null end) ];

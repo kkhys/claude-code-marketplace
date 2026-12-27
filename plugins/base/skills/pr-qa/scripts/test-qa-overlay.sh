@@ -318,6 +318,19 @@ const test = async (name, fn) => {
     assert.equal(shown(host("div")), dots);
     assert.equal(shown(host("some-new-element")), dots);
     assert.equal(shown(undefined), dots);
+    // A shortcut types nothing, so it stays readable outside a password field. AltGr is Control and Alt, and types.
+    const chord = (target, ...mods) => {
+      listeners.keydown({ key: "k", target, getModifierState: (m) => mods.includes(m) });
+      return parts[".keys"].innerHTML;
+    };
+    assert.equal(chord(host("div"), "Meta"), "<kbd>⌘</kbd><kbd>K</kbd>");
+    assert.equal(chord(host("div"), "Control"), "<kbd>⌃</kbd><kbd>K</kbd>");
+    assert.equal(chord(host("div"), "Control", "Alt"), "<kbd>⌃</kbd><kbd>⌥</kbd><kbd>•</kbd>");
+    assert.equal(chord(host("div"), "Alt"), "<kbd>⌥</kbd><kbd>•</kbd>");
+    assert.equal(chord(host("input", { type: "password" }), "Meta"), "<kbd>⌘</kbd><kbd>•</kbd>");
+    assert.equal(chord(host("input", { type: "password" }), "Alt"), "<kbd>⌥</kbd><kbd>•</kbd>");
+    listeners.keydown({ key: "Enter", target: host("input", { type: "password" }), getModifierState: () => false });
+    assert.equal(parts[".keys"].innerHTML, "<kbd>↵ Enter</kbd>");
     assert.equal(shown(host("div", { isContentEditable: true })), plain);
     assert.equal(shown(host("body")), plain);
     assert.equal(shown(host("input", { type: "text" })), plain);
