@@ -170,7 +170,9 @@ resolve_target() {
   pr_url="https://${host}/${owner}/${repo}/pull/${pr_number}"
 
   if [[ -z "${state_file}" ]]; then
-    state_file="${TMPDIR:-/tmp}/claude-babysit-pr/${owner}-${repo}-${pr_number}.json"
+    # Not a temporary directory: on a shared /tmp another user could put a
+    # forged state, or a symlink, at a path anyone can predict.
+    state_file="${XDG_STATE_HOME:-${HOME}/.local/state}/base-mode/babysit/${owner}-${repo}-${pr_number}.json"
   fi
 }
 

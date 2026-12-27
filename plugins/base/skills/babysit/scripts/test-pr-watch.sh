@@ -505,6 +505,16 @@ check 'a PR URL yields the resource URL that events subscribe to' \
   'https://github.com/o/r/pull/12' \
   "$(pr_arg='https://github.com/o/r/pull/12/files'; state_file=x; resolve_target; printf '%s' "${pr_url}")"
 
+# The state decides budgets and what was reported, so it may not live where
+# another local user can put a file or a symlink first.
+# shellcheck disable=SC2030,SC2031,SC2034  # read by resolve_target from the sourced script
+check 'the state file lives under the state home, not in a shared temporary directory' \
+  '/state/base-mode/babysit/o-r-12.json /home/u/.local/state/base-mode/babysit/o-r-12.json' \
+  "$(pr_arg='https://github.com/o/r/pull/12'
+     unset TMPDIR
+     state_file=''; XDG_STATE_HOME=/state; resolve_target; printf '%s ' "${state_file}"
+     state_file=''; unset XDG_STATE_HOME; HOME=/home/u; resolve_target; printf '%s' "${state_file}")"
+
 # --- --wait ------------------------------------------------------------------
 
 # gh stub: every snapshot read returns the next fixture (the last one repeats),

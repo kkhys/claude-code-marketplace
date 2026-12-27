@@ -42,7 +42,7 @@
 
 ## state file
 
-`${TMPDIR:-/tmp}/claude-babysit-pr/<owner>-<repo>-<pr>.json`
+`${XDG_STATE_HOME:-~/.local/state}/base-mode/babysit/<owner>-<repo>-<pr>.json`
 
 ```jsonc
 {
