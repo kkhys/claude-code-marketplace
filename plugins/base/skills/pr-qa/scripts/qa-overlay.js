@@ -496,16 +496,13 @@
   }
   // Keys pressed, shown as keycaps the way a screen recorder does. A run of keys stays on screen
   // together and fades once typing stops; a password field shows dots.
-  // Every element a closed shadow root can sit on, besides custom elements and body.
-  const SHADOW_HOSTS = ["article", "aside", "blockquote", "div", "footer", "h1", "h2", "h3", "h4", "h5", "h6",
-    "header", "main", "nav", "p", "section", "span"];
+  // Where a typed character is known not to be a password.
+  const PLAIN = ["input", "textarea", "select", "button", "a", "body"];
   // From the window, e.target is the outermost shadow host; the path starts at the field itself, unless
-  // its root is closed. Then the kind of field is unknown, and the key counts as a password's.
+  // its root is closed. Then only the host shows, so whatever is not known to be plain counts as secret.
   const isSecret = (e) => {
     const origin = e.composedPath?.()[0] ?? e.target;
-    if (origin?.type === "password") return true;
-    const name = origin?.localName ?? "";
-    return (name.includes("-") || SHADOW_HOSTS.includes(name)) && !origin.shadowRoot && !origin.isContentEditable;
+    return origin?.type === "password" || !(PLAIN.includes(origin?.localName) || origin?.isContentEditable);
   };
   const MODIFIERS = ["Meta", "Control", "Alt", "Shift"];
   const KEYCAP = { Meta: "⌘", Control: "⌃", Alt: "⌥", Shift: "⇧", Enter: "↵ Enter", Escape: "esc", Tab: "⇥ Tab",

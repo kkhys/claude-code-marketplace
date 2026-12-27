@@ -286,7 +286,7 @@ const test = async (name, fn) => {
 
   await test("keys show as keycaps: typing extends the row, a chord replaces it, a password is dots", () => {
     const keys = () => parts[".keys"].innerHTML;
-    const down = (key, mods = [], target = {}) => listeners.keydown({ key, target, getModifierState: (m) => mods.includes(m) });
+    const down = (key, mods = [], target = { localName: "body" }) => listeners.keydown({ key, target, getModifierState: (m) => mods.includes(m) });
     down("a"); down("B", ["Shift"]); down("Enter");
     assert.equal(keys(), "<kbd>a</kbd><kbd>B</kbd><kbd>↵ Enter</kbd>");
     assert.equal(parts[".keys"].dataset.idle, "false");
@@ -296,7 +296,7 @@ const test = async (name, fn) => {
     assert.equal(keys(), "<kbd>⌘</kbd><kbd>⇧</kbd><kbd>K</kbd>");
     down("x");
     assert.equal(keys(), "<kbd>x</kbd>");
-    down("s", [], { type: "password" }); down("<");
+    down("s", [], { localName: "input", type: "password" }); down("<");
     assert.equal(keys(), "<kbd>x</kbd><kbd>•</kbd><kbd>&lt;</kbd>");
     for (let i = 0; i < 20; i += 1) down("z");
     assert.equal(keys().match(/<kbd>/g).length, 12);
@@ -316,6 +316,9 @@ const test = async (name, fn) => {
     // A closed root names only its host, so the kind of field is unknown.
     assert.equal(shown(host("closed-login")), dots);
     assert.equal(shown(host("div")), dots);
+    // Fails closed: an element nobody thought of is not shown.
+    assert.equal(shown(host("some-new-element")), dots);
+    assert.equal(shown(undefined), dots);
     assert.equal(shown(host("div", { isContentEditable: true })), plain);
     assert.equal(shown(host("body")), plain);
     assert.equal(shown(host("input", { type: "text" })), plain);
