@@ -40,7 +40,7 @@ def is_copilot:
         state: .state,
         commit: (.commit.oid // null),
         submitted_at: .submittedAt
-      } ] as $reviews
+      } ] | sort_by(.submitted_at) as $reviews
 | [ $pr.reviewRequests.nodes[]?
     | (.requestedReviewer.login // .requestedReviewer.slug // "") ] as $requested
 | ([ $reviews[] | select(.author | is_copilot) ] | last) as $copilot_review

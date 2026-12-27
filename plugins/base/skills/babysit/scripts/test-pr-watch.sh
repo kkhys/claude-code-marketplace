@@ -504,8 +504,6 @@ check 'a PR URL yields the resource URL that events subscribe to' \
   'https://github.com/o/r/pull/12' \
   "$(pr_arg='https://github.com/o/r/pull/12/files'; state_file=x; resolve_target; printf '%s' "${pr_url}")"
 
-# The state decides budgets and what was reported, so it may not live where
-# another local user can put a file or a symlink first.
 # shellcheck disable=SC2030,SC2031,SC2034  # read by resolve_target from the sourced script
 check 'the state file lives under the state home, not in a shared temporary directory' \
   '/state/base-mode/babysit/o-r-12.json /home/u/.local/state/base-mode/babysit/o-r-12.json' \
@@ -711,9 +709,6 @@ WAIT_TIMEOUT=1 GH_STUB_LISTEN_RC=8 run_wait "${BASE}"
 check 'no change before the deadline returns timed_out, still not terminal' \
   '[true,null,[]]' "$(jq -c '[.timed_out, .terminal, .changed]' "${WAIT_DIR}/out.json")"
 
-# --- more than one page --------------------------------------------------------
-
-# Run --once over one snapshot whose further pages are the pages-*.json files.
 # It runs the script itself: called from here, a function would lose set -e,
 # and with it the exit code of a failed read.
 run_once() {
@@ -730,8 +725,6 @@ readonly MORE_CHECKS
 MORE_THREADS="$(jq --argjson more "${MORE}" '.reviewThreads.pageInfo = $more' <<< "${BASE}")"
 readonly MORE_THREADS
 
-# Regression: only the first 100 checks were read, so a pull request with 202
-# checks and a failure among the rest was reported as green.
 jq -n --argjson f "$(failing_check)" --argjson p "$(pending_check)" '[[$f], [$p]]
   | map({data: {repository: {object: {statusCheckRollup: {contexts: {nodes: .}}}}}})' \
   > "${WAIT_DIR}/pages-checks.json"
@@ -751,8 +744,6 @@ check 'an unresolved thread past the first page is reported' \
   '[1,null,["process_review_comment"]]' \
   "$(jq -c '[.reviews.unresolved_thread_count, .ready, .actions]' "${WAIT_DIR}/out.json")"
 
-# Regression: only the last 30 reviews were read, so later ones pushed Copilot's
-# out and a head it had not seen counted as clean.
 jq -n '[{data: {repository: {pullRequest: {reviews: {nodes: [
   {state: "COMMENTED", submittedAt: "2026-08-05T00:00:00Z",
    author: {login: "copilot-pull-request-reviewer"}, commit: {oid: "sha-old"}}]}}}}}]' \
@@ -764,8 +755,6 @@ check 'a Copilot review past the first page still counts' \
   '[true,false,null]' \
   "$(jq -c '[.copilot.participant, .copilot.reviewed_head_sha, .ready]' "${WAIT_DIR}/out.json")"
 
-# Regression: a thread was cut at 50 comments, so an answer at the cut hid the
-# reviewer's objection to it.
 jq -n '[{data: {node: {comments: {nodes: [
   {author: {login: "kkhys", __typename: "User"}, authorAssociation: "OWNER", body: "Still broken.",
    url: "u", createdAt: "2026-08-05T00:00:00Z", pullRequestReview: {state: "COMMENTED"}}]}}}}]' \
@@ -777,7 +766,6 @@ run_once "${MORE_COMMENTS}"
 check 'a comment past the first page of a thread reopens an answered one' \
   '[3,false]' "$(jq -c '.reviews.threads[0] | [(.comments | length), .replied]' "${WAIT_DIR}/out.json")"
 
-# A page that cannot be read must not leave the first page standing as the whole.
 for page in checks:"${MORE_CHECKS}" reviews:"${MORE_REVIEWS}" threads:"${MORE_THREADS}" comments:"${MORE_COMMENTS}"; do
   name="${page%%:*}"
   rm "${WAIT_DIR}/pages-${name}.json"
@@ -793,9 +781,6 @@ for page in checks:"${MORE_CHECKS}" reviews:"${MORE_REVIEWS}" threads:"${MORE_TH
     'exit 1, 0 bytes' "exit ${ONCE_RC}, $(wc -c < "${WAIT_DIR}/out.json" | tr -d ' ') bytes"
 done
 
-# --- who may ask for a change ---------------------------------------------------
-
-# A thread opened by <login> with <association>, a <type> of account.
 thread_by() {
   jq --arg login "$1" --arg association "$2" --arg type "${3:-User}" \
     '.comments.nodes[0] |= (.author = {login: $login, __typename: $type} | .authorAssociation = $association)' \

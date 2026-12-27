@@ -316,7 +316,6 @@ const test = async (name, fn) => {
     // A closed root names only its host, so the kind of field is unknown.
     assert.equal(shown(host("closed-login")), dots);
     assert.equal(shown(host("div")), dots);
-    // Fails closed: an element nobody thought of is not shown.
     assert.equal(shown(host("some-new-element")), dots);
     assert.equal(shown(undefined), dots);
     assert.equal(shown(host("div", { isContentEditable: true })), plain);

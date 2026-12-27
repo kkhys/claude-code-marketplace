@@ -1,8 +1,6 @@
 # Review-thread selection shared by pr-watch.sh and
 # read-unresolved-pr-comments.sh, so the fields the PENDING-draft filter and
-# the thread mapping depend on (see unresolved-threads.jq) stay identical. The
-# query around it declares $endCursor: String; without a value it is the first
-# page, and complete_review_threads in review-threads.sh reads the others.
+# the thread mapping depend on (see unresolved-threads.jq) stay identical.
 reviewThreads(first: 100, after: $endCursor) {
   pageInfo { hasNextPage endCursor }
   nodes {

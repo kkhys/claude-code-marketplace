@@ -186,9 +186,6 @@ load_state() {
   fi
 }
 
-# The reviewRequests / reviewThreads selections are shared fragments in
-# scripts/lib, so the reviewer type fragments and the PENDING-filter fields
-# cannot drift from read-unresolved-pr-comments.sh.
 check_contexts() {
   cat <<EOF
             statusCheckRollup {
@@ -214,7 +211,6 @@ check_contexts() {
 EOF
 }
 
-# In the order they were submitted, which the last-review rules rely on.
 submitted_reviews() {
   cat <<EOF
       reviews(first: 100$1) {
@@ -229,6 +225,9 @@ submitted_reviews() {
 EOF
 }
 
+# The reviewRequests / reviewThreads selections are shared fragments in
+# scripts/lib, so the reviewer type fragments and the PENDING-filter fields
+# cannot drift from read-unresolved-pr-comments.sh.
 graphql_query() {
   cat <<'EOF'
 query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
@@ -277,8 +276,6 @@ complete_reviews() {
     -f owner="${owner}" -f repo="${repo}" -F number="${pr_number}"
 }
 
-# The checks past the first page are read from the commit the first page named,
-# so a push in between cannot mix the checks of two heads.
 complete_checks() {
   local query
   # shellcheck disable=SC2016  # GraphQL variables, not shell ones

@@ -1,6 +1,3 @@
-# The fields of a review comment that unresolved-threads.jq reads. A fragment
-# definition: it goes after the closing brace of every query that selects
-# review-threads.graphql or a further page of a thread's comments.
 fragment reviewComment on PullRequestReviewComment {
   author { login __typename }
   authorAssociation
