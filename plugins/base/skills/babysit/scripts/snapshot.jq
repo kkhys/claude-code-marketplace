@@ -18,7 +18,7 @@ def is_copilot:
   ((. // "") | ascii_downcase | rtrimstr("[bot]")) as $login
   | $login == "copilot" or ($login | startswith("copilot-pull-request-reviewer"));
 
-$raw.data.repository.pullRequest as $pr
+.data.repository.pullRequest as $pr
 | ($pr.headRefOid // "") as $head
 | (($pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes) // []) as $ctxs
 | [ $ctxs[]

@@ -22,6 +22,8 @@ readonly SCRIPT_DIR
 LIB_DIR="$(cd -- "${SCRIPT_DIR}/../../../scripts/lib" && pwd)"
 readonly LIB_DIR
 readonly SNAPSHOT_JQ="${SCRIPT_DIR}/snapshot.jq"
+# shellcheck source=../../../scripts/lib/review-threads.sh disable=SC1091  # CI runs shellcheck without -x
+source "${LIB_DIR}/review-threads.sh"
 readonly GH_MIN_VERSION_COPILOT="2.88.0"
 readonly GH_MIN_VERSION_EVENTS="2.105.0"
 readonly EVENT_TYPES="com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1,com.github.pull_request.head.changed.v1,com.github.pull_request.merge_conflict.v1,com.github.pull_request.check_suite.status.changed.v1"
@@ -187,9 +189,34 @@ load_state() {
 # The reviewRequests / reviewThreads selections are shared fragments in
 # scripts/lib, so the reviewer type fragments and the PENDING-filter fields
 # cannot drift from read-unresolved-pr-comments.sh.
+check_contexts() {
+  cat <<EOF
+            statusCheckRollup {
+              contexts(first: 100$1) {
+                pageInfo { hasNextPage endCursor }
+                nodes {
+                  __typename
+                  ... on CheckRun {
+                    name
+                    status
+                    conclusion
+                    detailsUrl
+                    checkSuite { workflowRun { databaseId workflow { name } } }
+                  }
+                  ... on StatusContext {
+                    context
+                    state
+                    targetUrl
+                  }
+                }
+              }
+            }
+EOF
+}
+
 graphql_query() {
   cat <<'EOF'
-query($owner: String!, $repo: String!, $number: Int!) {
+query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
       number
@@ -222,26 +249,9 @@ EOF
         nodes {
           commit {
             oid
-            statusCheckRollup {
-              state
-              contexts(first: 100) {
-                nodes {
-                  __typename
-                  ... on CheckRun {
-                    name
-                    status
-                    conclusion
-                    detailsUrl
-                    checkSuite { workflowRun { databaseId workflow { name } } }
-                  }
-                  ... on StatusContext {
-                    context
-                    state
-                    targetUrl
-                  }
-                }
-              }
-            }
+EOF
+  check_contexts ""
+  cat <<'EOF'
           }
         }
       }
@@ -249,6 +259,23 @@ EOF
   }
 }
 EOF
+}
+
+# The checks past the first page are read from the commit the first page named,
+# so a push in between cannot mix the checks of two heads.
+complete_checks() {
+  local query
+  # shellcheck disable=SC2016  # GraphQL variables, not shell ones
+  query='query($owner: String!, $repo: String!, $oid: GitObjectID!, $endCursor: String) {
+    repository(owner: $owner, name: $repo) { object(oid: $oid) { ... on Commit {
+      '"$(check_contexts ', after: $endCursor')"'
+    } } }
+  }'
+  append_remaining_pages "$1" \
+    '.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts' \
+    '.data.repository.object.statusCheckRollup.contexts' "${query}" \
+    -f owner="${owner}" -f repo="${repo}" \
+    -f oid="$(jq -r '.data.repository.pullRequest.commits.nodes[0].commit.oid' <<< "$1")"
 }
 
 local_json() {
@@ -300,12 +327,18 @@ build_snapshot() {
     sleep 2
   done
 
+  if ! raw="$(complete_checks "${raw}")" \
+    || ! raw="$(complete_review_threads "${raw}" "${owner}" "${repo}" "${pr_number}")"; then
+    printf 'Error: could not read all checks and review threads of %s/%s#%s (error above).\n' \
+      "${owner}" "${repo}" "${pr_number}" >&2
+    exit 1
+  fi
+
   now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   local_info="$(local_json)"
 
-  jq -n \
+  jq \
     -L "${LIB_DIR}" \
-    --argjson raw "${raw}" \
     --argjson prior "${prior}" \
     --argjson local "${local_info}" \
     --arg now "${now}" \
@@ -314,7 +347,7 @@ build_snapshot() {
     --argjson cap "${copilot_cap}" \
     --argjson stall "${copilot_stall}" \
     --argjson grace "${checks_grace}" \
-    --from-file "${SNAPSHOT_JQ}"
+    --from-file "${SNAPSHOT_JQ}" <<< "${raw}"
 }
 
 # `fingerprint` is bookkeeping for change detection; `changed` already names the
@@ -329,13 +362,12 @@ emit() {
 save_state() {
   local snapshot="$1" retry_delta="${2:-0}" copilot_delta="${3:-0}" tmp
   tmp="${state_file}.$$"
-  jq -n \
+  jq \
     --argjson prior "${prior}" \
-    --argjson snap "${snapshot}" \
     --argjson retry_delta "${retry_delta}" \
     --argjson copilot_delta "${copilot_delta}" \
     --argjson now_epoch "$(date +%s)" \
-    '$snap.pr.head_sha as $head
+    '. as $snap | $snap.pr.head_sha as $head
      | {
          pr: $snap.pr.number,
          fingerprint: $snap.fingerprint,
@@ -350,7 +382,7 @@ save_state() {
          head_seen: (if ($prior.head_seen.sha // null) == $head then $prior.head_seen
                      else {sha: $head, at: $now_epoch} end),
          updated_at: $snap.polled_at
-       }' > "${tmp}"
+       }' <<< "${snapshot}" > "${tmp}"
   mv "${tmp}" "${state_file}"
 }
 

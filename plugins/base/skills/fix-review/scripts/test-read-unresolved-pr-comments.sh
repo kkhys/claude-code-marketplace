@@ -31,7 +31,12 @@ case "$1 $2" in
     printf '{"number":42,"url":"https://github.com/kkhys/demo/pull/42","headRefOid":"abc1234"}\n'
     printf 'hint: if you need to wait for this pull request, use gh event listen\n' >&2
     ;;
-  "api graphql") cat "${GH_FIXTURE:?}" ;;
+  # The pages after the first, in the shape of --paginate --slurp.
+  "api graphql")
+    if [[ "$*" == *--paginate* ]]; then cat "${GH_FIXTURE%.json}-pages.json"; else cat "${GH_FIXTURE:?}"; fi
+    ;;
+  "api repos/kkhys/demo/collaborators/carol/permission") printf 'read\n' ;;
+  "api repos/kkhys/demo/collaborators/"*"/permission") printf 'write\n' ;;
   *) printf 'gh stub: unexpected call: %s\n' "$*" >&2; exit 64 ;;
 esac
 EOF
@@ -55,6 +60,7 @@ cat > "${WORK_DIR}/fixture.json" <<'EOF'
           ]
         },
         "reviewThreads": {
+          "pageInfo": { "hasNextPage": true, "endCursor": "CURSOR_1" },
           "nodes": [
             {
               "id": "T_SUBMITTED",
@@ -229,6 +235,19 @@ cat > "${WORK_DIR}/fixture.json" <<'EOF'
 }
 EOF
 
+cat > "${WORK_DIR}/fixture-pages.json" <<'EOF'
+[{ "data": { "repository": { "pullRequest": { "reviewThreads": { "nodes": [
+  {
+    "id": "T_PAGE_2", "isResolved": false, "isOutdated": false, "path": "b.sh", "line": 1, "startLine": null,
+    "comments": { "nodes": [
+      { "author": { "login": "carol", "__typename": "User" }, "authorAssociation": "MEMBER",
+        "body": "drop this check", "url": "u", "createdAt": "2026-08-04T00:00:00Z",
+        "pullRequestReview": { "state": "COMMENTED" } }
+    ] }
+  }
+] } } } } }]
+EOF
+
 OUTPUT="$(PATH="${WORK_DIR}/bin:${PATH}" GH_FIXTURE="${WORK_DIR}/fixture.json" bash "${SCRIPT}")"
 readonly OUTPUT
 
@@ -252,7 +271,7 @@ check 'Bot and Team reviewers resolve to a name instead of null' \
   '["copilot-pull-request-reviewer","platform","alice"]' '.requested_reviewers'
 
 check 'a thread whose only comment is an unsent PENDING draft is not surfaced' \
-  '["T_SUBMITTED","T_OUTSIDER","T_REPLIED","T_BADGE","T_ASIDE_BADGE","T_OWN_FINDING","T_QUESTION_FINDING","T_OUTSIDER_BADGE"]' '[.unresolved_threads[].thread_id]'
+  '["T_SUBMITTED","T_OUTSIDER","T_REPLIED","T_BADGE","T_ASIDE_BADGE","T_OWN_FINDING","T_QUESTION_FINDING","T_OUTSIDER_BADGE","T_PAGE_2"]' '[.unresolved_threads[].thread_id]'
 
 # A comment is a request to change code, and anyone can comment on a public PR.
 check 'a comment from someone with write access is trusted' \
@@ -260,6 +279,9 @@ check 'a comment from someone with write access is trusted' \
 
 check 'a comment from someone without write access is not trusted' \
   '[false,false]' '[.unresolved_threads[1].comments[].trusted]'
+
+check 'a member who can only read is not trusted, on a further page too' \
+  '["MEMBER",false]' '.unresolved_threads[8].comments[0] | [.association, .trusted]'
 
 check 'the Copilot review bot is trusted without write access' \
   '["NONE",true]' '.unresolved_threads[2].comments[0] | [.association, .trusted]'

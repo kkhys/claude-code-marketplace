@@ -15,14 +15,16 @@ readonly LIB_DIR
 # shellcheck source=../../../scripts/lib/gh-context.sh disable=SC1091  # CI runs shellcheck without -x
 source "${LIB_DIR}/gh-context.sh"
 gh_context
+# shellcheck source=../../../scripts/lib/review-threads.sh disable=SC1091  # CI runs shellcheck without -x
+source "${LIB_DIR}/review-threads.sh"
 
 # shellcheck disable=SC2016  # $owner/$repo/$prNumber are GraphQL variables, not shell ones
-gh api graphql \
+response="$(gh api graphql \
   -f owner="${OWNER}" \
   -f repo="${REPO}" \
   -F prNumber="${PR_NUMBER}" \
   -f query='
-query($owner: String!, $repo: String!, $prNumber: Int!) {
+query($owner: String!, $repo: String!, $prNumber: Int!, $endCursor: String) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $prNumber) {
       number
@@ -36,7 +38,10 @@ query($owner: String!, $repo: String!, $prNumber: Int!) {
       '"$(cat "${LIB_DIR}/review-threads.graphql")"'
     }
   }
-}' | jq -L "${LIB_DIR}" '
+}')"
+response="$(complete_review_threads "${response}" "${OWNER}" "${REPO}" "${PR_NUMBER}")"
+
+jq -L "${LIB_DIR}" '
 include "unresolved-threads";
 .data.repository.pullRequest as $pr
 | {
@@ -49,4 +54,4 @@ include "unresolved-threads";
                            | (.requestedReviewer.login // .requestedReviewer.slug)
                            | select(. != null) ],
     unresolved_threads: ($pr.reviewThreads | unresolved_threads)
-  }'
+  }' <<< "${response}"

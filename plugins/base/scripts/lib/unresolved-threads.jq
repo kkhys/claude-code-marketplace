@@ -14,9 +14,14 @@ include "attribution";
 # public PR, and a comment is a request to change code.
 def trusted_bots: ["copilot", "copilot-pull-request-reviewer"];
 
+#
+# Of the associations only OWNER says so. MEMBER is anyone in the organization
+# and COLLABORATOR anyone invited, read-only roles included, so for those the
+# permission itself counts: complete_review_threads in review-threads.sh reads
+# it into authorPermission, and without that field they are not trusted.
 def is_trusted:
-  (.authorAssociation as $association
-   | ["OWNER", "MEMBER", "COLLABORATOR"] | index($association) != null)
+  .authorAssociation == "OWNER"
+  or (.authorPermission == "admin" or .authorPermission == "write")
   or (((.author.login // "") | ascii_downcase | rtrimstr("[bot]")) as $login
       | trusted_bots | index($login) != null);
 
@@ -35,6 +40,18 @@ def agent_reply_kind:
   end;
 
 def is_agent_reply: agent_reply_kind != null;
+
+# GraphQL drops the "[bot]" that REST needs; without it the lookup answers for
+# the user who happens to have the bot's name.
+def rest_login:
+  if .author == null then "" else .author.login + (if .author.__typename == "Bot" then "[bot]" else "" end) end;
+
+def logins_to_look_up:
+  [ ((.nodes) // [])[]
+    | select(.isResolved == false)
+    | ((.comments.nodes) // [])[]
+    | select(.authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR")
+    | rest_login | select(. != "") ] | unique;
 
 def unresolved_threads:
   [ ((.nodes) // [])[]

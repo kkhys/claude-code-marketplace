@@ -77,9 +77,8 @@ snapshot() {
   local raw
   [[ -n "${prior_json}" ]] || prior_json='{}'
   raw="$(jq -n --argjson pr "${pr_json}" '{data: {repository: {pullRequest: $pr}}}')"
-  jq -n \
+  jq \
     -L "${LIB_DIR}" \
-    --argjson raw "${raw}" \
     --argjson prior "${prior_json}" \
     --argjson local '{"current_branch":"feature/x","head_sha":"sha-new","dirty":false,"unpushed_commits":0}' \
     --arg now "2026-08-04T00:00:00Z" \
@@ -88,7 +87,7 @@ snapshot() {
     --argjson cap 5 \
     --argjson stall 900 \
     --argjson grace 120 \
-    --from-file "${SNAPSHOT_JQ}"
+    --from-file "${SNAPSHOT_JQ}" <<< "${raw}"
 }
 
 check() {
@@ -536,7 +535,16 @@ case "${1:-} ${2:-}" in
     printf '12\n'
     printf 'hint: if you need to wait for this pull request, use gh event listen\n' >&2
     ;;
+  # The pages after the first, in the shape of --paginate --slurp: an array of
+  # whole responses.
   "api graphql")
+    if [[ "$*" == *--paginate* ]]; then
+      [[ "$*" == *statusCheckRollup* ]] && pages=checks || pages=threads
+      printf '%s\n' "$*" | tr '\n' ' ' >> "${dir}/page-calls.log"
+      cat "${dir}/pages-${pages}.json" 2> /dev/null && exit 0
+      printf 'gh: HTTP 502\n' >&2
+      exit 1
+    fi
     n=$(($(cat "${dir}/reads" 2> /dev/null || printf '0') + 1))
     printf '%s' "${n}" > "${dir}/reads"
     fixture="${dir}/read-${n}.json"
@@ -546,6 +554,15 @@ case "${1:-} ${2:-}" in
       exit 1
     fi
     cat "${fixture}"
+    ;;
+  "api repos/"*"/permission")
+    case "$2" in
+      */writer/*) printf 'write\n' ;;
+      */reader/*) printf 'read\n' ;;
+      */helper\[bot\]/*) printf 'none\n' ;;
+      */hidden/*) printf 'gh: Must have push access to view collaborator permission. (HTTP 403)\n' >&2; exit 1 ;;
+      *) printf 'gh: Server Error (HTTP 500)\n' >&2; exit 1 ;;
+    esac
     ;;
   # The Copilot review request that carries an effort; refused on demand.
   "api --method")
@@ -581,7 +598,7 @@ readonly STUB_PATH="${WAIT_DIR}/bin:${PATH}"
 # the first read is "nothing changed" and the watcher has to wait.
 wait_setup() {
   local i=0 pr_json
-  rm -f "${WAIT_DIR}"/read-*.json "${WAIT_DIR}/reads" "${WAIT_DIR}/calls.log"
+  rm -f "${WAIT_DIR}"/read-*.json "${WAIT_DIR}/reads" "${WAIT_DIR}/calls.log" "${WAIT_DIR}/page-calls.log"
   for pr_json in "$@"; do
     i=$((i + 1))
     if [[ "${pr_json}" == "fail" ]]; then
@@ -688,6 +705,89 @@ check 'the third failed read in a row ends it with an error and no snapshot' \
 WAIT_TIMEOUT=1 GH_STUB_LISTEN_RC=8 run_wait "${BASE}"
 check 'no change before the deadline returns timed_out, still not terminal' \
   '[true,null,[]]' "$(jq -c '[.timed_out, .terminal, .changed]' "${WAIT_DIR}/out.json")"
+
+# --- more than one page --------------------------------------------------------
+
+# Run --once over one snapshot whose further pages are the pages-*.json files.
+# It runs the script itself: called from here, a function would lose set -e,
+# and with it the exit code of a failed read.
+run_once() {
+  wait_setup "$1"
+  PATH="${STUB_PATH}" GH_STUB_DIR="${WAIT_DIR}" bash "${TEST_DIR}/pr-watch.sh" \
+    --pr 'https://github.com/o/r/pull/1' --once --state-file "${WAIT_DIR}/state.json" \
+    > "${WAIT_DIR}/out.json" 2> "${WAIT_DIR}/err.txt"
+}
+
+readonly MORE='{"hasNextPage":true,"endCursor":"CURSOR_1"}'
+MORE_CHECKS="$(jq --argjson more "${MORE}" \
+  '.commits.nodes[0].commit.statusCheckRollup.contexts.pageInfo = $more' <<< "${BASE}")"
+readonly MORE_CHECKS
+MORE_THREADS="$(jq --argjson more "${MORE}" '.reviewThreads.pageInfo = $more' <<< "${BASE}")"
+readonly MORE_THREADS
+
+# Regression: only the first 100 checks were read, so a pull request with 202
+# checks and a failure among the rest was reported as green.
+jq -n --argjson f "$(failing_check)" --argjson p "$(pending_check)" '[[$f], [$p]]
+  | map({data: {repository: {object: {statusCheckRollup: {contexts: {nodes: .}}}}}})' \
+  > "${WAIT_DIR}/pages-checks.json"
+run_once "${MORE_CHECKS}"
+check 'checks past the first page count: a failure there is not green' \
+  '[3,1,1,false,null]' \
+  "$(jq -c '[.ci.total, .ci.failed, .ci.pending, .ci.is_green, .ready]' "${WAIT_DIR}/out.json")"
+check 'the further checks are read from the same commit, after the last cursor' \
+  '1 1' \
+  "$(grep -c 'oid=sha-new' "${WAIT_DIR}/page-calls.log") $(grep -c 'endCursor=CURSOR_1' "${WAIT_DIR}/page-calls.log")"
+
+jq -n --argjson t "$(copilot_thread)" \
+  '[{data: {repository: {pullRequest: {reviewThreads: {nodes: [$t]}}}}}]' \
+  > "${WAIT_DIR}/pages-threads.json"
+run_once "${MORE_THREADS}"
+check 'an unresolved thread past the first page is reported' \
+  '[1,null,["process_review_comment"]]' \
+  "$(jq -c '[.reviews.unresolved_thread_count, .ready, .actions]' "${WAIT_DIR}/out.json")"
+
+# A page that cannot be read must not leave the first page standing as the whole.
+for page in checks threads; do
+  rm "${WAIT_DIR}/pages-${page}.json"
+  ONCE_RC=0
+  run_once "$([[ "${page}" == checks ]] && printf '%s' "${MORE_CHECKS}" || printf '%s' "${MORE_THREADS}")" || ONCE_RC=$?
+  check "a failed read of the further ${page} fails the snapshot" \
+    'exit 1, 0 bytes' "exit ${ONCE_RC}, $(wc -c < "${WAIT_DIR}/out.json" | tr -d ' ') bytes"
+
+  printf '[{"data":{"repository":null}}]' > "${WAIT_DIR}/pages-${page}.json"
+  ONCE_RC=0
+  run_once "$([[ "${page}" == checks ]] && printf '%s' "${MORE_CHECKS}" || printf '%s' "${MORE_THREADS}")" || ONCE_RC=$?
+  check "a page of ${page} without data fails the snapshot too" \
+    'failed, 0 bytes' "$([[ "${ONCE_RC}" != 0 ]] && printf 'failed'), $(wc -c < "${WAIT_DIR}/out.json" | tr -d ' ') bytes"
+done
+
+# --- who may ask for a change ---------------------------------------------------
+
+# A thread opened by <login> with <association>, a <type> of account.
+thread_by() {
+  jq --arg login "$1" --arg association "$2" --arg type "${3:-User}" \
+    '.comments.nodes[0] |= (.author = {login: $login, __typename: $type} | .authorAssociation = $association)' \
+    <<< "$(copilot_thread)"
+}
+
+trusted_by() {
+  run_once "$(jq --argjson t "$(thread_by "$@")" '.reviewThreads.nodes += [$t]' <<< "${BASE}")" || return 1
+  jq -c '.reviews.threads[0].comments[0].trusted' "${WAIT_DIR}/out.json"
+}
+
+# Regression: MEMBER says someone belongs to the organization and COLLABORATOR
+# that they were invited, with whatever role; neither says they can write.
+check 'a member or collaborator is trusted by the permission they hold' \
+  'true true false false' \
+  "$(trusted_by writer MEMBER) $(trusted_by writer COLLABORATOR) $(trusted_by reader MEMBER) $(trusted_by reader COLLABORATOR)"
+check 'a bot is looked up as a bot, not as the user of the same name' \
+  'false' "$(trusted_by helper COLLABORATOR Bot)"
+check 'a permission this account may not read is not write access' \
+  'false' "$(trusted_by hidden MEMBER)"
+check 'the owner needs no lookup, and an outsider gets none' \
+  'true false 0' "$(trusted_by kkhys OWNER) $(trusted_by writer NONE) $(calls 'api repos')"
+check 'a lookup that breaks fails the snapshot instead of passing for a refusal' \
+  'failed' "$(trusted_by broken MEMBER || printf 'failed')"
 
 # --- Copilot review request ---------------------------------------------------
 
