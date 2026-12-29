@@ -496,15 +496,18 @@
   }
   // Keys pressed, shown as keycaps the way a screen recorder does. A run of keys stays on screen
   // together and fades once typing stops; a password field shows dots.
-  const KIND_IS_KNOWN = ["input", "textarea", "select", "button", "a", "body"];
+  const KIND_IS_KNOWN = ["input", "textarea", "select", "button", "a"];
   // From the window, e.target is the outermost shadow host; the path starts at the field itself, unless
   // its root is closed. Then only the host shows, so whatever is not known to be plain counts as secret.
+  // An editable area is not known either: isContentEditable is inherited by a closed host inside it. The body
+  // takes the keys while nothing has the focus; :focus-within tells that from a field in its own closed root.
   // Meta or Control makes a shortcut, which types nothing; Control with Alt is AltGr, which does.
   const isSecret = (e, held) => {
     const origin = e.composedPath?.()[0] ?? e.target;
     if (origin?.type === "password") return true;
     if (held.includes("Meta") || (held.includes("Control") && !held.includes("Alt"))) return false;
-    return !(KIND_IS_KNOWN.includes(origin?.localName) || origin?.isContentEditable);
+    if (origin?.localName === "body") return origin.matches(":focus-within");
+    return !KIND_IS_KNOWN.includes(origin?.localName);
   };
   const MODIFIERS = ["Meta", "Control", "Alt", "Shift"];
   const KEYCAP = { Meta: "⌘", Control: "⌃", Alt: "⌥", Shift: "⇧", Enter: "↵ Enter", Escape: "esc", Tab: "⇥ Tab",

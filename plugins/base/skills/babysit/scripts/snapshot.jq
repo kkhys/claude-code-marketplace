@@ -14,9 +14,10 @@ def check_bucket:
 
 # Matches the Copilot code review bot only. A prefix match on "copilot" would
 # also catch copilot-swe-agent[bot], which authors PRs rather than reviews them.
+# The type too: a user can carry a name that looks like the bot's.
 def is_copilot:
-  ((. // "") | ascii_downcase | rtrimstr("[bot]")) as $login
-  | $login == "copilot" or ($login | startswith("copilot-pull-request-reviewer"));
+  .is_bot and ((.author | ascii_downcase | rtrimstr("[bot]")) as $login
+    | $login == "copilot" or ($login | startswith("copilot-pull-request-reviewer")));
 
 .data.repository.pullRequest as $pr
 | ($pr.headRefOid // "") as $head
@@ -43,11 +44,14 @@ def is_copilot:
         submitted_at: .submittedAt
       } ] | sort_by(.submitted_at) as $reviews
 | [ $pr.reviewRequests.nodes[]?
-    | (.requestedReviewer.login // .requestedReviewer.slug // "") ] as $requested
-| ([ $reviews[] | select(.is_bot and (.author | is_copilot)) ] | last) as $copilot_review
+    | {
+        author: (.requestedReviewer.login // .requestedReviewer.slug // ""),
+        is_bot: (.requestedReviewer.__typename == "Bot")
+      } ] as $requested
+| ([ $reviews[] | select(is_copilot) ] | last) as $copilot_review
 | ([ $requested[] | select(is_copilot) ] | length > 0) as $copilot_requested
 | [ $threads[]
-    | select([ .comments[].author | select(is_copilot) ] | length > 0) ] as $copilot_threads
+    | select(any(.comments[]; is_copilot)) ] as $copilot_threads
 | (if $copilot_requested then "pending"
    elif ($copilot_review.commit // "") == $head then "reviewed"
    elif ($prior.copilot_rounds // 0) >= $cap then "cap"
@@ -96,7 +100,7 @@ def is_copilot:
       # carrying each review's commit and timestamp would be dead weight on
       # every poll.
       submitted: [ $reviews | group_by(.author)[] | last | {author, state} ],
-      requested_reviewers: $requested
+      requested_reviewers: [ $requested[].author ]
     },
     copilot: {
       participant: ($copilot_requested or ($copilot_review != null)),

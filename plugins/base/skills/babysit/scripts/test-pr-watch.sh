@@ -393,6 +393,14 @@ expect 'a user named like the review bot does not stand in for its review' \
     ]' <<< "${BASE}")" \
   '[.copilot.reviewed_head_sha, .ready, .actions]' '[false,null,["request_copilot_review"]]'
 
+expect 'a thread or a request of a user named like the review bot is not Copilot' \
+  "$(jq --argjson t "$(copilot_thread)" '
+      ($t | .comments.nodes[0].author = {login: "copilot-pull-request-reviewer1", __typename: "User"}) as $t
+      | .reviewThreads.nodes += [$t]
+      | .reviewRequests.nodes += [{requestedReviewer: {__typename: "User", login: "copilot-pull-request-reviewer1"}}]' <<< "${BASE}")" \
+  '[.copilot.participant, .copilot.review_pending, .copilot.unresolved_thread_count, .reviews.unresolved_thread_count, .reviews.requested_reviewers]' \
+  '[false,false,0,1,["copilot-pull-request-reviewer1"]]'
+
 expect 'the last Copilot review is the latest one, whatever the order of the answer' \
   "$(jq '.reviews.nodes += [
       {"state":"COMMENTED","submittedAt":"2026-08-05T00:00:00Z","author":{"login":"copilot-pull-request-reviewer","__typename":"Bot"},"commit":{"oid":"sha-new"}},

@@ -72,6 +72,7 @@ def unresolved_threads:
                     | select(is_published)
                     | {
                         author: (.author.login // "ghost"),
+                        is_bot: (.author.__typename == "Bot"),
                         association: .authorAssociation,
                         trusted: is_trusted,
                         own: (.viewerDidAuthor == true),

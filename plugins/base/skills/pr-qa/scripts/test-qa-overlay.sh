@@ -286,7 +286,7 @@ const test = async (name, fn) => {
 
   await test("keys show as keycaps: typing extends the row, a chord replaces it, a password is dots", () => {
     const keys = () => parts[".keys"].innerHTML;
-    const down = (key, mods = [], target = { localName: "body" }) => listeners.keydown({ key, target, getModifierState: (m) => mods.includes(m) });
+    const down = (key, mods = [], target = { localName: "body", matches: () => false }) => listeners.keydown({ key, target, getModifierState: (m) => mods.includes(m) });
     down("a"); down("B", ["Shift"]); down("Enter");
     assert.equal(keys(), "<kbd>a</kbd><kbd>B</kbd><kbd>↵ Enter</kbd>");
     assert.equal(parts[".keys"].dataset.idle, "false");
@@ -331,8 +331,13 @@ const test = async (name, fn) => {
     assert.equal(chord(host("input", { type: "password" }), "Alt"), "<kbd>⌥</kbd><kbd>•</kbd>");
     listeners.keydown({ key: "Enter", target: host("input", { type: "password" }), getModifierState: () => false });
     assert.equal(parts[".keys"].innerHTML, "<kbd>↵ Enter</kbd>");
-    assert.equal(shown(host("div", { isContentEditable: true })), plain);
-    assert.equal(shown(host("body")), plain);
+    // An editable area passes isContentEditable on to a closed host inside it, so it proves nothing.
+    assert.equal(shown(host("div", { isContentEditable: true })), dots);
+    assert.equal(shown(host("closed-login", { isContentEditable: true })), dots);
+    // The body gets the key when nothing has the focus, and also when a field in its own closed root does.
+    const body = (focused) => host("body", { matches: (selector) => selector === ":focus-within" && focused });
+    assert.equal(shown(body(false)), plain);
+    assert.equal(shown(body(true)), dots);
     assert.equal(shown(host("input", { type: "text" })), plain);
   });
 
